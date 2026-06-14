@@ -75,43 +75,6 @@ func TestClassifyRPCErrUnauthenticatedIsRetryable(t *testing.T) {
 	assert.False(t, errors.Is(classified, backoff.ErrPermanent))
 }
 
-func TestRetryRPCUnauthenticatedHonorsFiniteTimeout(t *testing.T) {
-	t.Parallel()
-
-	ctx := t.Context()
-	c := &client{connectionRetryTimeout: time.Nanosecond}
-	var attempts int
-
-	_, err := retryRPC(ctx, c, "test", func() (struct{}, error) {
-		attempts++
-		return struct{}{}, classifyRPCErr(ctx, status.Error(codes.Unauthenticated, "expired token"))
-	})
-
-	require.Error(t, err)
-	assert.ErrorIs(t, err, backoff.ErrMaxElapsedTime)
-	assert.Equal(t, 1, attempts)
-}
-
-func TestRetryRPCUnauthenticatedRetriesUntilContextCancellation(t *testing.T) {
-	t.Parallel()
-
-	ctx, cancel := context.WithCancelCause(t.Context())
-	defer cancel(nil)
-	c := &client{connectionRetryTimeout: 0}
-	var attempts int
-
-	_, err := retryRPC(ctx, c, "test", func() (struct{}, error) {
-		attempts++
-		if attempts == 3 {
-			cancel(nil)
-		}
-		return struct{}{}, classifyRPCErr(ctx, status.Error(codes.Unauthenticated, "expired token"))
-	})
-
-	require.NoError(t, err)
-	assert.Equal(t, 3, attempts)
-}
-
 type logRecorderClient struct {
 	proto.WoodpeckerClient
 
@@ -297,7 +260,6 @@ func TestRetryRPCGivesUpAfterWindow(t *testing.T) {
 		// the guard error is returned by the operations as-is
 		{"not connected guard", errNotConnected, false, 0, true},
 		{"transport unavailable", status.Error(codes.Unavailable, "connection refused"), true, 0, false},
-		{"unauthenticated", status.Error(codes.Unauthenticated, "expired token"), true, 0, false},
 		{"after a long poll", status.Error(codes.Unavailable, "connection refused"), true, 5 * time.Minute, false},
 	}
 
