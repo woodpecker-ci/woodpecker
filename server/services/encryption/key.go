@@ -19,6 +19,7 @@ import (
 	"crypto/cipher"
 	"crypto/sha3"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -27,12 +28,31 @@ import (
 	insecure_clear_text_keyset "github.com/tink-crypto/tink-go/v2/insecurecleartextkeyset"
 	"github.com/tink-crypto/tink-go/v2/keyset"
 	"github.com/tink-crypto/tink-go/v2/tink"
+	"github.com/urfave/cli/v3"
 )
 
 const (
+	rawKeyFlag     = "encryption-raw-key"
+	tinkKeysetFlag = "encryption-tink-keyset"
+
 	keyIDDomainSeparation = "woodpecker-encryption-key-id/v1"
 	keySize               = 32 // AES-256
 )
+
+// loadKey returns the configured key and the id of the key it encrypts with,
+// or a nil key if none is configured. A new tink primary key changes the id.
+func loadKey(c *cli.Command) (tink.AEAD, string, error) {
+	rawKey, keysetFile := c.String(rawKeyFlag), c.String(tinkKeysetFlag)
+	switch {
+	case rawKey != "" && keysetFile != "":
+		return nil, "", errors.New("cannot use raw encryption key and tink keyset at the same time")
+	case rawKey != "":
+		return rawAESKey(rawKey)
+	case keysetFile != "":
+		return tinkKey(keysetFile)
+	}
+	return nil, "", nil
+}
 
 // rawAESKey derives an AES-256-GCM key from the raw key. Its id is derived
 // with domain separation, so it reveals nothing about the key.

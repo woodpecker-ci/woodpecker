@@ -16,9 +16,118 @@ package encryption
 
 import (
 	"encoding/base64"
+	"errors"
+	"fmt"
 
+	"github.com/rs/zerolog/log"
 	"github.com/tink-crypto/tink-go/v2/tink"
+
+	"go.woodpecker-ci.org/woodpecker/v3/server/services/encryption/types"
+	"go.woodpecker-ci.org/woodpecker/v3/server/store"
+	store_types "go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
+
+const (
+	// Server config holding the id of the key the data is encrypted with,
+	// encrypted with that key. It exists exactly while encryption is enabled.
+	keyIDConfigKey      = "encryption-ciphertext-sample"
+	keyIDAssociatedData = "Primary key id"
+)
+
+var (
+	errEncryptionNotEnabled = errors.New("encryption is not enabled")
+	errEncryptionKeyInvalid = errors.New("encryption key does not match the key the data is encrypted with")
+	errEncryptionKeyRotated = errors.New("encryption key has a new primary key")
+)
+
+// encryptionService encrypts the data of its clients with a raw AES key or a
+// tink keyset.
+type encryptionService struct {
+	store store.Store
+	// key decrypts values of every key the data may be encrypted with.
+	key tink.AEAD
+	// keyID identifies the key new values are encrypted with.
+	keyID   string
+	clients []types.EncryptionClient
+}
+
+func (svc *encryptionService) Encrypt(plaintext, associatedData string) (string, error) {
+	return encrypt(svc.key, plaintext, associatedData)
+}
+
+func (svc *encryptionService) Decrypt(ciphertext, associatedData string) (string, error) {
+	return decrypt(svc.key, ciphertext, associatedData)
+}
+
+// Disable decrypts the data of all clients and forgets the key.
+func (svc *encryptionService) Disable() error {
+	for _, client := range svc.clients {
+		if err := client.MigrateEncryption(&noEncryption{}); err != nil {
+			return fmt.Errorf("could not decrypt data: %w", err)
+		}
+	}
+	if err := svc.store.ServerConfigDelete(keyIDConfigKey); err != nil {
+		return err
+	}
+	log.Warn().Msg("encryption disabled")
+	return nil
+}
+
+// validate reports whether the stored key id matches the key.
+func (svc *encryptionService) validate() error {
+	storedKeyID, err := svc.store.ServerConfigGet(keyIDConfigKey)
+	if errors.Is(err, store_types.ErrRecordNotExist) {
+		return errEncryptionNotEnabled
+	} else if err != nil {
+		return err
+	}
+
+	keyID, err := svc.Decrypt(storedKeyID, keyIDAssociatedData)
+	if err != nil {
+		return errEncryptionKeyInvalid
+	}
+	if keyID != svc.keyID {
+		return errEncryptionKeyRotated
+	}
+	return nil
+}
+
+// enable encrypts the data of all clients and stores the key id.
+func (svc *encryptionService) enable() error {
+	for _, client := range svc.clients {
+		if err := client.EnableEncryption(); err != nil {
+			return fmt.Errorf("could not encrypt data: %w", err)
+		}
+	}
+	if err := svc.saveKeyID(); err != nil {
+		return err
+	}
+	log.Warn().Msg("encryption enabled")
+	return nil
+}
+
+// rotate stores the new key id and re-encrypts the data of all clients with
+// the new primary key.
+func (svc *encryptionService) rotate() error {
+	if err := svc.saveKeyID(); err != nil {
+		return err
+	}
+	for _, client := range svc.clients {
+		if err := client.MigrateEncryption(svc); err != nil {
+			return fmt.Errorf("could not re-encrypt data: %w", err)
+		}
+	}
+	log.Warn().Msg("data re-encrypted with the new primary key")
+	return nil
+}
+
+func (svc *encryptionService) saveKeyID() error {
+	encrypted, err := svc.Encrypt(svc.keyID, keyIDAssociatedData)
+	if err != nil {
+		return err
+	}
+	return svc.store.ServerConfigSet(keyIDConfigKey, encrypted)
+}
 
 // encrypt encrypts value with key, bound to the associated data, and encodes
 // the ciphertext as base64.
