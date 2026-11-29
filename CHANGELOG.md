@@ -19,6 +19,7 @@
 
 ### 📦️ Dependency
 
+- Update dependency js-base64 to v3.9.8 [[#7656](https://github.com/woodpecker-ci/woodpecker/pull/7656)]
 - Update module github.com/go-sql-driver/mysql to v1.11.0 [[#7655](https://github.com/woodpecker-ci/woodpecker/pull/7655)]
 - Update dependency eslint to v10.16.0 [[#7654](https://github.com/woodpecker-ci/woodpecker/pull/7654)]
 - Update web npm deps non-major [[#7653](https://github.com/woodpecker-ci/woodpecker/pull/7653)]
