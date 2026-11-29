@@ -124,14 +124,14 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, nextTick, ref, toRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue';
 
 import Badge from '~/components/atomic/Badge.vue';
 import Icon from '~/components/atomic/Icon.vue';
 import Panel from '~/components/layout/Panel.vue';
 import PipelineStatusIcon from '~/components/repo/pipeline/PipelineStatusIcon.vue';
 import PipelineStepDuration from '~/components/repo/pipeline/PipelineStepDuration.vue';
-import type { InjectKeys } from '~/compositions/useInjectProvide';
+import { requiredInject } from '~/compositions/useInjectProvide';
 import usePipeline from '~/compositions/usePipeline';
 import { StepType } from '~/lib/api/types';
 import type { Pipeline, PipelineStep } from '~/lib/api/types';
@@ -148,7 +148,7 @@ defineEmits<{
 
 const pipeline = toRef(props, 'pipeline');
 const selectedStepId = toRef(props, 'selectedStepId');
-const pipelineConfigs = inject<InjectKeys['pipeline-configs'] | undefined>('pipeline-configs', undefined);
+const pipelineConfigs = requiredInject('pipeline-configs');
 const { prettyRef } = usePipeline(pipeline);
 
 const workflowsCollapsed = ref<Record<PipelineStep['id'], boolean>>(
@@ -166,7 +166,7 @@ const workflowsCollapsed = ref<Record<PipelineStep['id'], boolean>>(
 );
 
 const singleWorkflow = computed(
-  () => pipeline.value.workflows?.length === 1 && (pipelineConfigs?.value?.length ?? 0) <= 1,
+  () => pipeline.value.workflows?.length === 1 && (pipelineConfigs.value?.length ?? 0) <= 1,
 );
 
 const steps = useTemplateRef('steps');

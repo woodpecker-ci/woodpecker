@@ -22,7 +22,7 @@ function mountStepList(pipeline: Pipeline, configs?: PipelineConfig[]) {
     props: { pipeline },
     global: {
       plugins: [i18n],
-      ...(configs !== undefined ? { provide: { 'pipeline-configs': ref(configs) } } : {}),
+      provide: { 'pipeline-configs': ref(configs) },
       // router-link resolves globally, so shallowMount does not stub it.
       stubs: { 'router-link': true, RouterLink: true },
     },
@@ -185,7 +185,7 @@ describe('pipelineStepList', () => {
     expect(wrapper.find('button[title="workflow-1"]').exists()).toBe(true);
   });
 
-  it('hides the workflow name for a single workflow when configs are not provided', () => {
+  it('hides the workflow name for a single workflow when configs are not loaded yet', () => {
     const wrapper = mountStepList(makePipeline([makeWorkflow(1, [makeStep(1)], 'success')]));
     expect(wrapper.text()).not.toContain('workflow-1');
     expect(wrapper.find('button[title="workflow-1"]').exists()).toBe(false);
