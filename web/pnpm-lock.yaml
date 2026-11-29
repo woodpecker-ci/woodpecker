@@ -205,7 +205,7 @@ importers:
         version: 7.5.0
       js-base64:
         specifier: ^3.7.8
-        version: 3.9.7
+        version: 3.9.8
       marked:
         specifier: ^18.0.0
         version: 18.3.0
@@ -2284,8 +2284,8 @@ packages:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
-  js-base64@3.9.7:
-    resolution: {integrity: sha512-UT2XYOCbXOXYoymbytretRDFnb6E6vYPqC1blehA/alnG6vRC0mNTQ6ijXYAPtiCG9o1FDNJXJvQtCwbChFDRQ==}
+  js-base64@3.9.8:
+    resolution: {integrity: sha512-7NWSBPIxE0LY7ShjVwJYA2YnuzNghaxIj6S6hUbbAOqTf89Kp5UoJCVQ+3rKy1Wa+oK76bGtg/d8kgmTlXQtlw==}
 
   js-beautify@2.0.3:
     resolution: {integrity: sha512-cyFbh3tkPhknnTD/0bLf0T0yy2ZIbqL05mttzbt4y1Zfr7NxqXQZ62dkBLKs3oHH/lpjmDRAnciJiSUyOy8XwQ==}
@@ -5331,7 +5331,7 @@ snapshots:
 
   jiti@2.7.0: {}
 
-  js-base64@3.9.7: {}
+  js-base64@3.9.8: {}
 
   js-beautify@2.0.3:
     dependencies:
