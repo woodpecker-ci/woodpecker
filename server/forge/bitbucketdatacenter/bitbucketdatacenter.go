@@ -782,10 +782,15 @@ func (c *client) withHTTPClient(ctx context.Context) context.Context {
 	if !c.skipVerify {
 		return ctx
 	}
-	return context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Transport: &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-		Proxy:           http.ProxyFromEnvironment,
-	}})
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment}
+	if defaultTransport, ok := http.DefaultTransport.(*http.Transport); ok {
+		transport = defaultTransport.Clone()
+	}
+	if transport.TLSClientConfig == nil {
+		transport.TLSClientConfig = &tls.Config{}
+	}
+	transport.TLSClientConfig.InsecureSkipVerify = true
+	return context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Transport: transport})
 }
 
 func (c *client) newClient(ctx context.Context, u *model.User) (*bitbucket.Client, error) {
