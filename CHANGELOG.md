@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.21.1](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.1) - 2026-11-28
+## [3.21.1](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.1) - 2026-11-29
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -19,6 +19,7 @@
 
 ### 📦️ Dependency
 
+- Update module github.com/go-sql-driver/mysql to v1.11.0 [[#7655](https://github.com/woodpecker-ci/woodpecker/pull/7655)]
 - Update dependency eslint to v10.16.0 [[#7654](https://github.com/woodpecker-ci/woodpecker/pull/7654)]
 - Update web npm deps non-major [[#7653](https://github.com/woodpecker-ci/woodpecker/pull/7653)]
 - Update docker.io/woodpeckerci/plugin-mastodon-profile Docker tag to v1.0.3 [[#7650](https://github.com/woodpecker-ci/woodpecker/pull/7650)]
