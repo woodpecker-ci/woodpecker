@@ -388,6 +388,9 @@
         "volumes": {
           "$ref": "#/definitions/step_volumes"
         },
+        "tmpfs": {
+          "$ref": "#/definitions/step_tmpfs"
+        },
         "depends_on": {
           "description": "Execute a step after another step has finished. Accepts strings or objects with name and optional fields.",
           "$ref": "#/definitions/depends_on_list"
@@ -445,6 +448,9 @@
         },
         "volumes": {
           "$ref": "#/definitions/step_volumes"
+        },
+        "tmpfs": {
+          "$ref": "#/definitions/step_tmpfs"
         },
         "depends_on": {
           "description": "Execute a step after another step has finished. Accepts strings or objects with name and optional fields.",
@@ -705,6 +711,13 @@
         "type": "string"
       },
       "minLength": 1
+    },
+    "step_tmpfs": {
+      "description": "Mount temporary filesystems in the container with the Docker backend. Requires Trusted Volumes.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "step_directory": {
       "description": "Read more: https://woodpecker-ci.org/docs/usage/workflow-syntax#directory",
@@ -1039,6 +1052,9 @@
         },
         "volumes": {
           "$ref": "#/definitions/step_volumes"
+        },
+        "tmpfs": {
+          "$ref": "#/definitions/step_tmpfs"
         },
         "failure": {
           "description": "How to handle the failure of this step. Read more: https://woodpecker-ci.org/docs/usage/services#stopping",
