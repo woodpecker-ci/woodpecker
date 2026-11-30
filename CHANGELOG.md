@@ -12,7 +12,6 @@
 
 ### 📚 Documentation
 
-- Lock file maintenance [[#7660](https://github.com/woodpecker-ci/woodpecker/pull/7660)]
 - Update docs npm deps non-major [[#7651](https://github.com/woodpecker-ci/woodpecker/pull/7651)]
 - Added Oxlint plugin [[#7645](https://github.com/woodpecker-ci/woodpecker/pull/7645)]
 - Added ESLint plugin [[#7644](https://github.com/woodpecker-ci/woodpecker/pull/7644)]
@@ -21,6 +20,7 @@
 ### 📦️ Dependency
 
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.58.0 [[#7659](https://github.com/woodpecker-ci/woodpecker/pull/7659)]
+- Lock file maintenance [[#7660](https://github.com/woodpecker-ci/woodpecker/pull/7660)]
 - Update dependency js-base64 to v3.9.8 [[#7656](https://github.com/woodpecker-ci/woodpecker/pull/7656)]
 - Update module github.com/go-sql-driver/mysql to v1.11.0 [[#7655](https://github.com/woodpecker-ci/woodpecker/pull/7655)]
 - Update dependency eslint to v10.16.0 [[#7654](https://github.com/woodpecker-ci/woodpecker/pull/7654)]
