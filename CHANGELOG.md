@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @lightminds-re, @rogervokma-stack, @xoxys
+@6543, @lightminds-re, @pcbeingused33, @rogervokma-stack, @xoxys
 
 ### 🔒 Security
 
@@ -36,6 +36,10 @@
 - Update web npm deps non-major [[#7653](https://github.com/woodpecker-ci/woodpecker/pull/7653)]
 - Update docker.io/woodpeckerci/plugin-mastodon-profile Docker tag to v1.0.3 [[#7650](https://github.com/woodpecker-ci/woodpecker/pull/7650)]
 - Update golang-packages to v0.37.3 [[#7647](https://github.com/woodpecker-ci/woodpecker/pull/7647)]
+
+### Misc
+
+- Add skip-verify option for Bitbucket Data Center forge [[#7598](https://github.com/woodpecker-ci/woodpecker/pull/7598)]
 
 ## [3.21.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.0) - 2026-11-25
 
