@@ -140,6 +140,12 @@ func cancelPreviousPipelines(
 			return false
 		}
 
+		// Opening and synchronizing a PR can trigger separate runs for the same revision.
+		if pipeline.Event == model.EventPull && pipeline.Ref != "" && pipeline.Commit != "" &&
+			active.Ref == pipeline.Ref && active.Commit == pipeline.Commit {
+			return false
+		}
+
 		// find events for the same context
 		switch pipeline.Event {
 		case model.EventPush:
