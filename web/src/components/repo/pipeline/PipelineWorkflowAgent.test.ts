@@ -329,7 +329,7 @@ describe('pipelineWorkflowAgent', () => {
       const wrapper = await openPopover(makeAgent({ org_id: orgId }));
 
       expect(agentLink(wrapper).props('to')).toStrictEqual({ name: 'admin-settings-agents', query: { agent: 3 } });
-      expect(agentLink(wrapper).attributes('target')).toBe('_blank');
+      expect(agentLink(wrapper).attributes('target')).toBeUndefined();
       expect(agentLink(wrapper).text()).toBe('builder-03');
       expect(getOrgPermissions).not.toHaveBeenCalled();
     });
@@ -353,7 +353,7 @@ describe('pipelineWorkflowAgent', () => {
         params: { orgId: 5 },
         query: { agent: 3 },
       });
-      expect(agentLink(wrapper).attributes('target')).toBe('_blank');
+      expect(agentLink(wrapper).attributes('target')).toBeUndefined();
     });
 
     it('does not link an org agent for org members without admin', async () => {
