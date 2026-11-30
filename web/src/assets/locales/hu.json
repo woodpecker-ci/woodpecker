@@ -19,7 +19,11 @@
                 "internal": "Belső",
                 "desc": "Csak authentikált felhasználók láthatják a Woodpecker oldalát ennek a projektnek."
             },
-            "visibility": "Projekt láthatósága"
+            "visibility": "Projekt láthatósága",
+            "sync": {
+                "sync": "Láthatóság szinkronizálása a forráskódkezelővel",
+                "desc": "A láthatóság megegyezik a forráskódkezelőben található tároló láthatóságával."
+            }
         },
         "settings": {
             "general": {
@@ -245,6 +249,12 @@
             "message": {
                 "title": "Üzenet",
                 "desc": "Ez az üzenet további információként hozzáadásra kerül a pipeline üzeneteihez."
+            },
+            "workflow": {
+                "title": "Munkafolyamat",
+                "desc": "Csak a kiválasztott munkafolyamat és függőségeinek futtatása.",
+                "all": "Összes munkafolyamat",
+                "load_error": "Nem sikerült betölteni a munkafolyamatokat ehhez az ághoz. Ellenőrizd, hogy a Branch létezését és a Pipeline konfiguráció helyességét."
             }
         },
         "deploy_pipeline": {
@@ -278,7 +288,8 @@
             "conflict": "Konfliktus"
         },
         "open_in_forge": "Kódtár megnyitása a kohóban",
-        "refresh": "Kódtár lista frissítése"
+        "refresh": "Kódtár lista frissítése",
+        "perm_sync_failed": "Nem sikerült szinkronizálni a tárolóhoz tartozó jogosultságaidat a forráskódkezelővel. A hozzáférésed átmenetileg csak olvasható módra korlátozódott."
     },
     "admin": {
         "settings": {
@@ -302,7 +313,11 @@
                 "admin": {
                     "admin": "Adminisztrátor",
                     "placeholder": "A felhasználó egy adminisztrátor",
-                    "admin_warning": "Ennek a felhasználónak admin jogosultságai vannak a környezeted beállításai miatt. Hiába vonod vissza a jogosultságait itt, a felhasználó visszakapja őket amikor legközelebb bejelentkezik."
+                    "admin_warning": "Ez a felhasználó szerepel a WOODPECKER_ADMIN környezeti konfigurációban. Az admin jogosultságok itt történő visszavonása csak a szerver következő újraindításáig tart. A végleges visszavonáshoz távolítsd el a felhasználót a környezeti változóidból is.",
+                    "admin_env": "Adminisztrátor (env)",
+                    "admin_env_desc": "Adminisztrátor mivel a felhasználó megtalálható a WOODPECKER_ADMIN listában.",
+                    "admin_revoked": "Adminisztrátori jogosultságok átmenetileg megvonva",
+                    "admin_revoked_desc": "A felhasználó szerepel a WOODPECKER_ADMIN környezeti konfigurációban, de az adminisztrátori jogosultságát itt visszavonták. A szerver következő újraindítása utáni első bejelentkezéskor ismét adminisztrátor lesz, hacsak nem távolítják el a WOODPECKER_ADMIN listából."
                 },
                 "forge": "Kohó"
             },
@@ -385,6 +400,13 @@
                 "version": "Verzió",
                 "org": {
                     "badge": "Org"
+                },
+                "filters": {
+                    "name": "Szűrők",
+                    "desc": "A végrehajtók kiszolgálóoldalon kikényszerített címkéi a munkafolyamatok szűréséhez",
+                    "key": "Címke neve",
+                    "value": "Szűrő értéke",
+                    "delete": "Szűrő törlése"
                 }
             },
             "repos": {
@@ -499,7 +521,12 @@
                 "desc": "Lehetőség van felhasználói regisztry hozzáférési adatok hozzáadására,hogy minden saját pipelinenak hozzáférése legyen privát Docker környezet imagekhez."
             },
             "agents": {
-                "desc": "Végrehajtók amelyek a fiókod kódtáraihoz vannak regisztrálva."
+                "desc": "Végrehajtók amelyek a fiókod kódtáraihoz vannak regisztrálva.",
+                "require_user_agents": {
+                    "require": "Folyamatok futtatása csak a saját végrehajtóidon",
+                    "desc": "A személyes tárolóid munkafolyamatait csak a fiókodhoz regisztrált végrehajtók veszik át, a szerver-szintű végrehajtók nem.",
+                    "saved": "Felhasználói beállítások elmentve"
+                }
             },
             "settings": "Felhasználói beállítások",
             "secrets": {
@@ -545,7 +572,12 @@
     "org": {
         "settings": {
             "agents": {
-                "desc": "Regisztrált végrehajtók ehhez a szervezethez."
+                "desc": "Regisztrált végrehajtók ehhez a szervezethez.",
+                "require_org_agents": {
+                    "require": "Folyamatok futtatása csak a szervezeti végrehajtókon",
+                    "desc": "A szervezet tárolóinak munkafolyamatait csak az ehhez a szervezethez regisztrált végrehajtók veszik át, a kiszolgálószintű végrehajtók nem.",
+                    "saved": "Szervezeti beállítások elmentve"
+                }
             },
             "not_allowed": "Nincs jogosultságod ennek a szervezetnek a beállításaihoz",
             "secrets": {
@@ -647,5 +679,7 @@
     "forge_saved": "Kohó mentve",
     "allowed_orgs": "Engedélyezett szervezetek",
     "allowed_orgs_desc": "Szervezetek, melynek tagjai bejelentkezhetnek ezt a kohót használva, a globális WOODPECKER_ORGS beállításon felül.",
-    "allowed_orgs_placeholder": "Szervezet neve"
+    "allowed_orgs_placeholder": "Szervezet neve",
+    "forge_name": "Megjelenített név",
+    "forge_name_placeholder": "A bejelentkezési oldalon megjelenő opcionális felirat"
 }
