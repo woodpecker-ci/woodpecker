@@ -35,6 +35,7 @@ If you want to add a new entry, open a [pull-request](https://github.com/woodpec
 - [woodpecker-autoscaler](https://github.com/Lerentis/woodpecker-autoscaler) - Yet another Woodpecker autoscaler currently targeting [Hetzner cloud](https://www.hetzner.com/cloud) that works in parallel to other autoscaler implementations.
 - [Woodpecker MCP](https://github.com/j04n-f/woodpecker-mcp) - A Model Context Protocol (MCP) server that connects AI assistants to Woodpecker CI. Debug pipeline failures, analyze build logs, and troubleshoot CI/CD configurations with AI assistance.
 - [Pipeline Inbox for Forgejo and Gitea](https://plugins.jetbrains.com/plugin/35556-pipeline-inbox-for-forgejo-and-gitea) - A JetBrains IDE plugin; for Codeberg repositories built by Woodpecker CI (ci.codeberg.org or your own Woodpecker server), it lists their pipelines (beta), with steps and logs, instead of Forgejo Actions runs. Listing is free; cancel and re-run are paid.
+- [eslint-plugin-woodpecker](https://codeberg.org/adamlui/eslint-plugin-woodpecker) - ESLint rules for Woodpecker CI files. Includes 400+ [ShellCheck](https://www.shellcheck.net/wiki/) rules (in `strict` config).
 
 ## [Configuration Extensions](/docs/usage/extensions#configuration)
 
