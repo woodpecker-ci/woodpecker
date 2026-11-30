@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"net"
 	"net/http"
 	"os/exec"
 	"runtime"
@@ -32,14 +33,19 @@ import (
 func receiveTokenFromUI(c context.Context, serverURL string) (string, error) {
 	port := randomPort()
 
+	// listen before the browser is opened, so the token is never sent to a port we do not hold
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return "", fmt.Errorf("could not listen for the token on port %d: %w", port, err)
+	}
+
 	tokenReceived := make(chan string)
 
-	srv := &http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", port)}
-	srv.Handler = setupRouter(tokenReceived)
+	srv := &http.Server{Handler: setupRouter(tokenReceived)}
 
 	go func() {
 		log.Debug().Msgf("listening for token response on :%d", port)
-		_ = srv.ListenAndServe()
+		_ = srv.Serve(listener)
 	}()
 
 	defer func() {
@@ -47,7 +53,7 @@ func receiveTokenFromUI(c context.Context, serverURL string) (string, error) {
 		_ = srv.Shutdown(c)
 	}()
 
-	err := openBrowser(fmt.Sprintf("%s/cli/auth?port=%d", serverURL, port))
+	err = openBrowser(fmt.Sprintf("%s/cli/auth?port=%d", serverURL, port))
 	if err != nil {
 		return "", err
 	}
