@@ -19,6 +19,7 @@ import (
 	"crypto/cipher"
 	"crypto/sha3"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"strconv"
 
@@ -67,17 +68,17 @@ func (a aesGCM) Decrypt(ciphertext, associatedData []byte) ([]byte, error) {
 func tinkKey(path string) (tink.AEAD, string, error) {
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("failed opening encryption keyset file: %w", err)
 	}
 	defer file.Close()
 
 	handle, err := insecure_clear_text_keyset.Read(keyset.NewJSONReader(file))
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("failed reading encryption keyset from file: %w", err)
 	}
 	key, err := aead.New(handle)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("failed initializing AEAD instance: %w", err)
 	}
 	return key, strconv.FormatUint(uint64(handle.KeysetInfo().GetPrimaryKeyId()), 10), nil
 }

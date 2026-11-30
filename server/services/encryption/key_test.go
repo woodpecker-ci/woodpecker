@@ -84,11 +84,11 @@ func TestTinkKey(t *testing.T) {
 
 	t.Run("a missing or broken keyset file", func(t *testing.T) {
 		_, _, err := tinkKey(filepath.Join(t.TempDir(), "missing.json"))
-		assert.Error(t, err)
+		assert.ErrorContains(t, err, "failed opening encryption keyset file")
 
 		path := filepath.Join(t.TempDir(), "broken.json")
 		require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
 		_, _, err = tinkKey(path)
-		assert.Error(t, err)
+		assert.ErrorContains(t, err, "failed reading encryption keyset from file")
 	})
 }
