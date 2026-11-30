@@ -28,11 +28,7 @@
           class="bg-wp-code-100 border-wp-code-300 absolute -top-[7px] h-3 w-3 rotate-45 border-t border-l"
           :style="{ right: `${position.arrowRight}px` }"
         />
-        <div
-          data-scroll
-          class="overflow-y-auto overscroll-contain"
-          :style="{ maxHeight: `${position.maxHeight}px` }"
-        >
+        <div data-scroll class="overflow-y-auto overscroll-contain" :style="{ maxHeight: `${position.maxHeight}px` }">
           <header class="border-wp-code-300 flex items-center gap-2 border-b px-4 py-3">
             <Icon name="agent" class="text-wp-code-text-alt-100 h-4 w-4 shrink-0" />
             <h3 class="font-semibold">{{ $t('repo.pipeline.agent.title') }}</h3>
@@ -55,7 +51,7 @@
           <div class="border-wp-code-300 border-t">
             <button
               type="button"
-              class="text-wp-code-text-alt-100 hover:bg-white/5 hover:text-wp-code-text-100 flex w-full cursor-pointer items-center justify-between px-4 py-2 transition-colors"
+              class="text-wp-code-text-alt-100 hover:text-wp-code-text-100 flex w-full cursor-pointer items-center justify-between px-4 py-2 transition-colors hover:bg-white/5"
               :class="{ 'rounded-b-md': !showLabels }"
               :aria-expanded="showLabels"
               @click="showLabels = !showLabels"
