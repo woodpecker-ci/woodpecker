@@ -6,6 +6,10 @@
 
 @6543, @lightminds-re, @rogervokma-stack, @xoxys
 
+### 🔒 Security
+
+- Look up GitLab org membership by the full group path [[#7665](https://github.com/woodpecker-ci/woodpecker/pull/7665)]
+
 ### ✨ Features
 
 - Display workflow agent information in WebUI [[#7245](https://github.com/woodpecker-ci/woodpecker/pull/7245)]
