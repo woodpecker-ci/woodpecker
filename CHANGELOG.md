@@ -1,10 +1,14 @@
 # Changelog
 
-## [3.21.1](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.1) - 2026-11-30
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-11-30
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@lightminds-re, @rogervokma-stack, @xoxys
+@6543, @lightminds-re, @rogervokma-stack, @xoxys
+
+### ✨ Features
+
+- Display workflow agent information in WebUI [[#7245](https://github.com/woodpecker-ci/woodpecker/pull/7245)]
 
 ### 🐛 Bug Fixes
 
