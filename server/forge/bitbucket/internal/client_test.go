@@ -47,23 +47,39 @@ func newTestClient(t *testing.T, pages []string, requests *int) *Client {
 func TestGetUserWorkspaceMembership(t *testing.T) {
 	// the last page of a Bitbucket collection has no "next" link
 	pages := []string{
-		`{"values":[{"permission":"owner","user":{"nickname":"alice"}}],"next":"https://api.bitbucket.org/2.0/workspaces/ws/permissions?page=2"}`,
-		`{"values":[{"permission":"member","user":{"nickname":"bob"}}]}`,
+		`{"values":[{"permission":"owner","user":{"uuid":"{alice-uuid}","nickname":"Alice Display"}}],"next":"https://api.bitbucket.org/2.0/workspaces/ws/permissions?page=2"}`,
+		`{"values":[{"permission":"member","user":{"uuid":"{bob-uuid}","nickname":"Bob Display"}}]}`,
 	}
 
-	t.Run("finds the user on a later page", func(t *testing.T) {
+	t.Run("finds the user by uuid on a later page even when nickname differs", func(t *testing.T) {
 		requests := 0
-		perm, err := newTestClient(t, pages, &requests).GetUserWorkspaceMembership("ws", "bob")
+		perm, err := newTestClient(t, pages, &requests).GetUserWorkspaceMembership("ws", "{bob-uuid}")
 		require.NoError(t, err)
 		assert.Equal(t, "member", perm)
 		assert.Equal(t, 2, requests)
 	})
 
-	t.Run("stops at the last page if the user is no member", func(t *testing.T) {
+	t.Run("does not match by nickname alone", func(t *testing.T) {
 		requests := 0
-		perm, err := newTestClient(t, pages, &requests).GetUserWorkspaceMembership("ws", "carol")
+		perm, err := newTestClient(t, pages, &requests).GetUserWorkspaceMembership("ws", "Bob Display")
 		require.NoError(t, err)
 		assert.Empty(t, perm)
 		assert.Equal(t, 2, requests)
+	})
+
+	t.Run("stops at the last page if the user is no member", func(t *testing.T) {
+		requests := 0
+		perm, err := newTestClient(t, pages, &requests).GetUserWorkspaceMembership("ws", "{carol-uuid}")
+		require.NoError(t, err)
+		assert.Empty(t, perm)
+		assert.Equal(t, 2, requests)
+	})
+
+	t.Run("returns empty immediately when userUUID is empty", func(t *testing.T) {
+		requests := 0
+		perm, err := newTestClient(t, pages, &requests).GetUserWorkspaceMembership("ws", "")
+		require.NoError(t, err)
+		assert.Empty(t, perm)
+		assert.Equal(t, 0, requests)
 	})
 }
