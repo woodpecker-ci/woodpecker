@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @lightminds-re, @pcbeingused33, @rogervokma-stack, @xoxys
+@6543, @PRIMITIFA, @aloneangel45, @lightminds-re, @pcbeingused33, @rogervokma-stack, @xoxys
 
 ### 🔒 Security
 
@@ -16,11 +16,12 @@
 
 ### 🐛 Bug Fixes
 
+- Match Bitbucket workspace membership by user UUID [[#7673](https://github.com/woodpecker-ci/woodpecker/pull/7673)]
+- Remove the WOODPECKER_USERNAME agent option from the docs [[#7671](https://github.com/woodpecker-ci/woodpecker/pull/7671)]
 - Improve pipeline log readability and consistency [[#7641](https://github.com/woodpecker-ci/woodpecker/pull/7641)]
 
 ### 📚 Documentation
 
-- Remove the WOODPECKER_USERNAME agent option from the docs [[#7671](https://github.com/woodpecker-ci/woodpecker/pull/7671)]
 - Add Ruff plugin [[#7670](https://github.com/woodpecker-ci/woodpecker/pull/7670)]
 - Add eslint-plugin-woodpecker to Awesome list [[#7667](https://github.com/woodpecker-ci/woodpecker/pull/7667)]
 - Update docs npm deps non-major [[#7651](https://github.com/woodpecker-ci/woodpecker/pull/7651)]
