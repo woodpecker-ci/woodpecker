@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-11-30
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-01
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -20,6 +20,7 @@
 
 ### 📚 Documentation
 
+- Add Ruff plugin [[#7670](https://github.com/woodpecker-ci/woodpecker/pull/7670)]
 - Add eslint-plugin-woodpecker to Awesome list [[#7667](https://github.com/woodpecker-ci/woodpecker/pull/7667)]
 - Update docs npm deps non-major [[#7651](https://github.com/woodpecker-ci/woodpecker/pull/7651)]
 - Added Oxlint plugin [[#7645](https://github.com/woodpecker-ci/woodpecker/pull/7645)]
