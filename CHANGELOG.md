@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @aloneangel45, @lightminds-re, @pcbeingused33, @rogervokma-stack, @xoxys
+@6543, @PRIMITIFA, @aloneangel45, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @xoxys
 
 ### 🔒 Security
 
@@ -13,6 +13,10 @@
 ### ✨ Features
 
 - Display workflow agent information in WebUI [[#7245](https://github.com/woodpecker-ci/woodpecker/pull/7245)]
+
+### 📈 Enhancement
+
+- Show workflow name on multi-workflow pipelines if single workflow runs [[#7611](https://github.com/woodpecker-ci/woodpecker/pull/7611)]
 
 ### 🐛 Bug Fixes
 
