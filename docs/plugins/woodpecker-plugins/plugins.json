@@ -389,6 +389,11 @@
       "name": "Ruff",
       "docs": "https://codeberg.org/adamlui/drone-ruff/raw/branch/main/docs/woodpecker/README.md",
       "verified": false
+    },
+    {
+      "name": "yamllint",
+      "docs": "https://codeberg.org/adamlui/drone-yamllint/raw/branch/main/docs/woodpecker/README.md",
+      "verified": false
     }
   ]
 }
