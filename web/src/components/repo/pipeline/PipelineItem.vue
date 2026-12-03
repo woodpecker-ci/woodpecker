@@ -74,32 +74,47 @@
         </div>
       </div>
     </div>
+
+    <div v-if="repoPermissions.push && canRunAgain(pipeline)" class="flex items-center pr-2">
+      <IconButton icon="refresh" :title="$t('repo.pipeline.actions.run_again')" @click.prevent.stop="runAgain" />
+    </div>
   </ListItem>
 </template>
 
 <script lang="ts" setup>
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 
 import Icon from '~/components/atomic/Icon.vue';
+import IconButton from '~/components/atomic/IconButton.vue';
 import ListItem from '~/components/atomic/ListItem.vue';
 import RenderMarkdown from '~/components/atomic/RenderMarkdown.vue';
 import { pipelineStatusColors } from '~/components/repo/pipeline/pipeline-status';
 import PipelineRunningIcon from '~/components/repo/pipeline/PipelineRunningIcon.vue';
 import PipelineStatusIcon from '~/components/repo/pipeline/PipelineStatusIcon.vue';
 import { useDate } from '~/compositions/useDate';
+import { requiredInject } from '~/compositions/useInjectProvide';
 import usePipeline from '~/compositions/usePipeline';
 import type { Pipeline } from '~/lib/api/types';
+import { canRunAgain } from '~/lib/pipeline';
 
 const props = defineProps<{
   pipeline: Pipeline;
 }>();
 
 const { t } = useI18n();
+const router = useRouter();
+const repoPermissions = requiredInject('repo-permissions');
 const { durationAsNumber } = useDate();
 
 const pipeline = toRef(props, 'pipeline');
 const { since, duration, durationElapsed, message, shortMessage, prettyRef, created } = usePipeline(pipeline);
+
+// The whole card links to the pipeline, so this navigates from code instead of nesting a second link in it.
+async function runAgain() {
+  await router.push({ name: 'repo-manual', query: { from: pipeline.value.number } });
+}
 
 const pipelineEventTitle = computed(() => {
   switch (pipeline.value.event) {

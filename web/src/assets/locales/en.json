@@ -266,6 +266,7 @@
         "cancel_success": "Pipeline canceled",
         "deploy": "Deploy",
         "restart_success": "Pipeline restarted",
+        "run_again": "Run again",
         "log_download": "Download",
         "log_delete": "Delete",
         "log_auto_scroll": "Enable automatic scrolling",
