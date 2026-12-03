@@ -28,6 +28,7 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/server/forge"
 	"go.woodpecker-ci.org/woodpecker/v3/server/forge/types"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
+	"go.woodpecker-ci.org/woodpecker/v3/server/store"
 )
 
 type forgeFetcher struct {
@@ -51,6 +52,8 @@ func (f *forgeFetcher) Fetch(ctx context.Context, forge forge.Forge, user *model
 	if restart && len(oldConfigData) > 0 {
 		return oldConfigData, nil
 	}
+
+	refreshUserToken(ctx, forge, user)
 
 	ffc := &forgeFetcherContext{
 		forge:            forge,
@@ -77,6 +80,20 @@ func (f *forgeFetcher) Fetch(ctx context.Context, forge forge.Forge, user *model
 	}
 
 	return files, err
+}
+
+// refreshUserToken refreshes an expiring OAuth token before loading config,
+// as webhook-triggered pipelines do not go through an authenticated request
+// that would otherwise refresh it.
+func refreshUserToken(ctx context.Context, f forge.Forge, user *model.User) {
+	if user == nil {
+		return
+	}
+	_store, ok := store.TryFromContext(ctx)
+	if !ok {
+		return
+	}
+	forge.Refresh(ctx, f, _store, user)
 }
 
 type forgeFetcherContext struct {
