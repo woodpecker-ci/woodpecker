@@ -78,7 +78,7 @@
     <div v-if="repoPermissions.push" class="flex w-10 shrink-0 items-center">
       <IconButton
         v-if="canRunAgain(pipeline)"
-        icon="refresh"
+        icon="manual-pipeline"
         :title="$t('repo.pipeline.actions.run_again')"
         @click.prevent.stop="runAgain"
       />
