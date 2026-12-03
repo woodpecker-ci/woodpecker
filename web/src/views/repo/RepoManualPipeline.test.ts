@@ -114,6 +114,42 @@ describe('repoManualPipeline', () => {
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
   });
 
+  it("keeps the default branch and warns when the run's branch no longer exists", async () => {
+    route.query = { from: '42' };
+    getPipeline.mockResolvedValue({ ...pastRun, branch: 'deleted', message: 'MANUAL: deploy @ deleted' });
+    const wrapper = await mountForm();
+
+    expect(selects(wrapper)).toEqual({ branch: 'main', workflow: '' });
+    expect(inputValues(wrapper)).toEqual(['deploy', 'ENV', 'staging', '', '']);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'warn' }));
+  });
+
+  it("does not carry the saved workflow to a branch picked before the run's branch loaded", async () => {
+    route.query = { from: '42' };
+    getRepoWorkflows.mockImplementation(async (_repoId, branch) =>
+      branch === 'feature/x' ? new Promise(() => {}) : Promise.resolve([{ name: 'build' }]),
+    );
+    const wrapper = await mountForm();
+
+    await wrapper.findAll('select')[0].setValue('main');
+    await flushPromises();
+
+    expect(selects(wrapper)).toEqual({ branch: 'main', workflow: '' });
+  });
+
+  it('does not carry the saved workflow to another branch after its own list failed to load', async () => {
+    route.query = { from: '42' };
+    getRepoWorkflows.mockImplementation(async (_repoId, branch) =>
+      branch === 'feature/x' ? Promise.reject(new Error('invalid config')) : Promise.resolve([{ name: 'build' }]),
+    );
+    const wrapper = await mountForm();
+
+    await wrapper.findAll('select')[0].setValue('main');
+    await flushPromises();
+
+    expect(selects(wrapper)).toEqual({ branch: 'main', workflow: '' });
+  });
+
   it('ignores a ?from= that is not a run number', async () => {
     route.query = { from: 'abc' };
     const wrapper = await mountForm();

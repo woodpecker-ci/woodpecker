@@ -75,8 +75,13 @@
       </div>
     </div>
 
-    <div v-if="repoPermissions.push && canRunAgain(pipeline)" class="flex items-center pr-2">
-      <IconButton icon="refresh" :title="$t('repo.pipeline.actions.run_again')" @click.prevent.stop="runAgain" />
+    <div v-if="repoPermissions.push" class="flex w-10 shrink-0 items-center">
+      <IconButton
+        v-if="canRunAgain(pipeline)"
+        icon="refresh"
+        :title="$t('repo.pipeline.actions.run_again')"
+        @click.prevent.stop="runAgain"
+      />
     </div>
   </ListItem>
 </template>

@@ -64,6 +64,13 @@ describe('pipelineItem', () => {
     expect(runAgainButton(mountItem(WebhookEvents.Manual, { push: false })).exists()).toBe(false);
   });
 
+  it('keeps the same columns for runs that cannot be run again, so the list lines up', () => {
+    const manualCard = mountItem(WebhookEvents.Manual).element as HTMLElement;
+    const pullRequestCard = mountItem(WebhookEvents.PullRequest).element as HTMLElement;
+
+    expect(pullRequestCard.children).toHaveLength(manualCard.children.length);
+  });
+
   it('opens the manual form for this run without opening the run itself', async () => {
     const wrapper = mountItem(WebhookEvents.Manual);
     const cardClick = vi.fn();

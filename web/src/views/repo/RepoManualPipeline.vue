@@ -88,26 +88,37 @@ const payload = ref<Required<PipelineOptions>>({
 });
 
 // Workflows are listed per branch, so a pre-filled workflow can only be selected once its branch's list has loaded.
+// It belongs to that branch only: picking another branch, or failing to list its workflows, drops it.
 const workflowsBranch = ref<string>();
-const pendingWorkflow = ref<string>();
+const pendingWorkflow = ref<{ branch: string; name: string }>();
 
 function selectPendingWorkflow() {
-  if (pendingWorkflow.value === undefined || workflowsBranch.value !== payload.value.branch) {
+  const pending = pendingWorkflow.value;
+  if (pending === undefined || workflowsBranch.value !== pending.branch || payload.value.branch !== pending.branch) {
     return;
   }
-  if (workflows.value.some((workflow) => workflow.value === pendingWorkflow.value)) {
-    payload.value.workflow = pendingWorkflow.value;
+  if (workflows.value.some((workflow) => workflow.value === pending.name)) {
+    payload.value.workflow = pending.name;
   }
   pendingWorkflow.value = undefined;
 }
 
 async function prefillFromPipeline(pipelineNumber: number) {
   try {
-    const { workflow, ...options } = manualPipelineOptionsFrom(
+    const { workflow, branch, ...options } = manualPipelineOptionsFrom(
       await apiClient.getPipeline(repo.value.id, pipelineNumber),
     );
     payload.value = { ...payload.value, ...options };
-    pendingWorkflow.value = workflow;
+
+    if (!branches.value.some((option) => option.value === branch)) {
+      notifications.notify({
+        type: 'warn',
+        title: i18n.t('repo.manual_pipeline.run_again_branch_missing', { branch }),
+      });
+      return;
+    }
+    payload.value.branch = branch;
+    pendingWorkflow.value = { branch, name: workflow };
     selectPendingWorkflow();
   } catch (error) {
     console.error('Failed to load the pipeline to run again', error);
@@ -153,6 +164,9 @@ async function loadWorkflows(branch: string) {
   workflows.value = [allWorkflows];
   workflowsBranch.value = undefined;
   workflowsWarning.value = undefined;
+  if (pendingWorkflow.value?.branch !== branch) {
+    pendingWorkflow.value = undefined;
+  }
   if (branch === '') {
     return;
   }
@@ -168,6 +182,7 @@ async function loadWorkflows(branch: string) {
     return;
   }
   if (data === undefined) {
+    pendingWorkflow.value = undefined;
     workflowsWarning.value = i18n.t('repo.manual_pipeline.workflow.load_error');
     return;
   }
