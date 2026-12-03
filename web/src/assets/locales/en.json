@@ -59,6 +59,7 @@
         "load_error": "Could not load the workflows of this branch. Check that the branch exists and its pipeline config is valid."
       },
       "show_pipelines": "Show pipelines",
+      "run_again_load_error": "Could not load the pipeline to run again. Fill in the form to start a new pipeline.",
       "no_manual_workflows": "No matching workflows found. Make sure at least one workflow runs on the manual event."
     },
     "deploy_pipeline": {

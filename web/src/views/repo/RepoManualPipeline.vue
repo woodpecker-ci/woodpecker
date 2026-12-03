@@ -42,7 +42,7 @@
 import { useNotification } from '@kyvg/vue3-notification';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import Button from '~/components/atomic/Button.vue';
 import Icon from '~/components/atomic/Icon.vue';
@@ -56,7 +56,9 @@ import useApiClient from '~/compositions/useApiClient';
 import { requiredInject } from '~/compositions/useInjectProvide';
 import { usePaginate } from '~/compositions/usePaginate';
 import { useWPTitle } from '~/compositions/useWPTitle';
+import type { PipelineOptions } from '~/lib/api';
 import type { WorkflowInfo } from '~/lib/api/types';
+import { manualPipelineOptionsFrom } from '~/lib/pipeline';
 
 defineProps<{
   open: boolean;
@@ -73,16 +75,45 @@ const i18n = useI18n();
 const repo = requiredInject('repo');
 const repoPermissions = requiredInject('repo-permissions');
 
+const route = useRoute();
 const router = useRouter();
 const branches = ref<{ text: string; value: string }[]>([]);
 const workflows = ref<{ text: string; value: string }[]>([]);
 const workflowsWarning = ref<string>();
-const payload = ref<{ message: string; branch: string; variables: Record<string, string>; workflow: string }>({
+const payload = ref<Required<PipelineOptions>>({
   message: '',
   branch: repo.value.default_branch,
   variables: {},
   workflow: '',
 });
+
+// Workflows are listed per branch, so a pre-filled workflow can only be selected once its branch's list has loaded.
+const workflowsBranch = ref<string>();
+const pendingWorkflow = ref<string>();
+
+function selectPendingWorkflow() {
+  if (pendingWorkflow.value === undefined || workflowsBranch.value !== payload.value.branch) {
+    return;
+  }
+  if (workflows.value.some((workflow) => workflow.value === pendingWorkflow.value)) {
+    payload.value.workflow = pendingWorkflow.value;
+  }
+  pendingWorkflow.value = undefined;
+}
+
+async function prefillFromPipeline(pipelineNumber: number) {
+  try {
+    const { workflow, ...options } = manualPipelineOptionsFrom(
+      await apiClient.getPipeline(repo.value.id, pipelineNumber),
+    );
+    payload.value = { ...payload.value, ...options };
+    pendingWorkflow.value = workflow;
+    selectPendingWorkflow();
+  } catch (error) {
+    console.error('Failed to load the pipeline to run again', error);
+    notifications.notify({ type: 'error', title: i18n.t('repo.manual_pipeline.run_again_load_error') });
+  }
+}
 
 const isVariablesValid = ref(true);
 
@@ -108,6 +139,11 @@ onMounted(async () => {
     text: e,
     value: e,
   }));
+
+  const from = Number(route.query.from);
+  if (Number.isInteger(from) && from > 0) {
+    await prefillFromPipeline(from);
+  }
   loading.value = false;
 });
 
@@ -115,6 +151,7 @@ async function loadWorkflows(branch: string) {
   const allWorkflows = { text: i18n.t('repo.manual_pipeline.workflow.all'), value: '' };
   payload.value.workflow = '';
   workflows.value = [allWorkflows];
+  workflowsBranch.value = undefined;
   workflowsWarning.value = undefined;
   if (branch === '') {
     return;
@@ -135,6 +172,8 @@ async function loadWorkflows(branch: string) {
     return;
   }
   workflows.value = [allWorkflows, ...data.map((e) => ({ text: e.name, value: e.name }))];
+  workflowsBranch.value = branch;
+  selectPendingWorkflow();
   if (data.length === 0) {
     workflowsWarning.value = i18n.t('repo.manual_pipeline.no_manual_workflows');
   }
