@@ -782,7 +782,7 @@ func TestForgejoParser(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r, p, err := parseHook(tt.event, tt.data)
+			r, p, _, err := parseHook(tt.event, tt.data)
 			if tt.err != nil {
 				assert.ErrorIs(t, err, tt.err)
 			} else if assert.NoError(t, err) {
@@ -802,7 +802,7 @@ func TestParsePullRequestDraft(t *testing.T) {
 		1,
 	)
 
-	_, p, err := parseHook("pull_request", payload)
+	_, p, _, err := parseHook("pull_request", payload)
 	assert.NoError(t, err)
 	if assert.NotNil(t, p) {
 		assert.True(t, p.PullRequestDraft)
@@ -818,7 +818,7 @@ func TestParseIncompleteHookPayloads(t *testing.T) {
 	for _, payload := range incomplete {
 		t.Run(string(payload), func(t *testing.T) {
 			assert.NotPanics(t, func() {
-				_, _, err := parsePushHook(payload)
+				_, _, _, err := parsePushHook(payload)
 				assert.Error(t, err)
 				_, _, err = parseCreatedHook(payload)
 				assert.Error(t, err)
