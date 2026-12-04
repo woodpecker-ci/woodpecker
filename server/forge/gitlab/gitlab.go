@@ -193,8 +193,24 @@ func (g *GitLab) Refresh(ctx context.Context, user *model.User) (bool, error) {
 	return true, nil
 }
 
+// refreshToken refreshes an expiring OAuth token before a forge operation.
+// Some operations (e.g. pipeline config loading) are triggered by webhooks
+// without an authenticated request having refreshed the token first.
+func (g *GitLab) refreshToken(ctx context.Context, user *model.User) {
+	if user == nil {
+		return
+	}
+	_store, ok := store.TryFromContext(ctx)
+	if !ok {
+		return
+	}
+	forge.Refresh(ctx, g, _store, user)
+}
+
 // Teams fetches a list of team memberships from the forge.
 func (g *GitLab) Teams(ctx context.Context, user *model.User, p *model.ListOptions) ([]*model.Team, error) {
+	g.refreshToken(ctx, user)
+
 	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
 	if err != nil {
 		return nil, err
@@ -267,6 +283,8 @@ func (g *GitLab) getInheritedProjectMember(ctx context.Context, client *gitlab.C
 
 // Repo fetches the repository from the forge.
 func (g *GitLab) Repo(ctx context.Context, user *model.User, remoteID model.ForgeRemoteID, owner, name string) (*model.Repo, error) {
+	g.refreshToken(ctx, user)
+
 	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
 	if err != nil {
 		return nil, err
@@ -292,6 +310,8 @@ func (g *GitLab) Repo(ctx context.Context, user *model.User, remoteID model.Forg
 
 // Repos fetches a list of repos from the forge.
 func (g *GitLab) Repos(ctx context.Context, user *model.User, p *model.ListOptions) ([]*model.Repo, error) {
+	g.refreshToken(ctx, user)
+
 	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
 	if err != nil {
 		return nil, err
@@ -358,6 +378,8 @@ func (g *GitLab) Repos(ctx context.Context, user *model.User, p *model.ListOptio
 }
 
 func (g *GitLab) PullRequests(ctx context.Context, u *model.User, r *model.Repo, p *model.ListOptions) ([]*model.PullRequest, error) {
+	g.refreshToken(ctx, u)
+
 	token := common.UserToken(ctx, r, u)
 	client, err := newClient(g.url, token, g.skipVerify)
 	if err != nil {
@@ -390,6 +412,8 @@ func (g *GitLab) PullRequests(ctx context.Context, u *model.User, r *model.Repo,
 
 // File fetches a file from the forge repository and returns in string format.
 func (g *GitLab) File(ctx context.Context, user *model.User, repo *model.Repo, pipeline *model.Pipeline, fileName string) ([]byte, error) {
+	g.refreshToken(ctx, user)
+
 	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
 	if err != nil {
 		return nil, err
@@ -407,6 +431,8 @@ func (g *GitLab) File(ctx context.Context, user *model.User, repo *model.Repo, p
 
 // Dir fetches a folder from the forge repository.
 func (g *GitLab) Dir(ctx context.Context, user *model.User, repo *model.Repo, pipeline *model.Pipeline, path string) ([]*forge_types.FileMeta, error) {
+	g.refreshToken(ctx, user)
+
 	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
 	if err != nil {
 		return nil, err
@@ -459,6 +485,8 @@ func (g *GitLab) Dir(ctx context.Context, user *model.User, repo *model.Repo, pi
 
 // Status sends the commit status back to gitlab.
 func (g *GitLab) Status(ctx context.Context, user *model.User, repo *model.Repo, pipeline *model.Pipeline, workflow *model.Workflow) error {
+	g.refreshToken(ctx, user)
+
 	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
 	if err != nil {
 		return err
@@ -528,6 +556,8 @@ func (g *GitLab) getTokenAndWebURL(link string) (token, webURL string, err error
 // Activate activates a repository by adding a Post-commit hook and
 // a read-only deploy token to clone it, if allowed.
 func (g *GitLab) Activate(ctx context.Context, user *model.User, repo *model.Repo, link string) error {
+	g.refreshToken(ctx, user)
+
 	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
 	if err != nil {
 		return err
@@ -580,6 +610,8 @@ func (g *GitLab) Activate(ctx context.Context, user *model.User, repo *model.Rep
 // Deactivate removes a repository by removing all the post-commit hooks
 // which are equal to link and the deploy token to clone it.
 func (g *GitLab) Deactivate(ctx context.Context, user *model.User, repo *model.Repo, link string) error {
+	g.refreshToken(ctx, user)
+
 	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
 	if err != nil {
 		return err
@@ -635,6 +667,8 @@ func (g *GitLab) Deactivate(ctx context.Context, user *model.User, repo *model.R
 
 // Branches returns the names of all branches for the named repository.
 func (g *GitLab) Branches(ctx context.Context, user *model.User, repo *model.Repo, p *model.ListOptions) ([]string, error) {
+	g.refreshToken(ctx, user)
+
 	token := common.UserToken(ctx, repo, user)
 	client, err := newClient(g.url, token, g.skipVerify)
 	if err != nil {
@@ -662,6 +696,8 @@ func (g *GitLab) Branches(ctx context.Context, user *model.User, repo *model.Rep
 
 // BranchHead returns the sha of the head (latest commit) of the specified branch.
 func (g *GitLab) BranchHead(ctx context.Context, u *model.User, r *model.Repo, branch string) (*model.Commit, error) {
+	g.refreshToken(ctx, u)
+
 	token := common.UserToken(ctx, r, u)
 	client, err := newClient(g.url, token, g.skipVerify)
 	if err != nil {
@@ -750,6 +786,8 @@ func (g *GitLab) Hook(ctx context.Context, req *http.Request, _ string) (*model.
 // OrgMembership returns if user is member of organization and if user
 // is admin/owner in this organization.
 func (g *GitLab) OrgMembership(ctx context.Context, u *model.User, owner string) (*model.OrgPerm, error) {
+	g.refreshToken(ctx, u)
+
 	client, err := newClient(g.url, u.AccessToken, g.skipVerify)
 	if err != nil {
 		return nil, err
@@ -793,6 +831,8 @@ func (g *GitLab) OrgMembership(ctx context.Context, u *model.User, owner string)
 }
 
 func (g *GitLab) Org(ctx context.Context, u *model.User, owner string) (*model.Org, error) {
+	g.refreshToken(ctx, u)
+
 	client, err := newClient(g.url, u.AccessToken, g.skipVerify)
 	if err != nil {
 		return nil, err
@@ -913,6 +953,8 @@ func (g *GitLab) loadReleaseAuthor(ctx context.Context, tmpRepo *model.Repo, pip
 	if err != nil {
 		return nil, err
 	}
+
+	forge.Refresh(ctx, g, _store, user)
 
 	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
 	if err != nil {
