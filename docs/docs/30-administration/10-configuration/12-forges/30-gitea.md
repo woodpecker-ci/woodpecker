@@ -96,7 +96,7 @@ Enables the Gitea driver.
 ### GITEA_URL
 
 - Name: `WOODPECKER_GITEA_URL`
-- Default: `https://try.gitea.io`
+- Default: `https://try.gitea.com`
 
 Configures the Gitea server address.
 
