@@ -37,6 +37,7 @@
 
 ### 📦️ Dependency
 
+- Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
 - Update web npm deps non-major [[#7687](https://github.com/woodpecker-ci/woodpecker/pull/7687)]
 - Update pre-commit hook rbubley/mirrors-prettier to v3.10.2 [[#7686](https://github.com/woodpecker-ci/woodpecker/pull/7686)]
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.1.5 [[#7684](https://github.com/woodpecker-ci/woodpecker/pull/7684)]
