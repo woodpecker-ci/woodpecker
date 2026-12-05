@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-04
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-05
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -36,6 +36,7 @@
 
 ### 📦️ Dependency
 
+- Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.1.5 [[#7684](https://github.com/woodpecker-ci/woodpecker/pull/7684)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.61.0 [[#7682](https://github.com/woodpecker-ci/woodpecker/pull/7682)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.60.0 [[#7677](https://github.com/woodpecker-ci/woodpecker/pull/7677)]
 - Update golang-packages [[#7674](https://github.com/woodpecker-ci/woodpecker/pull/7674)]
