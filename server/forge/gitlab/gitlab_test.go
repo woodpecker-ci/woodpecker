@@ -935,6 +935,28 @@ func TestHookLoadsMetadataFromForge(t *testing.T) {
 		assert.ElementsMatch(t, []string{"first.go", "second.go"}, pipeline.ChangedFiles)
 	})
 
+	t.Run("push with truncated commit list loads changed files from compare", func(t *testing.T) {
+		// GitLab caps the push hook's commits array at 20 entries; the files of
+		// the omitted commits are only available through the compare API.
+		var payload map[string]any
+		require.NoError(t, json.Unmarshal(fixtures.HookPush, &payload))
+		payload["total_commits_count"] = 25
+		body, err := json.Marshal(payload)
+		require.NoError(t, err)
+
+		client := newTestServer(t, map[string]string{
+			"/api/v4/projects/4": `{"id":4}`,
+			"/api/v4/projects/4/repository/compare": `{"diffs":[` +
+				`{"old_path":"old.go","new_path":"new.go"},` +
+				`{"old_path":"main.go","new_path":"main.go"}]}`,
+		})
+
+		_, pipeline, err := client.Hook(storeContext(t), hookRequest(t, body, fixtures.ServiceHookHeaders), "")
+		require.NoError(t, err)
+		assert.Equal(t, model.EventPush, pipeline.Event)
+		assert.ElementsMatch(t, []string{"new.go", "old.go", "main.go"}, pipeline.ChangedFiles)
+	})
+
 	t.Run("tag without message loads the tagged commit", func(t *testing.T) {
 		var payload map[string]any
 		require.NoError(t, json.Unmarshal(fixtures.HookTag, &payload))

@@ -715,7 +715,20 @@ func (g *GitLab) Hook(ctx context.Context, req *http.Request, _ string) (*model.
 		if event.TotalCommitsCount == 0 {
 			return nil, nil, &forge_types.ErrIgnoreEvent{Event: string(eventType), Reason: "no commits"}
 		}
-		return convertPushHook(event)
+		repo, pipeline, err := convertPushHook(event)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		// GitLab caps the commits array of a push hook at 20 entries, so the
+		// changed files collected from it are incomplete for larger pushes.
+		if event.TotalCommitsCount > int64(len(event.Commits)) {
+			if pipeline, err = g.loadChangedFilesFromCompare(ctx, repo, pipeline, event.Before, event.After); err != nil {
+				return nil, nil, err
+			}
+		}
+
+		return repo, pipeline, nil
 	case *gitlab.TagEvent:
 		// GitLab sends tag_push events for tag creation and deletion.
 		// A deletion is indicated by a zero after SHA and can never result
@@ -893,6 +906,59 @@ func (g *GitLab) loadMetadataFromMergeRequest(ctx context.Context, tmpRepo *mode
 		}
 		pipeline.PullRequestMilestone = milestone.Title
 	}
+
+	return pipeline, nil
+}
+
+// loadChangedFilesFromCompare sets the changed files of a push pipeline from
+// the diff between the before and after commits of the push.
+func (g *GitLab) loadChangedFilesFromCompare(ctx context.Context, tmpRepo *model.Repo, pipeline *model.Pipeline, before, after string) (*model.Pipeline, error) {
+	// a new branch has no previous commit to compare against
+	if before == "" || before == "0000000000000000000000000000000000000000" {
+		return pipeline, nil
+	}
+
+	_store, ok := store.TryFromContext(ctx)
+	if !ok {
+		log.Error().Msg("could not get store from context")
+		return pipeline, nil
+	}
+
+	repo, err := _store.GetRepoNameFallback(g.id, tmpRepo.ForgeRemoteID, tmpRepo.FullName)
+	if err != nil {
+		return nil, err
+	}
+
+	user, err := _store.GetUser(repo.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	forge.Refresh(ctx, g, _store, user)
+
+	client, err := newClient(g.url, user.AccessToken, g.skipVerify)
+	if err != nil {
+		return nil, err
+	}
+
+	_repo, err := g.getProject(ctx, client, repo.ForgeRemoteID, repo.Owner, repo.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	compare, _, err := client.Repositories.Compare(_repo.ID, &gitlab.CompareOptions{
+		From: gitlab.Ptr(before),
+		To:   gitlab.Ptr(after),
+	}, gitlab.WithContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+
+	files := make([]string, 0, len(compare.Diffs)*2)
+	for _, file := range compare.Diffs {
+		files = append(files, file.NewPath, file.OldPath)
+	}
+	pipeline.ChangedFiles = utils.DeduplicateStrings(files)
 
 	return pipeline, nil
 }
