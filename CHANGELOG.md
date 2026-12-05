@@ -26,6 +26,7 @@
 
 ### 📚 Documentation
 
+- Update dependency isomorphic-dompurify to v4.10.0 [[#7691](https://github.com/woodpecker-ci/woodpecker/pull/7691)]
 - Update docs npm deps non-major [[#7685](https://github.com/woodpecker-ci/woodpecker/pull/7685)]
 - Add yamllint plugin [[#7676](https://github.com/woodpecker-ci/woodpecker/pull/7676)]
 - Add Ruff plugin [[#7670](https://github.com/woodpecker-ci/woodpecker/pull/7670)]
