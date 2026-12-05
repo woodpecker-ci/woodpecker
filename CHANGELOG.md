@@ -37,6 +37,7 @@
 
 ### 📦️ Dependency
 
+- Update docker.io/alpine Docker tag to v3.25 [[#7688](https://github.com/woodpecker-ci/woodpecker/pull/7688)]
 - Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
 - Update web npm deps non-major [[#7687](https://github.com/woodpecker-ci/woodpecker/pull/7687)]
 - Update pre-commit hook rbubley/mirrors-prettier to v3.10.2 [[#7686](https://github.com/woodpecker-ci/woodpecker/pull/7686)]
