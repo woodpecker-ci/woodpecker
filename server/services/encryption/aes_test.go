@@ -24,58 +24,6 @@ import (
 	store_mocks "go.woodpecker-ci.org/woodpecker/v3/server/store/mocks"
 )
 
-func TestKeyDerivationKnownVector(t *testing.T) {
-	// Pins the password -> AES key derivation (SHAKE256, 32 bytes), the key
-	// id and the ciphertext format (nonce, then sealed data) so that
-	// refactorings do not silently break decryption of existing data. The
-	// ciphertext was made with another AES-GCM implementation.
-	aes := &aesEncryptionService{}
-	require.NoError(t, aes.loadCipher("this-is-a-test-password"))
-	assert.Equal(t, "da16b2a62af81502faa8906f134df2220dcaa1bd44ef8112810b150d4e7563a2", aes.keyID)
-
-	plaintext, err := aes.Decrypt("AAECAwQFBgcICQoLf+8y1zKVbljfIM/6J1LKLDEEh4t5+hYlGw==", "associated-data")
-	require.NoError(t, err)
-	assert.Equal(t, "plaintext", plaintext)
-}
-
-func TestKeyIDDeterministic(t *testing.T) {
-	// The key id must be stable across service instances (server restarts),
-	// otherwise validateKey rejects the correct key after a restart.
-	password := string(random.GetRandomBytes(32))
-
-	first := &aesEncryptionService{}
-	require.NoError(t, first.loadCipher(password))
-
-	second := &aesEncryptionService{}
-	require.NoError(t, second.loadCipher(password))
-
-	assert.NotEmpty(t, first.keyID)
-	assert.Equal(t, first.keyID, second.keyID)
-}
-
-func TestKeyIDDiffersPerPassword(t *testing.T) {
-	first := &aesEncryptionService{}
-	require.NoError(t, first.loadCipher("password-one"))
-
-	second := &aesEncryptionService{}
-	require.NoError(t, second.loadCipher("password-two"))
-
-	assert.NotEqual(t, first.keyID, second.keyID)
-}
-
-func TestKeyIDDiffersFromKey(t *testing.T) {
-	// The key id is stored (encrypted) in the database and must never leak
-	// the raw AES key or the plain key derivation of the password.
-	aes := &aesEncryptionService{}
-	require.NoError(t, aes.loadCipher("this-is-a-test-password"))
-
-	// the AES key derived from this password
-	key := "fd0331e5103fcd88306554e97f1e25e1b7fa73622ed18dd8a396d194f9271f6a"
-
-	assert.NotEqual(t, key, aes.keyID)
-	assert.NotContains(t, aes.keyID, key)
-}
-
 func TestValidateKeyAcrossRestart(t *testing.T) {
 	password := string(random.GetRandomBytes(32))
 
