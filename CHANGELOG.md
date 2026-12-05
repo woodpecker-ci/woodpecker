@@ -26,6 +26,7 @@
 
 ### 📚 Documentation
 
+- Update docs npm deps non-major [[#7685](https://github.com/woodpecker-ci/woodpecker/pull/7685)]
 - Add yamllint plugin [[#7676](https://github.com/woodpecker-ci/woodpecker/pull/7676)]
 - Add Ruff plugin [[#7670](https://github.com/woodpecker-ci/woodpecker/pull/7670)]
 - Add eslint-plugin-woodpecker to Awesome list [[#7667](https://github.com/woodpecker-ci/woodpecker/pull/7667)]
