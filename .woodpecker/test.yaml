@@ -79,7 +79,7 @@ steps:
     when: *when
 
   check-test-file-map-source-file:
-    image: docker.io/alpine:3.24
+    image: docker.io/alpine:3.25
     commands:
       - apk add --no-cache -q bash && bash .woodpecker/check-test-file-map-source-file.sh
     when: *when
