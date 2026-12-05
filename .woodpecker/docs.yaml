@@ -1,7 +1,7 @@
 variables:
   - &golang_image 'docker.io/golang:1.27'
   - &node_image 'docker.io/node:26-alpine'
-  - &alpine_image 'docker.io/alpine:3.24'
+  - &alpine_image 'docker.io/alpine:3.25'
   - path: &when_path
       - 'docs/**'
       - '.woodpecker/docs.yaml'
