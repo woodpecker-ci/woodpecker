@@ -37,6 +37,7 @@
 
 ### 📦️ Dependency
 
+- Update pre-commit hook rbubley/mirrors-prettier to v3.10.2 [[#7686](https://github.com/woodpecker-ci/woodpecker/pull/7686)]
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.1.5 [[#7684](https://github.com/woodpecker-ci/woodpecker/pull/7684)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.61.0 [[#7682](https://github.com/woodpecker-ci/woodpecker/pull/7682)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.60.0 [[#7677](https://github.com/woodpecker-ci/woodpecker/pull/7677)]
