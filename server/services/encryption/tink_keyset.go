@@ -17,43 +17,16 @@ package encryption
 import (
 	"errors"
 	"fmt"
-	"os"
-	"strconv"
 
 	"github.com/rs/zerolog/log"
-	"github.com/tink-crypto/tink-go/v2/aead"
-	insecure_clear_text_keyset "github.com/tink-crypto/tink-go/v2/insecurecleartextkeyset"
-	"github.com/tink-crypto/tink-go/v2/keyset"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
 
-func (svc *tinkEncryptionService) loadKeyset() error {
+func (svc *tinkEncryptionService) loadKeyset() (err error) {
 	log.Warn().Msgf(logTemplateTinkLoadingKeyset, svc.keysetFilePath)
-	file, err := os.Open(svc.keysetFilePath)
-	if err != nil {
-		return fmt.Errorf(errTemplateTinkFailedOpeningKeyset, err)
-	}
-	defer func(file *os.File) {
-		err = file.Close()
-		if err != nil {
-			log.Error().Err(err).Msgf(logTemplateTinkFailedClosingKeysetFile, svc.keysetFilePath)
-		}
-	}(file)
-
-	jsonKeyset := keyset.NewJSONReader(file)
-	keysetHandle, err := insecure_clear_text_keyset.Read(jsonKeyset)
-	if err != nil {
-		return fmt.Errorf(errTemplateTinkFailedReadingKeyset, err)
-	}
-	svc.primaryKeyID = strconv.FormatUint(uint64(keysetHandle.KeysetInfo().PrimaryKeyId), 10)
-
-	encryptionInstance, err := aead.New(keysetHandle)
-	if err != nil {
-		return fmt.Errorf(errTemplateTinkFailedInitializingAEAD, err)
-	}
-	svc.encryption = encryptionInstance
-	return nil
+	svc.encryption, svc.primaryKeyID, err = tinkKey(svc.keysetFilePath)
+	return err
 }
 
 func (svc *tinkEncryptionService) validateKeyset() error {
