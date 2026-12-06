@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @aloneangel45, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @xoxys
+@6543, @PRIMITIFA, @aloneangel45, @amalsaidov, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @xoxys
 
 ### 🔒 Security
 
@@ -59,6 +59,7 @@
 
 ### Misc
 
+- Do not add an empty services stage when all services are filtered out [[#7695](https://github.com/woodpecker-ci/woodpecker/pull/7695)]
 - Add skip-verify option for Bitbucket Data Center forge [[#7598](https://github.com/woodpecker-ci/woodpecker/pull/7598)]
 
 ## [3.21.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.0) - 2026-11-25
