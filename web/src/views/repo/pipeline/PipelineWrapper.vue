@@ -48,6 +48,12 @@
               @click="restartPipeline"
             />
             <Button
+              v-if="canRunAgain(pipeline)"
+              class="shrink-0"
+              :text="$t('repo.pipeline.actions.run_again')"
+              :to="{ name: 'repo-manual', query: { from: pipeline.number } }"
+            />
+            <Button
               v-if="pipeline.status === 'success' && repo.allow_deploy"
               class="shrink-0"
               :text="$t('repo.pipeline.actions.deploy')"
@@ -149,7 +155,7 @@ import useNotifications from '~/compositions/useNotifications';
 import usePipeline from '~/compositions/usePipeline';
 import { useRouteBack } from '~/compositions/useRouteBack';
 import type { Pipeline, PipelineConfig } from '~/lib/api/types';
-import { pipelineHasErrorsToShow, workflowsWithErrors } from '~/lib/pipeline';
+import { canRunAgain, pipelineHasErrorsToShow, workflowsWithErrors } from '~/lib/pipeline';
 import { usePipelineStore } from '~/store/pipelines';
 
 const props = defineProps<{
