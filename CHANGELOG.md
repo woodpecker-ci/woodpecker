@@ -1,5 +1,66 @@
 # Changelog
 
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-06
+
+### ❤️ Thanks to all contributors! ❤️
+
+@6543, @PRIMITIFA, @aloneangel45, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @xoxys
+
+### 🔒 Security
+
+- Look up GitLab org membership by the full group path [[#7665](https://github.com/woodpecker-ci/woodpecker/pull/7665)]
+
+### ✨ Features
+
+- Display workflow agent information in WebUI [[#7245](https://github.com/woodpecker-ci/woodpecker/pull/7245)]
+
+### 📈 Enhancement
+
+- Show workflow name on multi-workflow pipelines if single workflow runs [[#7611](https://github.com/woodpecker-ci/woodpecker/pull/7611)]
+
+### 🐛 Bug Fixes
+
+- Match Bitbucket workspace membership by user UUID [[#7673](https://github.com/woodpecker-ci/woodpecker/pull/7673)]
+- Remove the WOODPECKER_USERNAME agent option from the docs [[#7671](https://github.com/woodpecker-ci/woodpecker/pull/7671)]
+- Improve pipeline log readability and consistency [[#7641](https://github.com/woodpecker-ci/woodpecker/pull/7641)]
+
+### 📚 Documentation
+
+- Update dependency isomorphic-dompurify to v4.10.0 [[#7691](https://github.com/woodpecker-ci/woodpecker/pull/7691)]
+- Update docs npm deps non-major [[#7685](https://github.com/woodpecker-ci/woodpecker/pull/7685)]
+- Add yamllint plugin [[#7676](https://github.com/woodpecker-ci/woodpecker/pull/7676)]
+- Add Ruff plugin [[#7670](https://github.com/woodpecker-ci/woodpecker/pull/7670)]
+- Add eslint-plugin-woodpecker to Awesome list [[#7667](https://github.com/woodpecker-ci/woodpecker/pull/7667)]
+- Update docs npm deps non-major [[#7651](https://github.com/woodpecker-ci/woodpecker/pull/7651)]
+- Added Oxlint plugin [[#7645](https://github.com/woodpecker-ci/woodpecker/pull/7645)]
+- Added ESLint plugin [[#7644](https://github.com/woodpecker-ci/woodpecker/pull/7644)]
+- Add Pipeline Inbox for Forgejo and Gitea to awesome list [[#7640](https://github.com/woodpecker-ci/woodpecker/pull/7640)]
+
+### 📦️ Dependency
+
+- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.61.1 [[#7693](https://github.com/woodpecker-ci/woodpecker/pull/7693)]
+- Update dependency vue-tsc to v3.4.0 [[#7694](https://github.com/woodpecker-ci/woodpecker/pull/7694)]
+- Update docker.io/alpine Docker tag to v3.25 [[#7688](https://github.com/woodpecker-ci/woodpecker/pull/7688)]
+- Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
+- Update web npm deps non-major [[#7687](https://github.com/woodpecker-ci/woodpecker/pull/7687)]
+- Update pre-commit hook rbubley/mirrors-prettier to v3.10.2 [[#7686](https://github.com/woodpecker-ci/woodpecker/pull/7686)]
+- Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.1.5 [[#7684](https://github.com/woodpecker-ci/woodpecker/pull/7684)]
+- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.61.0 [[#7682](https://github.com/woodpecker-ci/woodpecker/pull/7682)]
+- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.60.0 [[#7677](https://github.com/woodpecker-ci/woodpecker/pull/7677)]
+- Update golang-packages [[#7674](https://github.com/woodpecker-ci/woodpecker/pull/7674)]
+- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.58.0 [[#7659](https://github.com/woodpecker-ci/woodpecker/pull/7659)]
+- Lock file maintenance [[#7660](https://github.com/woodpecker-ci/woodpecker/pull/7660)]
+- Update dependency js-base64 to v3.9.8 [[#7656](https://github.com/woodpecker-ci/woodpecker/pull/7656)]
+- Update module github.com/go-sql-driver/mysql to v1.11.0 [[#7655](https://github.com/woodpecker-ci/woodpecker/pull/7655)]
+- Update dependency eslint to v10.16.0 [[#7654](https://github.com/woodpecker-ci/woodpecker/pull/7654)]
+- Update web npm deps non-major [[#7653](https://github.com/woodpecker-ci/woodpecker/pull/7653)]
+- Update docker.io/woodpeckerci/plugin-mastodon-profile Docker tag to v1.0.3 [[#7650](https://github.com/woodpecker-ci/woodpecker/pull/7650)]
+- Update golang-packages to v0.37.3 [[#7647](https://github.com/woodpecker-ci/woodpecker/pull/7647)]
+
+### Misc
+
+- Add skip-verify option for Bitbucket Data Center forge [[#7598](https://github.com/woodpecker-ci/woodpecker/pull/7598)]
+
 ## [3.21.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.0) - 2026-11-25
 
 ### ❤️ Thanks to all contributors! ❤️
