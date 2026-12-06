@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-05
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-06
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -38,6 +38,7 @@
 
 ### 📦️ Dependency
 
+- Update dependency vue-tsc to v3.4.0 [[#7694](https://github.com/woodpecker-ci/woodpecker/pull/7694)]
 - Update docker.io/alpine Docker tag to v3.25 [[#7688](https://github.com/woodpecker-ci/woodpecker/pull/7688)]
 - Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
 - Update web npm deps non-major [[#7687](https://github.com/woodpecker-ci/woodpecker/pull/7687)]
