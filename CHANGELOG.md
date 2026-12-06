@@ -38,6 +38,7 @@
 
 ### 📦️ Dependency
 
+- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.61.1 [[#7693](https://github.com/woodpecker-ci/woodpecker/pull/7693)]
 - Update dependency vue-tsc to v3.4.0 [[#7694](https://github.com/woodpecker-ci/woodpecker/pull/7694)]
 - Update docker.io/alpine Docker tag to v3.25 [[#7688](https://github.com/woodpecker-ci/woodpecker/pull/7688)]
 - Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
