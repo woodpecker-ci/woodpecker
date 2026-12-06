@@ -240,7 +240,9 @@
                 "title": "Munkafolyamat végrehajtó",
                 "workflow": "Munkafolyamat",
                 "no_labels": "Ennek a végrehajtónak nincsenek egyedi bélyegei",
-                "not_assigned": "Ehhez a munkafolyamathoz még nincsen végrehajtó hozzárendelve"
+                "not_assigned": "Ehhez a munkafolyamathoz még nincsen végrehajtó hozzárendelve",
+                "loading": "Végehajtó infók betöltése…",
+                "unavailable": "Ehhez a munkafolyamathoz nem áll rendelkezésre végrehajtó információ"
             }
         },
         "manual_pipeline": {
