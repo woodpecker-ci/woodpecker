@@ -590,3 +590,37 @@ func TestRefreshExchangesStillValidToken(t *testing.T) {
 	assert.Equal(t, "new-refresh", user.RefreshToken)
 	assert.WithinDuration(t, time.Now().Add(time.Hour), time.Unix(user.Expiry, 0), 2*time.Minute)
 }
+
+func TestHookTruncatedPush(t *testing.T) {
+	const before = "1111111111111111111111111111111111111111"
+	const after = "2222222222222222222222222222222222222222"
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/version", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"version":"15.0.0"}`)
+	})
+	mux.HandleFunc("GET /api/v1/repos/test_name/repo_name/compare/"+before+"..."+after, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"total_commits":6,"commits":[{"files":[{"filename":"omitted.go"},{"filename":"included.go"}]}]}`)
+	})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	client, err := New(1, Opts{URL: server.URL})
+	require.NoError(t, err)
+
+	mockStore := store_mocks.NewMockStore(t)
+	mockStore.On("GetRepoNameFallback", mock.Anything, mock.Anything, fakeRepo.FullName).Return(fakeRepo, nil).Maybe()
+	mockStore.On("GetUser", fakeRepo.UserID).Return(&model.User{AccessToken: "token", Expiry: time.Now().Add(time.Hour).Unix()}, nil).Maybe()
+	ctx := store.InjectToContext(t.Context(), mockStore)
+
+	payload := fmt.Sprintf(`{
+		"ref":"refs/heads/main","before":%q,"after":%q,"total_commits":6,
+		"repository":{"id":5,"name":"repo_name","full_name":"test_name/repo_name","owner":{"login":"test_name"}},
+		"sender":{"login":"test_name"},
+		"commits":[{"modified":["included.go"]},{},{},{},{}]
+	}`, before, after)
+	req := httptest.NewRequest(http.MethodPost, "/hook", strings.NewReader(payload))
+	req.Header.Set(hookEvent, hookPush)
+	_, pipeline, err := client.Hook(ctx, signHookRequest(t, req), testHookSecret)
+	require.NoError(t, err)
+	require.NotNil(t, pipeline)
+	assert.ElementsMatch(t, []string{"included.go", "omitted.go"}, pipeline.ChangedFiles)
+}
