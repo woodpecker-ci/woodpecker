@@ -231,7 +231,19 @@
                 "canceled_by_user": "{user} által lemondva",
                 "canceled_by_step": "{step} miatt lemondva"
             },
-            "view": "Pipeline megtekintése"
+            "view": "Pipeline megtekintése",
+            "agent": {
+                "labels": "Bélyegek",
+                "agent": "Végrehajtó",
+                "platform": "Platform",
+                "backend": "Backend",
+                "title": "Munkafolyamat végrehajtó",
+                "workflow": "Munkafolyamat",
+                "no_labels": "Ennek a végrehajtónak nincsenek egyedi bélyegei",
+                "not_assigned": "Ehhez a munkafolyamathoz még nincsen végrehajtó hozzárendelve",
+                "loading": "Végehajtó infók betöltése…",
+                "unavailable": "Ehhez a munkafolyamathoz nem áll rendelkezésre végrehajtó információ"
+            }
         },
         "manual_pipeline": {
             "variables": {
