@@ -59,6 +59,12 @@ func TestEncryptedStore(t *testing.T) {
 	}
 	user := &model.User{ForgeID: 1, ForgeRemoteID: "7", Login: "user", Hash: "hash", AccessToken: "access", RefreshToken: "refresh"}
 	require.NoError(t, s.CreateUser(user))
+	repoWithSecrets := &model.Repo{
+		ForgeID: 1, ForgeRemoteID: "9", OrgID: 2, Owner: "org", Name: "repo", FullName: "org/repo",
+		WebhookSecret: "webhook", CloneSecret: &model.CloneSecret{Login: "clone", Token: "clone-token"},
+	}
+	require.NoError(t, s.CreateRepo(repoWithSecrets))
+	require.NoError(t, db.PermUpsert(&model.Perm{UserID: user.ID, RepoID: repoWithSecrets.ID, Pull: true, Push: true}))
 
 	t.Run("secrets are decrypted by every read", func(t *testing.T) {
 		for _, find := range []func() (*model.Secret, error){
@@ -128,6 +134,32 @@ func TestEncryptedStore(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, users, 1)
 		assert.Equal(t, "access", users[0].AccessToken)
+	})
+
+	t.Run("repo secrets are decrypted by every read", func(t *testing.T) {
+		for _, get := range []func() (*model.Repo, error){
+			func() (*model.Repo, error) { return s.GetRepo(repoWithSecrets.ID) },
+			func() (*model.Repo, error) { return s.GetRepoForgeID(1, "9") },
+			func() (*model.Repo, error) { return s.GetRepoNameFallback(1, "other", "org/repo") },
+			func() (*model.Repo, error) { return s.GetRepoName("org/repo") },
+		} {
+			got, err := get()
+			require.NoError(t, err)
+			assert.Equal(t, "webhook", got.WebhookSecret)
+			assert.Equal(t, "clone-token", got.CloneSecret.Token)
+			assert.Empty(t, got.EncryptionKeyID)
+		}
+		for _, list := range []func() ([]*model.Repo, error){
+			func() ([]*model.Repo, error) { return s.RepoList(user, true, false, nil) },
+			func() ([]*model.Repo, error) { return s.RepoListAll(false, all) },
+			func() ([]*model.Repo, error) { return s.OrgRepoList(&model.Org{ID: 2}, all) },
+		} {
+			repos, err := list()
+			require.NoError(t, err)
+			require.Len(t, repos, 1)
+			assert.Equal(t, "webhook", repos[0].WebhookSecret)
+			assert.Equal(t, "clone-token", repos[0].CloneSecret.Token)
+		}
 	})
 
 	t.Run("a secret is written complete in one insert", func(t *testing.T) {

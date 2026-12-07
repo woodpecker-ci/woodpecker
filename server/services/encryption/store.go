@@ -97,7 +97,7 @@ func (s *encryptedStore) open(value, keyID, associatedData string) (string, erro
 func (s *encryptedStore) rewrite() error {
 	for range maxRewritePasses {
 		conflicts := 0
-		for _, rewrite := range []func() (int, error){s.rewriteSecrets, s.rewriteRegistries, s.rewriteUsers} {
+		for _, rewrite := range []func() (int, error){s.rewriteSecrets, s.rewriteRegistries, s.rewriteUsers, s.rewriteRepos} {
 			n, err := rewrite()
 			if err != nil {
 				return err

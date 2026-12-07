@@ -86,6 +86,17 @@ func TestSetup(t *testing.T) {
 		assert.Empty(t, user.EncryptionKeyID)
 		want.users["caller"] = tokens{"caller-access", "caller-refresh"}
 
+		repo := newRepo("caller", repoSecrets{"caller-webhook", "caller-clone"})
+		require.NoError(t, s.CreateRepo(repo))
+		assert.NotZero(t, repo.ID)
+		assert.Equal(t, "caller-webhook", repo.WebhookSecret)
+		assert.Equal(t, "caller-clone", repo.CloneSecret.Token)
+		repo.CloneSecret.Token = "caller-clone-2"
+		require.NoError(t, s.UpdateRepo(repo))
+		assert.Equal(t, "caller-clone-2", repo.CloneSecret.Token)
+		assert.Empty(t, repo.EncryptionKeyID)
+		want.repos["caller"] = repoSecrets{"caller-webhook", "caller-clone-2"}
+
 		want.check(t, s, db, true)
 	})
 
@@ -170,17 +181,20 @@ func TestSetup(t *testing.T) {
 
 		assert.ErrorIs(t, s.SecretCreate(&model.Secret{Name: "crash", Value: "crash-value"}), errCrash)
 		assert.ErrorIs(t, s.RegistryCreate(&model.Registry{Address: "crash.example.com", Password: "crash-password"}), errCrash)
+		assert.ErrorIs(t, s.CreateRepo(newRepo("crash", repoSecrets{"crash-webhook", "crash-clone"})), errCrash)
 		crashing.budget = 1
 		assert.ErrorIs(t, s.CreateUser(newUser("crash")), errCrash)
-		requireNoPlaintext(t, db, "crash-value", "crash-password", "crash-access", "crash-refresh")
+		requireNoPlaintext(t, db, "crash-value", "crash-password", "crash-access", "crash-refresh", "crash-webhook", "crash-clone")
 
-		// a secret or registry is created completely or not at all, so the
-		// create can be retried
+		// a secret, registry or repo is created completely or not at all, so
+		// the create can be retried
 		s = start(t, db, "--encryption-raw-key", "key-1")
 		require.NoError(t, s.SecretCreate(&model.Secret{Name: "crash", Value: "crash-value"}))
 		want.secrets["crash"] = "crash-value"
 		require.NoError(t, s.RegistryCreate(&model.Registry{Address: "crash.example.com", Password: "crash-password"}))
 		want.registries["crash.example.com"] = "crash-password"
+		want.repos["crash"] = repoSecrets{"crash-webhook", "crash-clone"}
+		require.NoError(t, s.CreateRepo(newRepo("crash", want.repos["crash"])))
 
 		// the user exists without tokens until the next login stores them
 		user, err := s.GetUserByLogin(1, "crash")
@@ -333,11 +347,16 @@ func setupWith(t *testing.T, db store.Store, args ...string) (store.Store, error
 
 type tokens struct{ access, refresh string }
 
+// repoSecrets are the webhook secret and the clone token of a repo; an empty
+// clone token stands for no clone secret.
+type repoSecrets struct{ webhook, clone string }
+
 // data is what the test wrote through the store and expects to read back.
 type data struct {
 	secrets    map[string]string
 	registries map[string]string
 	users      map[string]tokens
+	repos      map[string]repoSecrets
 }
 
 func newData() *data {
@@ -345,6 +364,7 @@ func newData() *data {
 		secrets:    make(map[string]string),
 		registries: make(map[string]string),
 		users:      make(map[string]tokens),
+		repos:      make(map[string]repoSecrets),
 	}
 }
 
@@ -359,8 +379,30 @@ func newUser(login string) *model.User {
 	}
 }
 
-// add writes a global secret, a repo secret, a registry and a user, and
-// updates older records, all named after the phase.
+func newRepo(name string, secrets repoSecrets) *model.Repo {
+	repo := &model.Repo{
+		ForgeID:       1,
+		ForgeRemoteID: model.ForgeRemoteID(name),
+		Owner:         "owner",
+		Name:          name,
+		FullName:      "owner/" + name,
+		WebhookSecret: secrets.webhook,
+	}
+	if secrets.clone != "" {
+		repo.CloneSecret = &model.CloneSecret{Login: "clone", Token: secrets.clone, ForgeRemoteID: "7"}
+	}
+	return repo
+}
+
+func cloneToken(repo *model.Repo) string {
+	if repo.CloneSecret == nil {
+		return ""
+	}
+	return repo.CloneSecret.Token
+}
+
+// add writes a global secret, a repo secret, a registry, a user and a repo,
+// and updates older records, all named after the phase.
 func (d *data) add(t *testing.T, s store.Store, phase string) {
 	t.Helper()
 	require.NoError(t, s.SecretCreate(&model.Secret{Name: phase, Value: phase + "-value"}))
@@ -374,7 +416,12 @@ func (d *data) add(t *testing.T, s store.Store, phase string) {
 	require.NoError(t, s.CreateUser(newUser(phase)))
 	d.users[phase] = tokens{phase + "-access", phase + "-refresh"}
 
+	d.repos[phase] = repoSecrets{phase + "-webhook", phase + "-clone"}
+	require.NoError(t, s.CreateRepo(newRepo(phase, d.repos[phase])))
+
 	if phase == "plain" {
+		d.repos["no-clone"] = repoSecrets{webhook: "no-clone-webhook"}
+		require.NoError(t, s.CreateRepo(newRepo("no-clone", d.repos["no-clone"])))
 		return
 	}
 	secret, err := s.GlobalSecretFind("plain")
@@ -394,6 +441,12 @@ func (d *data) add(t *testing.T, s store.Store, phase string) {
 	user.AccessToken = "plain-access-updated-in-" + phase
 	require.NoError(t, s.UpdateUser(user))
 	d.users["plain"] = tokens{user.AccessToken, user.RefreshToken}
+
+	repo, err := s.GetRepoName("owner/plain")
+	require.NoError(t, err)
+	repo.CloneSecret.Token = "plain-clone-updated-in-" + phase
+	require.NoError(t, s.UpdateRepo(repo))
+	d.repos["plain"] = repoSecrets{repo.WebhookSecret, repo.CloneSecret.Token}
 }
 
 // check compares the data read through s with what was written, and the data
@@ -425,6 +478,14 @@ func (d *data) check(t *testing.T, s, db store.Store, encrypted bool) {
 	}
 	assert.Equal(t, d.users, gotUsers, "users")
 
+	repos, err := s.RepoListAll(false, &model.ListOptionsWithAll{All: true})
+	require.NoError(t, err)
+	gotRepos := make(map[string]repoSecrets)
+	for _, repo := range repos {
+		gotRepos[repo.Name] = repoSecrets{repo.WebhookSecret, cloneToken(repo)}
+	}
+	assert.Equal(t, d.repos, gotRepos, "repos")
+
 	stored := snapshot(t, db)
 	for key, value := range stored {
 		if key == keyIDConfigKey {
@@ -449,6 +510,10 @@ func (d *data) plaintext(key string) string {
 		return d.users[name].access
 	case "refresh-token":
 		return d.users[name].refresh
+	case "webhook-secret":
+		return d.repos[name].webhook
+	case "clone-token":
+		return d.repos[name].clone
 	}
 	return ""
 }
@@ -474,6 +539,14 @@ func snapshot(t *testing.T, db store.Store) map[string]stored {
 	for _, user := range users {
 		values["access-token "+user.Login] = stored{user.AccessToken, user.EncryptionKeyID}
 		values["refresh-token "+user.Login] = stored{user.RefreshToken, user.EncryptionKeyID}
+	}
+	repos, err := db.RepoListAll(false, &model.ListOptionsWithAll{All: true})
+	require.NoError(t, err)
+	for _, repo := range repos {
+		values["webhook-secret "+repo.Name] = stored{repo.WebhookSecret, repo.EncryptionKeyID}
+		if repo.CloneSecret != nil {
+			values["clone-token "+repo.Name] = stored{repo.CloneSecret.Token, repo.EncryptionKeyID}
+		}
 	}
 	if keyID, err := db.ServerConfigGet(keyIDConfigKey); err == nil {
 		values[keyIDConfigKey] = stored{value: keyID}
@@ -558,6 +631,20 @@ func (c *crashingStore) UserSwapTokens(user *model.User, oldAccessToken, oldRefr
 		return false, err
 	}
 	return c.Store.UserSwapTokens(user, oldAccessToken, oldRefreshToken, oldKeyID)
+}
+
+func (c *crashingStore) CreateRepo(repo *model.Repo) error {
+	if err := c.write(); err != nil {
+		return err
+	}
+	return c.Store.CreateRepo(repo)
+}
+
+func (c *crashingStore) RepoSwapSecrets(repo *model.Repo, oldWebhookSecret string, oldCloneSecret *model.CloneSecret, oldKeyID string) (bool, error) {
+	if err := c.write(); err != nil {
+		return false, err
+	}
+	return c.Store.RepoSwapSecrets(repo, oldWebhookSecret, oldCloneSecret, oldKeyID)
 }
 
 func (c *crashingStore) ServerConfigSet(key, value string) error {
