@@ -60,6 +60,12 @@
             "message": {
                 "title": "Mensagem",
                 "desc": "Esta mensagem é adicionada à mensagem de pipeline como uma informação adicional."
+            },
+            "workflow": {
+                "title": "Fluxo de trabalho",
+                "desc": "Executa apenas o fluxo de trabalho selecionado e suas dependências diretas.",
+                "all": "Todos os fluxos de trabalho",
+                "load_error": "Não foi possível carregar os fluxos de trabalho deste branch. Verifique se o branch existe e se sua configuração de pipeline é válida."
             }
         },
         "not_allowed": "Você não está autorizado a acessar este repositório",
@@ -337,7 +343,20 @@
             "version": "A versão do Woodpecker na qual este pipeline foi executado.",
             "version_header": "Versão do Woodpecker",
             "parse_errors": "Erros de análise",
-            "runtime_errors": "Erros em tempo de execução"
+            "runtime_errors": "Erros em tempo de execução",
+            "agent": {
+                "title": "Agente de fluxo de trabalho",
+                "workflow": "Fluxo de trabalho",
+                "agent": "Agente",
+                "platform": "Plataforma",
+                "backend": "Backend",
+                "labels": "Etiquetas",
+                "no_labels": "Este agente não tem etiquetas personalizadas",
+                "not_assigned": "Nenhum agente foi atribuído a este fluxo de trabalho ainda",
+                "loading": "Carregando informações do agente…",
+                "unavailable": "Nenhuma informação de agente está disponível para este fluxo de trabalho",
+                "no_permission": "Você não tem permissão para ver o agente deste fluxo de trabalho"
+            }
         },
         "branches": "Branches",
         "pull_requests": "Pull requests",
@@ -354,6 +373,10 @@
             "internal": {
                 "desc": "Apenas usuários autenticados da instância Woodpecker podem ver este projeto.",
                 "internal": "Interno"
+            },
+            "sync": {
+                "sync": "Sincronizar visibilidade com a forja",
+                "desc": "A visibilidade segue o repository na forja."
             }
         },
         "refresh": "Atualizar lista de repositórios",
@@ -428,7 +451,11 @@
                 "admin": {
                     "admin": "Admin",
                     "placeholder": "O usuário é um administrador",
-                    "admin_warning": "Este usuário possui permissões de administrador devido à configuração do seu ambiente. Se você revogar as permissões aqui, o usuário as recuperará ao fazer login na próxima vez."
+                    "admin_warning": "Este usuário está listado na configuração de ambiente WOODPECKER_ADMIN. A revogação do status de administrador aqui permanece em vigor apenas até a próxima reinicialização do servidor. Para revogá-lo permanentemente, remova também o usuário das suas variáveis de ambiente.",
+                    "admin_env": "Admin (env)",
+                    "admin_env_desc": "Admin porque o usuário está listado em WOODPECKER_ADMIN.",
+                    "admin_revoked": "Status de administrador temporariamente revogado",
+                    "admin_revoked_desc": "O usuário consta na configuração de ambiente WOODPECKER_ADMIN, mas seu status de administrador foi revogado. Ele voltará a ser administrador no primeiro acesso que realizar após a próxima reinicialização do servidor, a menos que seja removido de WOODPECKER_ADMIN."
                 },
                 "delete_user": "Excluir usuário",
                 "forge": "Forja"
@@ -817,5 +844,7 @@
     "delete": "Excluir",
     "allowed_orgs": "Organizações permitidas",
     "allowed_orgs_desc": "Organizações cujos membros podem fazer login usando esta forja, além da configuração global WOODPECKER_ORGS.",
-    "allowed_orgs_placeholder": "Nome da organização"
+    "allowed_orgs_placeholder": "Nome da organização",
+    "forge_name": "Nome de exibição",
+    "forge_name_placeholder": "Etiqueta opcional mostrada na página de login"
 }

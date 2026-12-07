@@ -367,7 +367,20 @@
             "version": "此流水线在该 Woodpecker 版本上执行。",
             "version_header": "Woodpecker 版本",
             "parse_errors": "解析错误",
-            "runtime_errors": "运行时错误"
+            "runtime_errors": "运行时错误",
+            "agent": {
+                "title": "工作流代理",
+                "workflow": "工作流",
+                "agent": "代理",
+                "platform": "平台",
+                "backend": "后端",
+                "labels": "标签",
+                "no_labels": "该代理没有自定义标签",
+                "not_assigned": "尚未为此工作流分配代理",
+                "loading": "正在加载代理信息…",
+                "unavailable": "此工作流没有可用的代理信息",
+                "no_permission": "你没有权限查看此工作流的代理"
+            }
         },
         "pull_requests": "合并请求",
         "settings": {
