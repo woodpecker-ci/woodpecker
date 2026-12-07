@@ -16,6 +16,7 @@
 
 ### 📈 Enhancement
 
+- Do not add an empty services stage when all services are filtered out [[#7695](https://github.com/woodpecker-ci/woodpecker/pull/7695)]
 - Show workflow name on multi-workflow pipelines if single workflow runs [[#7611](https://github.com/woodpecker-ci/woodpecker/pull/7611)]
 
 ### 🐛 Bug Fixes
@@ -39,6 +40,7 @@
 
 ### 📦️ Dependency
 
+- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.62.0 [[#7698](https://github.com/woodpecker-ci/woodpecker/pull/7698)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.61.1 [[#7693](https://github.com/woodpecker-ci/woodpecker/pull/7693)]
 - Update dependency vue-tsc to v3.4.0 [[#7694](https://github.com/woodpecker-ci/woodpecker/pull/7694)]
 - Update docker.io/alpine Docker tag to v3.25 [[#7688](https://github.com/woodpecker-ci/woodpecker/pull/7688)]
@@ -60,7 +62,6 @@
 
 ### Misc
 
-- Do not add an empty services stage when all services are filtered out [[#7695](https://github.com/woodpecker-ci/woodpecker/pull/7695)]
 - Add skip-verify option for Bitbucket Data Center forge [[#7598](https://github.com/woodpecker-ci/woodpecker/pull/7598)]
 
 ## [3.21.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.0) - 2026-11-25
