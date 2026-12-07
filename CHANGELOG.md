@@ -63,6 +63,7 @@
 
 ### Misc
 
+- Fix the default WOODPECKER_GITEA_URL in the Gitea docs [[#7692](https://github.com/woodpecker-ci/woodpecker/pull/7692)]
 - Add skip-verify option for Bitbucket Data Center forge [[#7598](https://github.com/woodpecker-ci/woodpecker/pull/7598)]
 
 ## [3.21.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.0) - 2026-11-25
