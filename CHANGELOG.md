@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-06
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-07
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -26,6 +26,7 @@
 
 ### 📚 Documentation
 
+- Lock file maintenance [[#7699](https://github.com/woodpecker-ci/woodpecker/pull/7699)]
 - Update dependency isomorphic-dompurify to v4.10.0 [[#7691](https://github.com/woodpecker-ci/woodpecker/pull/7691)]
 - Update docs npm deps non-major [[#7685](https://github.com/woodpecker-ci/woodpecker/pull/7685)]
 - Add yamllint plugin [[#7676](https://github.com/woodpecker-ci/woodpecker/pull/7676)]
