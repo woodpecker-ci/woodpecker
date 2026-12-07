@@ -394,6 +394,11 @@
       "name": "yamllint",
       "docs": "https://codeberg.org/adamlui/drone-yamllint/raw/branch/main/docs/woodpecker/README.md",
       "verified": false
+    },
+    {
+      "name": "Shrinkbot",
+      "docs": "https://codeberg.org/shrinkbot/drone/raw/branch/main/docs/woodpecker/README.md",
+      "verified": false
     }
   ]
 }
