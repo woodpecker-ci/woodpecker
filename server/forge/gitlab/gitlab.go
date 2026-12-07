@@ -764,22 +764,15 @@ func (g *GitLab) OrgMembership(ctx context.Context, u *model.User, owner string)
 		return nil, err
 	}
 
-	groups, _, err := client.Groups.ListGroups(&gitlab.ListGroupsOptions{
-		Page:    1,
-		PerPage: defaultPerPage,
-		Search:  new(owner),
-	}, gitlab.WithContext(ctx))
+	// owner is the full path, a search by path also matches subgroups of other groups
+	group, resp, err := client.Groups.GetGroup(owner, nil, gitlab.WithContext(ctx))
+	if resp != nil && resp.StatusCode == http.StatusNotFound {
+		return &model.OrgPerm{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	var gid int64
-	for _, group := range groups {
-		if group.Path == owner {
-			gid = group.ID
-			break
-		}
-	}
-	if gid == 0 {
+	if group.FullPath != owner {
 		return &model.OrgPerm{}, nil
 	}
 
@@ -790,7 +783,7 @@ func (g *GitLab) OrgMembership(ctx context.Context, u *model.User, owner string)
 
 	for i := 1; true; i++ {
 		opts.Page = int64(i)
-		members, _, err := client.Groups.ListAllGroupMembers(gid, opts, gitlab.WithContext(ctx))
+		members, _, err := client.Groups.ListAllGroupMembers(group.ID, opts, gitlab.WithContext(ctx))
 		if err != nil {
 			return nil, err
 		}

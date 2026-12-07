@@ -517,7 +517,10 @@ func pullCommit(client *internal.Client, repo *model.Repo, pr *internal.PullRequ
 // OrgMembership returns if user is member of organization and if user
 // is admin/owner in this organization.
 func (c *config) OrgMembership(ctx context.Context, u *model.User, owner string) (*model.OrgPerm, error) {
-	perm, err := c.newClient(ctx, u).GetUserWorkspaceMembership(owner, u.Login)
+	if u == nil || u.ForgeRemoteID == "" {
+		return &model.OrgPerm{}, nil
+	}
+	perm, err := c.newClient(ctx, u).GetUserWorkspaceMembership(owner, string(u.ForgeRemoteID))
 	if err != nil {
 		return nil, err
 	}

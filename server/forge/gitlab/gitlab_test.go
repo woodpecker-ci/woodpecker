@@ -1014,6 +1014,7 @@ func TestHookLoadsMetadataFromForge(t *testing.T) {
 
 func TestOrgMembership(t *testing.T) {
 	user := &model.User{Login: "test_user", AccessToken: "token"}
+	lookalike := &model.User{Login: "lookalike", AccessToken: "lookalike-token"}
 
 	// the first page is full, so the member on the second page must be found
 	members := func(page int) string {
@@ -1028,16 +1029,38 @@ func TestOrgMembership(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v4/groups", func(w http.ResponseWriter, _ *http.Request) {
-		// the search also matches groups whose path only contains the name
-		_, _ = w.Write([]byte(`[{"id":1,"path":"group-other","full_path":"group-other"},{"id":2,"path":"group","full_path":"group"}]`))
-	})
-	mux.HandleFunc("/api/v4/groups/2/members/all", func(w http.ResponseWriter, r *http.Request) {
-		page := 1
-		if r.URL.Query().Get("page") == "2" {
-			page = 2
+	mux.HandleFunc("/api/v4/groups", func(w http.ResponseWriter, r *http.Request) {
+		// the lookalike only sees its own subgroup attacker/group
+		if r.Header.Get("Authorization") == "Bearer lookalike-token" {
+			_, _ = w.Write([]byte(`[{"id":3,"path":"group","full_path":"attacker/group"}]`))
+			return
 		}
-		_, _ = w.Write([]byte(members(page)))
+		// the search also matches groups whose path only contains the name
+		_, _ = w.Write([]byte(`[{"id":1,"path":"group-other","full_path":"group-other"},{"id":2,"path":"group","full_path":"group"},{"id":4,"path":"child","full_path":"parent/child"}]`))
+	})
+	mux.HandleFunc("/api/v4/groups/", func(w http.ResponseWriter, r *http.Request) {
+		switch strings.TrimPrefix(r.URL.EscapedPath(), "/api/v4/groups/") {
+		case "group":
+			if r.Header.Get("Authorization") == "Bearer lookalike-token" {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write([]byte(`{"id":2,"path":"group","full_path":"group"}`))
+		case "parent%2Fchild":
+			_, _ = w.Write([]byte(`{"id":4,"path":"child","full_path":"parent/child"}`))
+		case "2/members/all":
+			page := 1
+			if r.URL.Query().Get("page") == "2" {
+				page = 2
+			}
+			_, _ = w.Write([]byte(members(page)))
+		case "3/members/all":
+			_, _ = w.Write([]byte(`[{"id":5,"username":"lookalike","access_level":50}]`))
+		case "4/members/all":
+			_, _ = w.Write([]byte(`[{"id":3,"username":"test_user","access_level":50}]`))
+		default:
+			http.NotFound(w, r)
+		}
 	})
 	server := httptest.NewServer(mux)
 	defer server.Close()
@@ -1059,6 +1082,18 @@ func TestOrgMembership(t *testing.T) {
 		perm, err := client.OrgMembership(t.Context(), user, "grou")
 		require.NoError(t, err)
 		assert.Equal(t, &model.OrgPerm{}, perm)
+	})
+
+	t.Run("owner of a subgroup with the same path", func(t *testing.T) {
+		perm, err := client.OrgMembership(t.Context(), lookalike, "group")
+		require.NoError(t, err)
+		assert.Equal(t, &model.OrgPerm{}, perm)
+	})
+
+	t.Run("owner of a nested group", func(t *testing.T) {
+		perm, err := client.OrgMembership(t.Context(), user, "parent/child")
+		require.NoError(t, err)
+		assert.Equal(t, &model.OrgPerm{Member: true, Admin: true}, perm)
 	})
 }
 

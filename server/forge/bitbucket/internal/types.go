@@ -208,8 +208,9 @@ type WorkspaceMembershipResp struct {
 	Values []struct {
 		Permission string `json:"permission"`
 		User       struct {
+			UUID     string `json:"uuid"`
 			Nickname string `json:"nickname"`
-		}
+		} `json:"user"`
 	} `json:"values"`
 }
 

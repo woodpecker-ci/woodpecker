@@ -61,12 +61,14 @@ var migrationTasks = []*xormigrate.Migration{
 	&deduplicateLogEntries,
 	&drop024MigrationArtifacts,
 	&removeSQLiteLegacyInlineUnique,
+	&addAgentTokenHash,
 	&updatePipelineStructureCommit,
 	&moveManualPipelineMessage,
 }
 
 var allBeans = []any{
 	new(model.Agent),
+	new(model.AgentSnapshot),
 	new(model.Pipeline),
 	new(model.PipelineConfig),
 	new(model.Config),
