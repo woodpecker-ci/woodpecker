@@ -27,6 +27,7 @@
 
 ### 📚 Documentation
 
+- Add Shrinkbot plugin [[#7697](https://github.com/woodpecker-ci/woodpecker/pull/7697)]
 - Lock file maintenance [[#7699](https://github.com/woodpecker-ci/woodpecker/pull/7699)]
 - Update dependency isomorphic-dompurify to v4.10.0 [[#7691](https://github.com/woodpecker-ci/woodpecker/pull/7691)]
 - Update docs npm deps non-major [[#7685](https://github.com/woodpecker-ci/woodpecker/pull/7685)]
