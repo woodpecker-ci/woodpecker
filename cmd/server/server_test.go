@@ -16,10 +16,13 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"go.woodpecker-ci.org/woodpecker/v3/server/store/datastore"
 )
 
 func TestSetUnixSocketPermission(t *testing.T) {
@@ -63,4 +66,19 @@ func TestSetUnixSocketPermission(t *testing.T) {
 			assert.Equal(t, tt.want, info.Mode().Perm())
 		})
 	}
+}
+
+func TestRunFailsCleanlyOnEncryptionSetupError(t *testing.T) {
+	if !datastore.SupportedDriver("sqlite3") {
+		t.Skip("needs the sqlite build tag")
+	}
+	dir := t.TempDir()
+	err := genApp().Run(t.Context(), []string{
+		"woodpecker-server",
+		"--server-host", "https://ci.example.com",
+		"--db-driver", "sqlite3",
+		"--db-datasource", filepath.Join(dir, "woodpecker.sqlite"),
+		"--encryption-tink-keyset", filepath.Join(dir, "missing.json"),
+	})
+	assert.ErrorContains(t, err, "could not set up encryption")
 }
