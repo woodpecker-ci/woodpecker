@@ -21,6 +21,7 @@
 
 ### 🐛 Bug Fixes
 
+- Extract the host of an IPv6 clone URL without a port [[#7701](https://github.com/woodpecker-ci/woodpecker/pull/7701)]
 - Match Bitbucket workspace membership by user UUID [[#7673](https://github.com/woodpecker-ci/woodpecker/pull/7673)]
 - Remove the WOODPECKER_USERNAME agent option from the docs [[#7671](https://github.com/woodpecker-ci/woodpecker/pull/7671)]
 - Improve pipeline log readability and consistency [[#7641](https://github.com/woodpecker-ci/woodpecker/pull/7641)]
