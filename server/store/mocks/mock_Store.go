@@ -465,6 +465,78 @@ func (_c *MockStore_AgentSnapshotFind_Call) RunAndReturn(run func(n int64) (*mod
 	return _c
 }
 
+// AgentSwapToken provides a mock function for the type MockStore
+func (_mock *MockStore) AgentSwapToken(agent *model.Agent, oldToken string, oldKeyID string) (bool, error) {
+	ret := _mock.Called(agent, oldToken, oldKeyID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AgentSwapToken")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(*model.Agent, string, string) (bool, error)); ok {
+		return returnFunc(agent, oldToken, oldKeyID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(*model.Agent, string, string) bool); ok {
+		r0 = returnFunc(agent, oldToken, oldKeyID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(*model.Agent, string, string) error); ok {
+		r1 = returnFunc(agent, oldToken, oldKeyID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_AgentSwapToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AgentSwapToken'
+type MockStore_AgentSwapToken_Call struct {
+	*mock.Call
+}
+
+// AgentSwapToken is a helper method to define mock.On call
+//   - agent *model.Agent
+//   - oldToken string
+//   - oldKeyID string
+func (_e *MockStore_Expecter) AgentSwapToken(agent any, oldToken any, oldKeyID any) *MockStore_AgentSwapToken_Call {
+	return &MockStore_AgentSwapToken_Call{Call: _e.mock.On("AgentSwapToken", agent, oldToken, oldKeyID)}
+}
+
+func (_c *MockStore_AgentSwapToken_Call) Run(run func(agent *model.Agent, oldToken string, oldKeyID string)) *MockStore_AgentSwapToken_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.Agent
+		if args[0] != nil {
+			arg0 = args[0].(*model.Agent)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_AgentSwapToken_Call) Return(b bool, err error) *MockStore_AgentSwapToken_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockStore_AgentSwapToken_Call) RunAndReturn(run func(agent *model.Agent, oldToken string, oldKeyID string) (bool, error)) *MockStore_AgentSwapToken_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AgentUpdate provides a mock function for the type MockStore
 func (_mock *MockStore) AgentUpdate(agent *model.Agent) error {
 	ret := _mock.Called(agent)

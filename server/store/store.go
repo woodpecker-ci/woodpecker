@@ -199,6 +199,9 @@ type Store interface {
 	AgentFindByToken(string) (*model.Agent, error)
 	AgentList(p *model.ListOptionsWithAll) ([]*model.Agent, error)
 	AgentUpdate(*model.Agent) error
+	// AgentSwapToken writes the token and its encryption key id of the agent
+	// if the stored ones still are the old ones, and reports whether it did.
+	AgentSwapToken(agent *model.Agent, oldToken, oldKeyID string) (bool, error)
 	AgentDelete(*model.Agent) error
 	AgentListForOrg(orgID int64, opt *model.ListOptionsWithAll) ([]*model.Agent, error)
 
