@@ -65,6 +65,8 @@ func TestEncryptedStore(t *testing.T) {
 	}
 	require.NoError(t, s.CreateRepo(repoWithSecrets))
 	require.NoError(t, db.PermUpsert(&model.Perm{UserID: user.ID, RepoID: repoWithSecrets.ID, Pull: true, Push: true}))
+	agent := &model.Agent{Name: "agent", Token: "agent-token", OrgID: 2}
+	require.NoError(t, s.AgentCreate(agent))
 
 	t.Run("secrets are decrypted by every read", func(t *testing.T) {
 		for _, find := range []func() (*model.Secret, error){
@@ -159,6 +161,27 @@ func TestEncryptedStore(t *testing.T) {
 			require.Len(t, repos, 1)
 			assert.Equal(t, "webhook", repos[0].WebhookSecret)
 			assert.Equal(t, "clone-token", repos[0].CloneSecret.Token)
+		}
+	})
+
+	t.Run("agent tokens are decrypted by every read", func(t *testing.T) {
+		for _, get := range []func() (*model.Agent, error){
+			func() (*model.Agent, error) { return s.AgentFind(agent.ID) },
+			func() (*model.Agent, error) { return s.AgentFindByToken("agent-token") },
+		} {
+			got, err := get()
+			require.NoError(t, err)
+			assert.Equal(t, "agent-token", got.Token)
+			assert.Empty(t, got.EncryptionKeyID)
+		}
+		for _, list := range []func() ([]*model.Agent, error){
+			func() ([]*model.Agent, error) { return s.AgentList(all) },
+			func() ([]*model.Agent, error) { return s.AgentListForOrg(2, all) },
+		} {
+			agents, err := list()
+			require.NoError(t, err)
+			require.Len(t, agents, 1)
+			assert.Equal(t, "agent-token", agents[0].Token)
 		}
 	})
 

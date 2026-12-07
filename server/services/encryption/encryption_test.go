@@ -97,6 +97,14 @@ func TestSetup(t *testing.T) {
 		assert.Empty(t, repo.EncryptionKeyID)
 		want.repos["caller"] = repoSecrets{"caller-webhook", "caller-clone-2"}
 
+		agent := &model.Agent{Name: "caller", Token: "caller-token"}
+		require.NoError(t, s.AgentCreate(agent))
+		assert.NotZero(t, agent.ID)
+		assert.NotZero(t, agent.Created)
+		assert.Equal(t, "caller-token", agent.Token)
+		assert.Empty(t, agent.EncryptionKeyID)
+		want.agents["caller"] = "caller-token"
+
 		want.check(t, s, db, true)
 	})
 
@@ -182,12 +190,13 @@ func TestSetup(t *testing.T) {
 		assert.ErrorIs(t, s.SecretCreate(&model.Secret{Name: "crash", Value: "crash-value"}), errCrash)
 		assert.ErrorIs(t, s.RegistryCreate(&model.Registry{Address: "crash.example.com", Password: "crash-password"}), errCrash)
 		assert.ErrorIs(t, s.CreateRepo(newRepo("crash", repoSecrets{"crash-webhook", "crash-clone"})), errCrash)
+		assert.ErrorIs(t, s.AgentCreate(&model.Agent{Name: "crash", Token: "crash-token"}), errCrash)
 		crashing.budget = 1
 		assert.ErrorIs(t, s.CreateUser(newUser("crash")), errCrash)
-		requireNoPlaintext(t, db, "crash-value", "crash-password", "crash-access", "crash-refresh", "crash-webhook", "crash-clone")
+		requireNoPlaintext(t, db, "crash-value", "crash-password", "crash-access", "crash-refresh", "crash-webhook", "crash-clone", "crash-token")
 
-		// a secret, registry or repo is created completely or not at all, so
-		// the create can be retried
+		// a secret, registry, repo or agent is created completely or not at
+		// all, so the create can be retried
 		s = start(t, db, "--encryption-raw-key", "key-1")
 		require.NoError(t, s.SecretCreate(&model.Secret{Name: "crash", Value: "crash-value"}))
 		want.secrets["crash"] = "crash-value"
@@ -195,6 +204,8 @@ func TestSetup(t *testing.T) {
 		want.registries["crash.example.com"] = "crash-password"
 		want.repos["crash"] = repoSecrets{"crash-webhook", "crash-clone"}
 		require.NoError(t, s.CreateRepo(newRepo("crash", want.repos["crash"])))
+		require.NoError(t, s.AgentCreate(&model.Agent{Name: "crash", Token: "crash-token"}))
+		want.agents["crash"] = "crash-token"
 
 		// the user exists without tokens until the next login stores them
 		user, err := s.GetUserByLogin(1, "crash")
@@ -357,6 +368,7 @@ type data struct {
 	registries map[string]string
 	users      map[string]tokens
 	repos      map[string]repoSecrets
+	agents     map[string]string
 }
 
 func newData() *data {
@@ -365,6 +377,7 @@ func newData() *data {
 		registries: make(map[string]string),
 		users:      make(map[string]tokens),
 		repos:      make(map[string]repoSecrets),
+		agents:     make(map[string]string),
 	}
 }
 
@@ -419,6 +432,9 @@ func (d *data) add(t *testing.T, s store.Store, phase string) {
 	d.repos[phase] = repoSecrets{phase + "-webhook", phase + "-clone"}
 	require.NoError(t, s.CreateRepo(newRepo(phase, d.repos[phase])))
 
+	require.NoError(t, s.AgentCreate(&model.Agent{Name: phase, Token: phase + "-token"}))
+	d.agents[phase] = phase + "-token"
+
 	if phase == "plain" {
 		d.repos["no-clone"] = repoSecrets{webhook: "no-clone-webhook"}
 		require.NoError(t, s.CreateRepo(newRepo("no-clone", d.repos["no-clone"])))
@@ -447,6 +463,12 @@ func (d *data) add(t *testing.T, s store.Store, phase string) {
 	repo.CloneSecret.Token = "plain-clone-updated-in-" + phase
 	require.NoError(t, s.UpdateRepo(repo))
 	d.repos["plain"] = repoSecrets{repo.WebhookSecret, repo.CloneSecret.Token}
+
+	agent, err := s.AgentFindByToken(d.agents["plain"])
+	require.NoError(t, err)
+	agent.Token = "plain-token-updated-in-" + phase
+	require.NoError(t, s.AgentUpdate(agent))
+	d.agents["plain"] = agent.Token
 }
 
 // check compares the data read through s with what was written, and the data
@@ -486,6 +508,20 @@ func (d *data) check(t *testing.T, s, db store.Store, encrypted bool) {
 	}
 	assert.Equal(t, d.repos, gotRepos, "repos")
 
+	agents, err := s.AgentList(&model.ListOptionsWithAll{All: true})
+	require.NoError(t, err)
+	gotAgents := make(map[string]string)
+	for _, agent := range agents {
+		gotAgents[agent.Name] = agent.Token
+	}
+	assert.Equal(t, d.agents, gotAgents, "agents")
+	for name, token := range d.agents {
+		agent, err := s.AgentFindByToken(token)
+		if assert.NoError(t, err, "agent %s by token", name) {
+			assert.Equal(t, name, agent.Name)
+		}
+	}
+
 	stored := snapshot(t, db)
 	for key, value := range stored {
 		if key == keyIDConfigKey {
@@ -514,6 +550,8 @@ func (d *data) plaintext(key string) string {
 		return d.repos[name].webhook
 	case "clone-token":
 		return d.repos[name].clone
+	case "agent-token":
+		return d.agents[name]
 	}
 	return ""
 }
@@ -547,6 +585,11 @@ func snapshot(t *testing.T, db store.Store) map[string]stored {
 		if repo.CloneSecret != nil {
 			values["clone-token "+repo.Name] = stored{repo.CloneSecret.Token, repo.EncryptionKeyID}
 		}
+	}
+	agents, err := db.AgentList(&model.ListOptionsWithAll{All: true})
+	require.NoError(t, err)
+	for _, agent := range agents {
+		values["agent-token "+agent.Name] = stored{agent.Token, agent.EncryptionKeyID}
 	}
 	if keyID, err := db.ServerConfigGet(keyIDConfigKey); err == nil {
 		values[keyIDConfigKey] = stored{value: keyID}
@@ -645,6 +688,20 @@ func (c *crashingStore) RepoSwapSecrets(repo *model.Repo, oldWebhookSecret strin
 		return false, err
 	}
 	return c.Store.RepoSwapSecrets(repo, oldWebhookSecret, oldCloneSecret, oldKeyID)
+}
+
+func (c *crashingStore) AgentCreate(agent *model.Agent) error {
+	if err := c.write(); err != nil {
+		return err
+	}
+	return c.Store.AgentCreate(agent)
+}
+
+func (c *crashingStore) AgentSwapToken(agent *model.Agent, oldToken, oldKeyID string) (bool, error) {
+	if err := c.write(); err != nil {
+		return false, err
+	}
+	return c.Store.AgentSwapToken(agent, oldToken, oldKeyID)
 }
 
 func (c *crashingStore) ServerConfigSet(key, value string) error {
