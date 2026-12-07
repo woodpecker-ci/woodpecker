@@ -5261,6 +5261,84 @@ func (_c *MockStore_RepoListLatest_Call) RunAndReturn(run func(user *model.User)
 	return _c
 }
 
+// RepoSwapSecrets provides a mock function for the type MockStore
+func (_mock *MockStore) RepoSwapSecrets(repo *model.Repo, oldWebhookSecret string, oldCloneSecret *model.CloneSecret, oldKeyID string) (bool, error) {
+	ret := _mock.Called(repo, oldWebhookSecret, oldCloneSecret, oldKeyID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RepoSwapSecrets")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(*model.Repo, string, *model.CloneSecret, string) (bool, error)); ok {
+		return returnFunc(repo, oldWebhookSecret, oldCloneSecret, oldKeyID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(*model.Repo, string, *model.CloneSecret, string) bool); ok {
+		r0 = returnFunc(repo, oldWebhookSecret, oldCloneSecret, oldKeyID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(*model.Repo, string, *model.CloneSecret, string) error); ok {
+		r1 = returnFunc(repo, oldWebhookSecret, oldCloneSecret, oldKeyID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_RepoSwapSecrets_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RepoSwapSecrets'
+type MockStore_RepoSwapSecrets_Call struct {
+	*mock.Call
+}
+
+// RepoSwapSecrets is a helper method to define mock.On call
+//   - repo *model.Repo
+//   - oldWebhookSecret string
+//   - oldCloneSecret *model.CloneSecret
+//   - oldKeyID string
+func (_e *MockStore_Expecter) RepoSwapSecrets(repo any, oldWebhookSecret any, oldCloneSecret any, oldKeyID any) *MockStore_RepoSwapSecrets_Call {
+	return &MockStore_RepoSwapSecrets_Call{Call: _e.mock.On("RepoSwapSecrets", repo, oldWebhookSecret, oldCloneSecret, oldKeyID)}
+}
+
+func (_c *MockStore_RepoSwapSecrets_Call) Run(run func(repo *model.Repo, oldWebhookSecret string, oldCloneSecret *model.CloneSecret, oldKeyID string)) *MockStore_RepoSwapSecrets_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.Repo
+		if args[0] != nil {
+			arg0 = args[0].(*model.Repo)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 *model.CloneSecret
+		if args[2] != nil {
+			arg2 = args[2].(*model.CloneSecret)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_RepoSwapSecrets_Call) Return(b bool, err error) *MockStore_RepoSwapSecrets_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockStore_RepoSwapSecrets_Call) RunAndReturn(run func(repo *model.Repo, oldWebhookSecret string, oldCloneSecret *model.CloneSecret, oldKeyID string) (bool, error)) *MockStore_RepoSwapSecrets_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SecretCreate provides a mock function for the type MockStore
 func (_mock *MockStore) SecretCreate(secret *model.Secret) error {
 	ret := _mock.Called(secret)

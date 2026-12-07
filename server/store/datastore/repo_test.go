@@ -349,6 +349,37 @@ func TestRepoCrud(t *testing.T) {
 	assert.EqualValues(t, 1, pipelineCount)
 }
 
+func TestRepoSwapSecrets(t *testing.T) {
+	store, closer := newTestStore(t, new(model.Repo))
+	defer closer()
+
+	repo := &model.Repo{Owner: "a", Name: "b", FullName: "a/b", ForgeRemoteID: "1", Config: "config", WebhookSecret: "old-hook"}
+	assert.NoError(t, store.CreateRepo(repo))
+
+	// a stale webhook secret or clone secret changes nothing
+	swapped, err := store.RepoSwapSecrets(&model.Repo{ID: repo.ID, WebhookSecret: "stale"}, "other", nil, "")
+	assert.NoError(t, err)
+	assert.False(t, swapped)
+	swapped, err = store.RepoSwapSecrets(&model.Repo{ID: repo.ID, WebhookSecret: "stale"}, "old-hook", &model.CloneSecret{Token: "other"}, "")
+	assert.NoError(t, err)
+	assert.False(t, swapped)
+
+	// only the secrets and the key id are written, from and to no clone secret
+	swapped, err = store.RepoSwapSecrets(&model.Repo{ID: repo.ID, WebhookSecret: "hook", CloneSecret: &model.CloneSecret{Login: "l", Token: "token"}, EncryptionKeyID: "key"}, "old-hook", nil, "")
+	assert.NoError(t, err)
+	assert.True(t, swapped)
+	swapped, err = store.RepoSwapSecrets(&model.Repo{ID: repo.ID, WebhookSecret: "new-hook", EncryptionKeyID: "new-key"}, "hook", &model.CloneSecret{Login: "l", Token: "token"}, "key")
+	assert.NoError(t, err)
+	assert.True(t, swapped)
+
+	got, err := store.GetRepo(repo.ID)
+	assert.NoError(t, err)
+	assert.Equal(t, "new-hook", got.WebhookSecret)
+	assert.Nil(t, got.CloneSecret)
+	assert.Equal(t, "new-key", got.EncryptionKeyID)
+	assert.Equal(t, "config", got.Config)
+}
+
 func TestRepoDelete(t *testing.T) {
 	store, closer := newTestStore(t,
 		new(model.Repo),

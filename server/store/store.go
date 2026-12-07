@@ -59,6 +59,10 @@ type Store interface {
 	CreateRepo(*model.Repo) error
 	// UpdateRepo updates a user repository.
 	UpdateRepo(*model.Repo) error
+	// RepoSwapSecrets writes the webhook secret, the clone secret and their
+	// encryption key id of the repo if the stored ones still are the old ones,
+	// and reports whether it did.
+	RepoSwapSecrets(repo *model.Repo, oldWebhookSecret string, oldCloneSecret *model.CloneSecret, oldKeyID string) (bool, error)
 	// DeleteRepo deletes a user repository.
 	DeleteRepo(*model.Repo) error
 
