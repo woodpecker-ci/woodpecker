@@ -38,6 +38,7 @@ import (
 	registry_service_mocks "go.woodpecker-ci.org/woodpecker/v3/server/services/registry/mocks"
 	secret_service_mocks "go.woodpecker-ci.org/woodpecker/v3/server/services/secret/mocks"
 	store_mocks "go.woodpecker-ci.org/woodpecker/v3/server/store/mocks"
+	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
 
 // persisted is the store's view of one pipeline's workflow states, changed by
@@ -639,7 +640,7 @@ func newStatusEnv(t *testing.T, startErr error) *statusEnv {
 		defer env.mu.Unlock()
 		w, ok := env.workflows[id]
 		if !ok {
-			return nil, fmt.Errorf("no workflow %d", id)
+			return nil, types.ErrRecordNotExist // like the store
 		}
 		return &w, nil
 	}).Maybe()
@@ -729,4 +730,37 @@ func (env *statusEnv) assertErrored(t *testing.T) {
 		want = append(want, statusPost{workflowID: id, pipeline: model.StatusError, workflow: model.StatusError})
 	}
 	assert.ElementsMatch(t, want, env.posts)
+}
+
+// Approving a pipeline replaces its workflows, and posts of the replaced ones
+// may still be under way. They must not post the state they were handed: the
+// forge keeps the status posted last, and that state is older than the one
+// the new workflows post.
+func TestPostWorkflowStatusSkipsAWorkflowThatWasReplaced(t *testing.T) {
+	s := store_mocks.NewMockStore(t)
+	s.On("WorkflowLoad", int64(7)).Return(nil, types.ErrRecordNotExist)
+	f := forge_mocks.NewMockForge(t) // fails the test on any Status call
+
+	pipeline := &model.Pipeline{ID: 70, Event: model.EventPull, Status: model.StatusPending}
+	assert.NoError(t, PostWorkflowStatus(t.Context(), s, f, &model.User{}, &model.Repo{}, pipeline,
+		&model.Workflow{ID: 7, State: model.StatusBlocked}))
+}
+
+// When the store cannot say what the workflow's state is, the state the
+// caller handed over is the best there is.
+func TestPostWorkflowStatusPostsTheHandedStateWhenTheStoreFails(t *testing.T) {
+	s := store_mocks.NewMockStore(t)
+	s.On("WorkflowLoad", int64(7)).Return(nil, errors.New("db down"))
+	s.On("GetPipeline", int64(70)).Return(nil, errors.New("db down"))
+	f := forge_mocks.NewMockForge(t)
+	var got *model.Workflow
+	f.On("Status", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Run(func(args mock.Arguments) { got = postedWorkflow(t, args) }).Return(nil).Once()
+
+	pipeline := &model.Pipeline{ID: 70, Event: model.EventPull, Status: model.StatusRunning}
+	assert.NoError(t, PostWorkflowStatus(t.Context(), s, f, &model.User{}, &model.Repo{}, pipeline,
+		&model.Workflow{ID: 7, State: model.StatusSuccess}))
+	if assert.NotNil(t, got) {
+		assert.Equal(t, model.StatusSuccess, got.State)
+	}
 }

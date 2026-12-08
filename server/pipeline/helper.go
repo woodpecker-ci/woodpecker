@@ -16,6 +16,7 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -26,6 +27,7 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/server/forge"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
+	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
 
 // statusKey names the forge status a post lands on: a workflow's commit
@@ -133,9 +135,17 @@ func PostWorkflowStatus(ctx context.Context, _store store.Store, _forge forge.Fo
 
 	// copies: the caller's pipeline and workflow are not ours to change
 	p, w := *pipeline, *workflow
-	if current, err := _store.WorkflowLoad(workflow.ID); err != nil {
+	current, err := _store.WorkflowLoad(workflow.ID)
+	switch {
+	case errors.Is(err, types.ErrRecordNotExist):
+		// Approving a pipeline replaces its workflows. The workflow that
+		// replaced this one posts the status, and the state this one was
+		// handed would undo it if it got there later.
+		log.Debug().Msgf("workflow %d no longer exists, not posting its status", workflow.ID)
+		return nil
+	case err != nil:
 		log.Error().Err(err).Msgf("cannot load workflow %d to post its status; posting the state it was handed", workflow.ID)
-	} else {
+	default:
 		// the workflow's fields travel with its state; addon forges receive
 		// them, the built-in forges read only the pipeline's
 		w.State, w.Error = current.State, current.Error
