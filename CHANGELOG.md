@@ -8,6 +8,7 @@
 
 ### 🔒 Security
 
+- Do not give GitLab guests read access to private projects [[#7703](https://github.com/woodpecker-ci/woodpecker/pull/7703)]
 - Harden the CLI login token handoff [[#7706](https://github.com/woodpecker-ci/woodpecker/pull/7706)]
 - Only take deploy_task from a deployment restart [[#7704](https://github.com/woodpecker-ci/woodpecker/pull/7704)]
 - Compare the prometheus token in constant time [[#7705](https://github.com/woodpecker-ci/woodpecker/pull/7705)]
@@ -47,24 +48,10 @@
 ### 📦️ Dependency
 
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.62.0 [[#7698](https://github.com/woodpecker-ci/woodpecker/pull/7698)]
-- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.61.1 [[#7693](https://github.com/woodpecker-ci/woodpecker/pull/7693)]
-- Update dependency vue-tsc to v3.4.0 [[#7694](https://github.com/woodpecker-ci/woodpecker/pull/7694)]
-- Update docker.io/alpine Docker tag to v3.25 [[#7688](https://github.com/woodpecker-ci/woodpecker/pull/7688)]
 - Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
-- Update web npm deps non-major [[#7687](https://github.com/woodpecker-ci/woodpecker/pull/7687)]
-- Update pre-commit hook rbubley/mirrors-prettier to v3.10.2 [[#7686](https://github.com/woodpecker-ci/woodpecker/pull/7686)]
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.1.5 [[#7684](https://github.com/woodpecker-ci/woodpecker/pull/7684)]
-- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.61.0 [[#7682](https://github.com/woodpecker-ci/woodpecker/pull/7682)]
-- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.60.0 [[#7677](https://github.com/woodpecker-ci/woodpecker/pull/7677)]
-- Update golang-packages [[#7674](https://github.com/woodpecker-ci/woodpecker/pull/7674)]
-- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.58.0 [[#7659](https://github.com/woodpecker-ci/woodpecker/pull/7659)]
-- Lock file maintenance [[#7660](https://github.com/woodpecker-ci/woodpecker/pull/7660)]
-- Update dependency js-base64 to v3.9.8 [[#7656](https://github.com/woodpecker-ci/woodpecker/pull/7656)]
 - Update module github.com/go-sql-driver/mysql to v1.11.0 [[#7655](https://github.com/woodpecker-ci/woodpecker/pull/7655)]
-- Update dependency eslint to v10.16.0 [[#7654](https://github.com/woodpecker-ci/woodpecker/pull/7654)]
-- Update web npm deps non-major [[#7653](https://github.com/woodpecker-ci/woodpecker/pull/7653)]
 - Update docker.io/woodpeckerci/plugin-mastodon-profile Docker tag to v1.0.3 [[#7650](https://github.com/woodpecker-ci/woodpecker/pull/7650)]
-- Update golang-packages to v0.37.3 [[#7647](https://github.com/woodpecker-ci/woodpecker/pull/7647)]
 
 ### Misc
 
