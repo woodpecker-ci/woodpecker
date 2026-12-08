@@ -631,9 +631,6 @@ func PostPipeline(c *gin.Context) {
 
 	// make Deploy overridable
 
-	// make Deploy task overridable
-	pl.DeployTask = c.DefaultQuery("deploy_task", pl.DeployTask)
-
 	// make Event overridable to deploy
 	// TODO: refactor to use own proper API for deploy
 	if event, ok := c.GetQuery("event"); ok {
@@ -655,6 +652,7 @@ func PostPipeline(c *gin.Context) {
 		pl.Sender = deployer.Login
 
 		pl.DeployTo = c.DefaultQuery("deploy_to", pl.DeployTo)
+		pl.DeployTask = c.DefaultQuery("deploy_task", pl.DeployTask)
 		// a workflow picked for the manual run must not narrow the deployment
 		pl.SelectedWorkflow = ""
 	}
@@ -669,7 +667,7 @@ func PostPipeline(c *gin.Context) {
 	for key, val := range c.Request.URL.Query() {
 		switch key {
 		// Skip some options of the endpoint
-		case "fork", "event", "deploy_to":
+		case "fork", "event", "deploy_to", "deploy_task":
 			continue
 		default:
 			// We only accept string literals, because pipeline parameters will be
