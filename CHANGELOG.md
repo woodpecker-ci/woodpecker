@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-07
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -8,6 +8,8 @@
 
 ### 🔒 Security
 
+- Only take deploy_task from a deployment restart [[#7704](https://github.com/woodpecker-ci/woodpecker/pull/7704)]
+- Compare the prometheus token in constant time [[#7705](https://github.com/woodpecker-ci/woodpecker/pull/7705)]
 - Look up GitLab org membership by the full group path [[#7665](https://github.com/woodpecker-ci/woodpecker/pull/7665)]
 
 ### ✨ Features
