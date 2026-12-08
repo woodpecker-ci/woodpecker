@@ -32,6 +32,7 @@ func TestIsRead(t *testing.T) {
 		{"private reporter", gitlab.PrivateVisibility, gitlab.ReporterPermissions, true},
 		{"internal guest", gitlab.InternalVisibility, gitlab.GuestPermissions, true},
 		{"public reporter", gitlab.PublicVisibility, gitlab.ReporterPermissions, true},
+		{"public guest", gitlab.PublicVisibility, gitlab.GuestPermissions, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
