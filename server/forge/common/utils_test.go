@@ -44,6 +44,8 @@ func TestExtractHostFromCloneURL(t *testing.T) {
 	}{
 		{name: "host without port", cloneURL: "https://git.example.com/foo/bar.git", want: "git.example.com"},
 		{name: "host with port", cloneURL: "https://git.example.com:8443/foo/bar.git", want: "git.example.com"},
+		{name: "ipv6 host without port", cloneURL: "https://[fd00::1]/foo/bar.git", want: "fd00::1"},
+		{name: "ipv6 host with port", cloneURL: "https://[fd00::1]:3000/foo/bar.git", want: "fd00::1"},
 		{name: "invalid url", cloneURL: "://not a url", wantErr: true},
 	}
 
