@@ -25,6 +25,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/go-github/v93/github"
 	"github.com/rs/zerolog/log"
@@ -94,6 +95,7 @@ type client struct {
 	MergeRef   bool
 	OnlyPublic bool
 	oAuthHost  string
+	statuses   *statusLaneRegistry
 }
 
 // Name returns the string name of this driver.
@@ -597,11 +599,14 @@ var reDeploy = regexp.MustCompile(`.+/deployments/(\d+)`)
 
 // Status sends the commit status to the forge.
 // An example would be the GitHub pull request status.
+//
+// The status is queued and sent in the background, see statusLanes. Status
+// returns once it is queued; failures to send it are logged.
 func (c *client) Status(ctx context.Context, user *model.User, repo *model.Repo, pipeline *model.Pipeline, workflow *model.Workflow) error {
-	client, err := c.newClientToken(ctx, user.AccessToken)
-	if err != nil {
-		return err
-	}
+	// copies: the status is sent after the caller is done with them
+	u, r := new(*user), new(*repo)
+	newClient := c.statusClient(ctx, u)
+	lane := c.statusLanes().lane(c.statusLaneName(r))
 
 	if pipeline.Event == model.EventDeploy {
 		// Get id from url. If not found, skip.
@@ -610,23 +615,92 @@ func (c *client) Status(ctx context.Context, user *model.User, repo *model.Repo,
 		if len(matches) != 2 {
 			return nil
 		}
-		id, _ := strconv.Atoi(matches[1])
+		id, _ := strconv.ParseInt(matches[1], 10, 64)
 
-		_, _, err := client.Repositories.CreateDeploymentStatus(ctx, repo.Owner, repo.Name, int64(id), github.DeploymentStatusRequest{
+		request := github.DeploymentStatusRequest{
 			State:       convertStatus(pipeline.Status),
 			Description: new(common.GetPipelineStatusDescription(pipeline.Status)),
 			LogURL:      new(common.GetPipelineStatusURL(repo, pipeline, nil)),
+		}
+		//nolint:contextcheck // the status is sent after the caller's context ends
+		lane.enqueue(&queuedStatus{
+			key:    statusKey{repo: r.FullName, deployment: id},
+			state:  string(pipeline.Status),
+			final:  finalState(pipeline.Status),
+			queued: time.Now(),
+			send: func(ctx context.Context) error {
+				client, err := newClient(ctx)
+				if err != nil {
+					return err
+				}
+				_, _, err = client.Repositories.CreateDeploymentStatus(ctx, r.Owner, r.Name, id, request)
+				return err
+			},
 		})
-		return err
+		return nil
 	}
 
-	_, _, err = client.Repositories.CreateStatus(ctx, repo.Owner, repo.Name, pipeline.Commit, github.RepoStatus{
+	status := github.RepoStatus{
 		Context:     new(common.GetPipelineStatusContext(repo, pipeline, workflow)),
 		State:       new(convertStatus(workflow.State)),
 		Description: new(common.GetPipelineStatusDescription(workflow.State)),
 		TargetURL:   new(common.GetPipelineStatusURL(repo, pipeline, workflow)),
+	}
+	sha := pipeline.Commit
+	//nolint:contextcheck // the status is sent after the caller's context ends
+	lane.enqueue(&queuedStatus{
+		key:    statusKey{repo: r.FullName, sha: sha, context: status.GetContext()},
+		state:  string(workflow.State),
+		final:  finalState(workflow.State),
+		queued: time.Now(),
+		send: func(ctx context.Context) error {
+			client, err := newClient(ctx)
+			if err != nil {
+				return err
+			}
+			_, _, err = client.Repositories.CreateStatus(ctx, r.Owner, r.Name, sha, status)
+			return err
+		},
 	})
-	return err
+	return nil
+}
+
+// statusClient returns how a queued status gets its client when it is sent,
+// keeping a client injected into the caller's context by tests.
+func (c *client) statusClient(ctx context.Context, u *model.User) func(context.Context) (*github.Client, error) {
+	ctxClient, _ := ctx.Value(githubClientKey).(*github.Client)
+	return func(ctx context.Context) (*github.Client, error) {
+		if ctxClient != nil {
+			return ctxClient, nil
+		}
+		return c.newClientToken(ctx, u.AccessToken)
+	}
+}
+
+func (c *client) statusLanes() *statusLaneRegistry {
+	if c.statuses != nil {
+		return c.statuses
+	}
+	return statusLanes
+}
+
+// statusLaneName names the lane of a repository's statuses: its user, whose
+// token posts most of them and whose rate limits they count against. The lane
+// is fixed per repository, so every post of a status shares it and keeps its
+// order. Approving, declining, canceling and restarting post with the token of
+// the user who did it, but in the same lane.
+func (c *client) statusLaneName(r *model.Repo) string {
+	return c.API + " user " + strconv.FormatInt(r.UserID, 10)
+}
+
+// finalState reports whether a workflow or pipeline in this state is done.
+func finalState(state model.StatusValue) bool {
+	switch state {
+	case model.StatusCreated, model.StatusBlocked, model.StatusPending, model.StatusRunning:
+		return false
+	default:
+		return true
+	}
 }
 
 // Activate activates a repository by creating the post-commit hook and

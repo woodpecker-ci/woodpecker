@@ -195,7 +195,7 @@ func TestStatusDeployment(t *testing.T) {
 	require.NoError(t, err)
 
 	ctx := context.WithValue(t.Context(), githubClientKey, gh)
-	c := &client{}
+	c := &client{statuses: newStatusLaneRegistry(fastStatusTimings)}
 	err = c.Status(ctx, fakeUser, &model.Repo{
 		ID:    7,
 		Owner: "octocat",
@@ -207,6 +207,7 @@ func TestStatusDeployment(t *testing.T) {
 		ForgeURL: "https://api.github.com/repos/octocat/Hello-World/deployments/42",
 	}, nil)
 	require.NoError(t, err)
+	waitForStatuses(t, c.statuses)
 
 	assert.Equal(t, http.MethodPost, method)
 	assert.Equal(t, "/repos/octocat/Hello-World/deployments/42/statuses", path)
