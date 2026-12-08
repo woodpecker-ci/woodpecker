@@ -8,6 +8,7 @@
 
 ### 🔒 Security
 
+- Harden the CLI login token handoff [[#7706](https://github.com/woodpecker-ci/woodpecker/pull/7706)]
 - Only take deploy_task from a deployment restart [[#7704](https://github.com/woodpecker-ci/woodpecker/pull/7704)]
 - Compare the prometheus token in constant time [[#7705](https://github.com/woodpecker-ci/woodpecker/pull/7705)]
 - Look up GitLab org membership by the full group path [[#7665](https://github.com/woodpecker-ci/woodpecker/pull/7665)]
