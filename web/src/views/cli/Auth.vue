@@ -41,13 +41,24 @@ const route = useRoute();
 const { t } = useI18n();
 const state = ref<'confirm' | 'success' | 'failed' | 'denied'>('confirm');
 
+// the CLI only listens on loopback, the token must never go anywhere else
+const loopbackIPs = ['127.0.0.1', '::1'];
+
 async function sendToken(abort = false) {
   const port = route.query.port as string;
-  if (!port) {
+  if (!/^\d{1,5}$/.test(port ?? '')) {
     throw new Error('Unexpected: port not found');
   }
 
-  const address = `http://localhost:${port}`;
+  // older CLIs only send the port
+  // TODO: remove fallback on next majour
+  const ip = (route.query.ip as string | undefined) ?? 'localhost';
+  if (ip !== 'localhost' && !loopbackIPs.includes(ip)) {
+    throw new Error('Unexpected: ip is not a loopback address');
+  }
+
+  const host = ip.includes(':') ? `[${ip}]` : ip;
+  const address = `http://${host}:${port}`;
 
   const token = abort ? '' : await apiClient.getToken();
 
