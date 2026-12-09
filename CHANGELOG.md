@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-08
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-09
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -49,6 +49,7 @@
 
 ### 📦️ Dependency
 
+- Update golang-packages [[#7711](https://github.com/woodpecker-ci/woodpecker/pull/7711)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.62.0 [[#7698](https://github.com/woodpecker-ci/woodpecker/pull/7698)]
 - Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.1.5 [[#7684](https://github.com/woodpecker-ci/woodpecker/pull/7684)]
