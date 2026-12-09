@@ -63,7 +63,7 @@
     <div class="relative min-h-0 w-full grow">
       <div class="absolute top-0 right-0 left-0 flex h-full flex-col gap-y-2 md:overflow-y-auto">
         <div
-          v-for="workflow in pipeline.workflows"
+          v-for="workflow in sortedWorkflows"
           :key="workflow.id"
           class="border-wp-background-400 dark:border-wp-background-100 bg-wp-background-200 rounded-md border p-2"
         >
@@ -99,7 +99,7 @@
             :class="{ 'max-h-0': workflowsCollapsed[workflow.id], 'ml-[1.6rem]': !singleWorkflow }"
           >
             <button
-              v-for="step in workflow.children"
+              v-for="(step, index) in sortedChildren(workflow)"
               ref="steps"
               :key="step.pid"
               :data-step-id="step.pid"
@@ -108,7 +108,7 @@
               class="hover:bg-wp-control-neutral-200 flex w-full cursor-pointer items-center gap-2 rounded-md border-2 border-transparent p-2"
               :class="{
                 'bg-wp-control-neutral-200': selectedStepId && selectedStepId === step.pid,
-                'mt-1': !singleWorkflow || step.pid !== workflow.children?.[0]?.pid,
+                'mt-1': !singleWorkflow || index !== 0,
               }"
               @click="$emit('update:selectedStepId', step.pid)"
             >
@@ -134,7 +134,7 @@ import PipelineStepDuration from '~/components/repo/pipeline/PipelineStepDuratio
 import { requiredInject } from '~/compositions/useInjectProvide';
 import usePipeline from '~/compositions/usePipeline';
 import { StepType } from '~/lib/api/types';
-import type { Pipeline, PipelineStep } from '~/lib/api/types';
+import type { Pipeline, PipelineStep, PipelineWorkflow } from '~/lib/api/types';
 import { httpUrl } from '~/lib/utils';
 
 const props = defineProps<{
@@ -168,6 +168,45 @@ const workflowsCollapsed = ref<Record<PipelineStep['id'], boolean>>(
 const singleWorkflow = computed(
   () => pipeline.value.workflows?.length === 1 && (pipelineConfigs.value?.length ?? 0) <= 1,
 );
+
+function compareWorkflows(a: PipelineWorkflow, b: PipelineWorkflow): number {
+  const aStarted = a.started ?? 0;
+  const bStarted = b.started ?? 0;
+  if (aStarted && bStarted) return aStarted - bStarted;
+  if (aStarted) return -1;
+  if (bStarted) return 1;
+  return a.pid - b.pid;
+}
+
+const sortedWorkflows = computed(() => {
+  const workflows = pipeline.value.workflows ?? [];
+  const workflowByName = new Map(workflows.map((workflow) => [workflow.name, workflow]));
+
+  const sorted: PipelineWorkflow[] = [];
+  const visited = new Set<string>();
+
+  const visit = (workflow: PipelineWorkflow) => {
+    if (visited.has(workflow.name)) {
+      return;
+    }
+    visited.add(workflow.name);
+    for (const dependency of workflow.depends_on ?? []) {
+      const dependencyWorkflow = workflowByName.get(dependency);
+      if (dependencyWorkflow) {
+        visit(dependencyWorkflow);
+      }
+    }
+    sorted.push(workflow);
+  };
+
+  [...workflows].toSorted(compareWorkflows).forEach(visit);
+
+  return sorted;
+});
+
+function sortedChildren(workflow: PipelineWorkflow): PipelineStep[] {
+  return [...(workflow.children ?? [])].toSorted((a, b) => a.pid - b.pid);
+}
 
 const steps = useTemplateRef('steps');
 watch(selectedStepId, async (newSelectedStepId, oldSelectedStepId) => {

@@ -60,6 +60,7 @@ function makeWorkflow(
   id: number,
   children: PipelineStep[] | null | undefined,
   state: PipelineWorkflow['state'],
+  options: { started?: number; depends_on?: string[] } = {},
 ): LooseWorkflow {
   const workflow: LooseWorkflow = {
     id,
@@ -67,13 +68,25 @@ function makeWorkflow(
     pid: id,
     name: `workflow-${id}`,
     state,
-    started: 1,
     finished: 2,
   };
+  if (options.started !== undefined) {
+    workflow.started = options.started;
+  }
+  if (options.depends_on !== undefined) {
+    workflow.depends_on = options.depends_on;
+  }
   if (children !== undefined) {
     workflow.children = children;
   }
   return workflow;
+}
+
+function workflowTitles(wrapper: ReturnType<typeof mountStepList>): (string | undefined)[] {
+  return wrapper
+    .findAll('button[title]')
+    .filter((button) => (button.attributes('title') ?? '').startsWith('workflow-'))
+    .map((button) => button.attributes('title'));
 }
 
 function makePipeline(workflows: LooseWorkflow[]): Pipeline {
@@ -211,5 +224,35 @@ describe('pipelineStepList', () => {
       .findAll('a')
       .map((a) => a.attributes('href'));
     expect(hrefs).not.toContain('javascript:void(0)');
+  });
+
+  it('sorts workflows by depends_on before started time', () => {
+    const pipeline = makePipeline([
+      makeWorkflow(1, [makeStep(1)], 'success', { started: 10, depends_on: ['workflow-2'] }),
+      makeWorkflow(2, [makeStep(2)], 'success', { started: 20 }),
+    ]);
+
+    const wrapper = mountStepList(pipeline);
+    expect(workflowTitles(wrapper)).toEqual(['workflow-2', 'workflow-1']);
+  });
+
+  it('sorts independent workflows by started time', () => {
+    const pipeline = makePipeline([
+      makeWorkflow(1, [makeStep(1)], 'success', { started: 20 }),
+      makeWorkflow(2, [makeStep(2)], 'success', { started: 10 }),
+    ]);
+
+    const wrapper = mountStepList(pipeline);
+    expect(workflowTitles(wrapper)).toEqual(['workflow-2', 'workflow-1']);
+  });
+
+  it('sorts workflows by pid when not started', () => {
+    const pipeline = makePipeline([
+      makeWorkflow(2, [makeStep(2)], 'pending'),
+      makeWorkflow(1, [makeStep(1)], 'pending'),
+    ]);
+
+    const wrapper = mountStepList(pipeline);
+    expect(workflowTitles(wrapper)).toEqual(['workflow-1', 'workflow-2']);
   });
 });
