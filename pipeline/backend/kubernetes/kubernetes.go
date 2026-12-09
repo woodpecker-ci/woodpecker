@@ -258,7 +258,7 @@ func (e *kube) SetupWorkflow(ctx context.Context, conf *types.Config, taskUUID s
 	dropLocalPathsInsideWorkspace(conf)
 
 	log.Trace().Str("taskUUID", taskUUID).Msgf("Creating workflow volume")
-	_, err := startVolume(ctx, e, conf.Volume, namespace)
+	err := startVolume(ctx, e, conf.Volume, namespace)
 	if err != nil {
 		return err
 	}
@@ -294,7 +294,7 @@ func (e *kube) StartStep(ctx context.Context, step *types.Step, taskUUID string)
 	}
 
 	log.Trace().Str("taskUUID", taskUUID).Msgf("starting step: %s", step.Name)
-	_, err = startPod(ctx, e, step, options, taskUUID)
+	err = startPod(ctx, e, step, options, taskUUID)
 	return err
 }
 
