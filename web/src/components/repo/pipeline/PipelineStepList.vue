@@ -99,7 +99,7 @@
             :class="{ 'max-h-0': workflowsCollapsed[workflow.id], 'ml-[1.6rem]': !singleWorkflow }"
           >
             <button
-              v-for="step in sortedChildren(workflow)"
+              v-for="(step, index) in sortedChildren(workflow)"
               ref="steps"
               :key="step.pid"
               :data-step-id="step.pid"
@@ -108,7 +108,7 @@
               class="hover:bg-wp-control-neutral-200 flex w-full cursor-pointer items-center gap-2 rounded-md border-2 border-transparent p-2"
               :class="{
                 'bg-wp-control-neutral-200': selectedStepId && selectedStepId === step.pid,
-                'mt-1': !singleWorkflow || step.pid !== sortedChildren(workflow)[0]?.pid,
+                'mt-1': !singleWorkflow || index !== 0,
               }"
               @click="$emit('update:selectedStepId', step.pid)"
             >
