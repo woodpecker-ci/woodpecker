@@ -1557,7 +1557,7 @@ func TestInitContainer(t *testing.T) {
 	{
 		"name": "init-wp-01he8bebctabr3kgk0qj36d2me-0",
 		"image": "busybox:stable-musl",
-		"imagePullPolicy": "Always",
+		"imagePullPolicy": "IfNotPresent",
 		"args": [
 			"mkdir",
 			"-p",
@@ -1566,10 +1566,12 @@ func TestInitContainer(t *testing.T) {
 		"resources": {
 			"requests": {
 				"cpu": "5m",
+				"ephemeral-storage": "16Mi",
 				"memory": "12Mi"
 			},
 			"limits": {
-				"cpu": "5m",
+				"cpu": "100m",
+				"ephemeral-storage": "64Mi",
 				"memory": "12Mi"
 			}
 		},
@@ -1610,6 +1612,46 @@ func TestInitContainer(t *testing.T) {
 
 	ja := jsonassert.New(t)
 	ja.Assertf(string(podJSON), expected)
+}
+
+func TestInitContainerDefaults(t *testing.T) {
+	pod, err := mkPod(&types.Step{
+		Name:       "clone",
+		Image:      "docker.io/woodpeckerci/plugin-git",
+		UUID:       "01he8bebctabr3kgk0qj36d2me-0",
+		WorkingDir: "/woodpecker/src/github.com/woodpecker-ci/woodpecker",
+		Volumes:    []string{"workspace:/woodpecker/src"},
+	}, &config{
+		Namespace:           "woodpecker",
+		PermissionInitImage: "busybox:stable-musl",
+	}, "wp-01he8bebctabr3kgk0qj36d2me-0", "linux/amd64", BackendOptions{
+		SecurityContext: &SecurityContext{
+			RunAsNonRoot: newBool(true),
+			RunAsUser:    newInt64(1000),
+		},
+	}, taskUUID)
+	assert.NoError(t, err)
+	if !assert.Len(t, pod.Spec.InitContainers, 1) {
+		return
+	}
+
+	initContainer := pod.Spec.InitContainers[0]
+	requests := initContainer.Resources.Requests
+	limits := initContainer.Resources.Limits
+
+	// A 5m CPU limit throttled the init container for ~10s on some clusters.
+	assert.Equal(t, "5m", requests.Cpu().String())
+	assert.Equal(t, "100m", limits.Cpu().String())
+	assert.Equal(t, "12Mi", requests.Memory().String())
+	assert.Equal(t, "12Mi", limits.Memory().String())
+
+	// Explicit ephemeral storage prevents namespace LimitRange defaults from
+	// inflating the effective pod request.
+	assert.Equal(t, "16Mi", requests.StorageEphemeral().String())
+	assert.Equal(t, "64Mi", limits.StorageEphemeral().String())
+
+	// Do not query the registry again when the init image is already present.
+	assert.Equal(t, kube_core_v1.PullIfNotPresent, initContainer.ImagePullPolicy)
 }
 
 func TestUnrequiredInitContainer(t *testing.T) {
