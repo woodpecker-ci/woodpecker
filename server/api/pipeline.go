@@ -663,7 +663,6 @@ func PostPipeline(c *gin.Context) {
 	}
 
 	// Read query string parameters into pipelineParams, exclude reserved params
-	envs := make(map[string]string)
 	for key, val := range c.Request.URL.Query() {
 		switch key {
 		// Skip some options of the endpoint
@@ -673,11 +672,11 @@ func PostPipeline(c *gin.Context) {
 			// We only accept string literals, because pipeline parameters will be
 			// injected as environment variables
 			// TODO: sanitize the value
-			envs[key] = val[0]
+			pl.AdditionalVariables[key] = val[0]
 		}
 	}
 
-	newPipeline, err := pipeline.Restart(c, _store, pl, user, repo, envs)
+	newPipeline, err := pipeline.Restart(c, _store, pl, user, repo)
 	if err != nil {
 		handlePipelineErr(c, err)
 	} else {

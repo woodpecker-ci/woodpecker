@@ -156,7 +156,7 @@ func TestCreatePipelineItemsKeepsPipelineOnSaveError(t *testing.T) {
 	mockManager.On("RegistryServiceFromRepo", mock.Anything).Return(registryService, nil)
 	mockManager.On("EnvironmentService").Return(nil, nil)
 
-	got, items, parseErr, err := createPipelineItems(t.Context(), forge, store, pipeline, &model.User{ID: 1}, repo, yamls, nil, false)
+	got, items, parseErr, err := createPipelineItems(t.Context(), forge, store, pipeline, &model.User{ID: 1}, repo, yamls, false)
 	assert.ErrorContains(t, err, "database is locked")
 	assert.False(t, pipeline_errors.HasBlockingErrors(parseErr))
 	assert.Nil(t, items)
@@ -201,10 +201,6 @@ steps:
 		},
 	}
 
-	envs := map[string]string{
-		"FOO": "bar",
-	}
-
 	forge := forge_mocks.NewMockForge(t)
 	forge.On("Netrc", mock.Anything, mock.Anything).Return(&model.Netrc{
 		Login:    "user",
@@ -239,7 +235,7 @@ steps:
 
 	mockManager.On("EnvironmentService").Return(nil, nil)
 
-	pipelineItems, err := parsePipeline(t.Context(), forge, store, pipeline, user, repo, yamls, envs)
+	pipelineItems, err := parsePipeline(t.Context(), forge, store, pipeline, user, repo, yamls)
 	assert.NoError(t, err)
 
 	assert.Len(t, pipelineItems, 1)
@@ -248,7 +244,6 @@ steps:
 	step := pipelineItems[0].Config.Stages[0].Steps[0]
 	assert.Equal(t, []string{`echo "hello world"`}, step.Commands)
 	assert.Equal(t, "value", step.Environment["ADDITIONAL"])
-	assert.Equal(t, "bar", step.Environment["FOO"])
 	assert.Equal(t, "secret world", step.Environment["HELLO"])
 }
 
@@ -284,7 +279,7 @@ func TestParsePipelineRecoversPanic(t *testing.T) {
 	var items []*builder.Item
 	var err error
 	require.NotPanics(t, func() {
-		items, err = parsePipeline(t.Context(), forge, store, pipeline, &model.User{ID: 1}, repo, yamls, nil)
+		items, err = parsePipeline(t.Context(), forge, store, pipeline, &model.User{ID: 1}, repo, yamls)
 	})
 	assert.Nil(t, items)
 	assert.True(t, pipeline_errors.HasBlockingErrors(err))
