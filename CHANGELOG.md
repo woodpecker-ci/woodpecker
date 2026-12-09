@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @aloneangel45, @amalsaidov, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @xixi-box, @xoxys
+@6543, @PRIMITIFA, @aloneangel45, @amalsaidov, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @rohitmulani63-ops, @xixi-box, @xoxys
 
 ### 🔒 Security
 
@@ -37,6 +37,7 @@
 
 ### 📚 Documentation
 
+- Document how `depends_on` groups steps into stages [[#7649](https://github.com/woodpecker-ci/woodpecker/pull/7649)]
 - Add Shrinkbot plugin [[#7697](https://github.com/woodpecker-ci/woodpecker/pull/7697)]
 - Lock file maintenance [[#7699](https://github.com/woodpecker-ci/woodpecker/pull/7699)]
 - Update dependency isomorphic-dompurify to v4.10.0 [[#7691](https://github.com/woodpecker-ci/woodpecker/pull/7691)]
