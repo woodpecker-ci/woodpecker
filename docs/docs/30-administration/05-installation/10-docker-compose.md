@@ -4,6 +4,8 @@ This example [docker-compose](https://docs.docker.com/compose/) setup shows the 
 
 Before starting, you will need to register an OAuth App with your forge — see the [forge documentation](https://woodpecker-ci.org/docs/administration/configuration/forges/overview) for instructions.
 
+Administrator rights on your forge (such as Forgejo) do not carry over to Woodpecker. To grant Woodpecker administrator access on sign-in, set [`WOODPECKER_ADMIN`](../10-configuration/10-server.md#admin) in the `.env` file next to `docker-compose.yaml` to a comma-separated list of forge usernames, for example `WOODPECKER_ADMIN=alice,bob`.
+
 It creates persistent volumes for the server and agent config directories. The bundled SQLite DB is stored in `/var/lib/woodpecker` and is the most important part to be persisted as it holds all users and repository information.
 
 The server uses the default port `8000` and gets exposed to the host here, so WoodpeckerWO can be accessed through this port on the host or by a reverse proxy sitting in front of it.
@@ -18,6 +20,7 @@ services:
       - woodpecker-server-data:/var/lib/woodpecker/
     environment:
       - WOODPECKER_OPEN=true
+      - WOODPECKER_ADMIN=${WOODPECKER_ADMIN:-}
       - WOODPECKER_HOST=${WOODPECKER_HOST}
       - WOODPECKER_GITHUB=true
       - WOODPECKER_GITHUB_CLIENT=${WOODPECKER_GITHUB_CLIENT}
