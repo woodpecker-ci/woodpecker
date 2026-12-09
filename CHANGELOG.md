@@ -20,6 +20,7 @@
 
 ### 📈 Enhancement
 
+- Sort completed pipeline workflows by their execution order [[#7712](https://github.com/woodpecker-ci/woodpecker/pull/7712)]
 - Add a server instance ID [[#7710](https://github.com/woodpecker-ci/woodpecker/pull/7710)]
 - Do not add an empty services stage when all services are filtered out [[#7695](https://github.com/woodpecker-ci/woodpecker/pull/7695)]
 - Show workflow name on multi-workflow pipelines if single workflow runs [[#7611](https://github.com/woodpecker-ci/woodpecker/pull/7611)]
