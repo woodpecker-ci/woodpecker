@@ -662,6 +662,10 @@ func PostPipeline(c *gin.Context) {
 		return
 	}
 
+	if pl.AdditionalVariables == nil {
+		pl.AdditionalVariables = make(map[string]string)
+	}
+
 	// Read query string parameters into pipelineParams, exclude reserved params
 	for key, val := range c.Request.URL.Query() {
 		switch key {
