@@ -17,9 +17,7 @@ package common
 import (
 	"context"
 	"errors"
-	"net"
 	"net/url"
-	"strings"
 
 	"github.com/rs/zerolog/log"
 
@@ -44,16 +42,9 @@ func ExtractHostFromCloneURL(cloneURL string) (string, error) {
 		return "", err
 	}
 
-	if !strings.Contains(u.Host, ":") {
-		return u.Host, nil
-	}
-
-	host, _, err := net.SplitHostPort(u.Host)
-	if err != nil {
-		return "", err
-	}
-
-	return host, nil
+	// Hostname strips the port and the brackets of IPv6 literals,
+	// e.g. "[fd00::1]:3000" and "[fd00::1]" both become "fd00::1".
+	return u.Hostname(), nil
 }
 
 func UserToken(ctx context.Context, r *model.Repo, u *model.User) string {
