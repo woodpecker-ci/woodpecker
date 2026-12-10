@@ -186,6 +186,10 @@ func TestLintErrors(t *testing.T) {
 			want: "Insufficient trust level to use `volumes`",
 		},
 		{
+			from: "steps: { build: { image: golang, tmpfs: [ '/tmp' ] } }",
+			want: "Insufficient trust level to use `tmpfs`",
+		},
+		{
 			from: "steps: { build: { image: golang, network_mode: 'container:name' }  }",
 			want: "Insufficient trust level to use `network_mode`",
 		},

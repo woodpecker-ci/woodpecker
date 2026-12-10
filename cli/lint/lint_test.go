@@ -58,6 +58,45 @@ func TestLintWithFileConfig(t *testing.T) {
 	})
 }
 
+func TestLintTmpfs(t *testing.T) {
+	repoRoot := t.TempDir()
+
+	writeFile(t, filepath.Join(repoRoot, ".woodpecker", "test.yml"), `when:
+  event: push
+
+services:
+  mysql:
+    image: mysql:8.0
+    tmpfs:
+      - /var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+
+steps:
+  test:
+    image: alpine
+    commands: ["true"]
+    volumes:
+      - /var/cache:/cache
+    tmpfs:
+      - /scratch
+      - /tmp:size=64m
+  publish:
+    image: woodpeckerci/plugin-kaniko
+    settings:
+      repo: foo/bar
+    tmpfs: [/tmp]
+  noop:
+    image: alpine
+    commands: ["true"]
+    tmpfs: []
+`)
+
+	runLintCommand(t, filepath.Join(repoRoot, ".woodpecker"), func(c *cli.Command) {
+		require.NoError(t, lint(t.Context(), c))
+	}, "--strict")
+}
+
 func TestLintWalksAllYAMLWhenNoConfig(t *testing.T) {
 	repoRoot := t.TempDir()
 
@@ -115,7 +154,7 @@ func TestLintReportsSubstitutionErrors(t *testing.T) {
 	})
 }
 
-func runLintCommand(t *testing.T, dir string, fn func(c *cli.Command)) {
+func runLintCommand(t *testing.T, dir string, fn func(c *cli.Command), flags ...string) {
 	t.Helper()
 
 	command := &cli.Command{
@@ -125,7 +164,8 @@ func runLintCommand(t *testing.T, dir string, fn func(c *cli.Command)) {
 			return nil
 		},
 	}
-	require.NoError(t, command.Run(t.Context(), []string{"woodpecker-cli", dir}))
+	args := append([]string{"woodpecker-cli"}, flags...)
+	require.NoError(t, command.Run(t.Context(), append(args, dir)))
 }
 
 func writeFile(t *testing.T, path, content string) {
