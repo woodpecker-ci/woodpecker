@@ -114,7 +114,7 @@ func TestConvertRepo(t *testing.T) {
 
 	from.Public = true
 	to = convertRepo(from, perm, "main")
-	assert.True(t, to.IsSCMPrivate)
+	assert.False(t, to.IsSCMPrivate)
 	assert.Equal(t, model.VisibilityPublic, to.Visibility)
 }
 
