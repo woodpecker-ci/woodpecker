@@ -598,9 +598,14 @@ var reDeploy = regexp.MustCompile(`.+/deployments/(\d+)`)
 // Status sends the commit status to the forge.
 // An example would be the GitHub pull request status.
 func (c *client) Status(ctx context.Context, user *model.User, repo *model.Repo, pipeline *model.Pipeline, workflow *model.Workflow) error {
-	client, err := c.newClientToken(ctx, user.AccessToken)
-	if err != nil {
-		return err
+	// copies: a retry runs after the caller is done with them
+	u, r := new(*user), new(*repo)
+	ctxClient, _ := ctx.Value(githubClientKey).(*github.Client) // set by tests
+	newClient := func(ctx context.Context) (*github.Client, error) {
+		if ctxClient != nil {
+			return ctxClient, nil
+		}
+		return c.newClientToken(ctx, u.AccessToken)
 	}
 
 	if pipeline.Event == model.EventDeploy {
@@ -610,23 +615,48 @@ func (c *client) Status(ctx context.Context, user *model.User, repo *model.Repo,
 		if len(matches) != 2 {
 			return nil
 		}
-		id, _ := strconv.Atoi(matches[1])
+		id, _ := strconv.ParseInt(matches[1], 10, 64)
 
-		_, _, err := client.Repositories.CreateDeploymentStatus(ctx, repo.Owner, repo.Name, int64(id), github.DeploymentStatusRequest{
+		request := github.DeploymentStatusRequest{
 			State:       convertStatus(pipeline.Status),
 			Description: new(common.GetPipelineStatusDescription(pipeline.Status)),
 			LogURL:      new(common.GetPipelineStatusURL(repo, pipeline, nil)),
+		}
+		return postStatus(ctx, statusKey{repo: r.FullName, deployment: id}, finalState(pipeline.Status), func(ctx context.Context) error {
+			client, err := newClient(ctx)
+			if err != nil {
+				return err
+			}
+			_, _, err = client.Repositories.CreateDeploymentStatus(ctx, r.Owner, r.Name, id, request)
+			return err
 		})
-		return err
 	}
 
-	_, _, err = client.Repositories.CreateStatus(ctx, repo.Owner, repo.Name, pipeline.Commit, github.RepoStatus{
+	status := github.RepoStatus{
 		Context:     new(common.GetPipelineStatusContext(repo, pipeline, workflow)),
 		State:       new(convertStatus(workflow.State)),
 		Description: new(common.GetPipelineStatusDescription(workflow.State)),
 		TargetURL:   new(common.GetPipelineStatusURL(repo, pipeline, workflow)),
+	}
+	sha := pipeline.Commit
+	return postStatus(ctx, statusKey{repo: r.FullName, sha: sha, context: status.GetContext()}, finalState(workflow.State), func(ctx context.Context) error {
+		client, err := newClient(ctx)
+		if err != nil {
+			return err
+		}
+		_, _, err = client.Repositories.CreateStatus(ctx, r.Owner, r.Name, sha, status)
+		return err
 	})
-	return err
+}
+
+// finalState reports whether a workflow or pipeline in this state is done.
+func finalState(state model.StatusValue) bool {
+	switch state {
+	case model.StatusCreated, model.StatusBlocked, model.StatusPending, model.StatusRunning:
+		return false
+	default:
+		return true
+	}
 }
 
 // Activate activates a repository by creating the post-commit hook and
