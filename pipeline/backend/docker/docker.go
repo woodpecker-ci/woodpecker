@@ -48,6 +48,8 @@ const (
 	containerKillTimeout               = 5 // seconds
 	volumeRetryWait      time.Duration = 1 * time.Second
 	maxRetry             uint          = 3
+	waitMaxRetry         uint          = 10
+	waitMaxInterval      time.Duration = 30 * time.Second
 )
 
 type docker struct {
@@ -367,8 +369,14 @@ func (e *docker) WaitStep(ctx context.Context, step *backend_types.Step, taskUUI
 	// maximum elapsed time exceeded" even though the container is still
 	// running. Retry the wait request so transient daemon outages do not fail
 	// the step.
+	//
+	// The elapsed-time limit is disabled (WithMaxElapsedTime(0)) because
+	// ContainerWait is a long poll: the time spent blocked waiting for the
+	// container to exit would otherwise count against the retry budget and
+	// prevent retries for long-running steps. The retry count is bounded by
+	// WithMaxTries instead.
 	var removedState *backend_types.State
-	if err := backoff.Retry(ctx, func() (any, error) {
+	if _, err := backoff.Retry(ctx, func() (any, error) {
 		wait := e.client.ContainerWait(ctx, containerName, client.ContainerWaitOptions{})
 		select {
 		case resp := <-wait.Result:
@@ -393,9 +401,12 @@ func (e *docker) WaitStep(ctx context.Context, step *backend_types.Step, taskUUI
 		case <-ctx.Done():
 			return nil, backoff.Permanent(ctx.Err())
 		}
-	}, backoff.WithMaxTries(maxRetry), backoff.WithBackOff(&backoff.ExponentialBackOff{
+	}, backoff.WithMaxTries(waitMaxRetry), backoff.WithMaxElapsedTime(0), backoff.WithBackOff(&backoff.ExponentialBackOff{
 		InitialInterval: volumeRetryWait,
 		Multiplier:      2, //nolint:mnd
+		MaxInterval:     waitMaxInterval,
+	}), backoff.WithNotify(func(err error, delay time.Duration) {
+		log.Warn().Err(err).Dur("backoff", delay).Msg("ContainerWait failed, retrying with backoff")
 	})); err != nil {
 		return nil, err
 	}
