@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-09
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-10
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -8,6 +8,7 @@
 
 ### 🔒 Security
 
+- Supply restart env vars as additional [[#7713](https://github.com/woodpecker-ci/woodpecker/pull/7713)]
 - Do not give GitLab guests read access to private projects [[#7703](https://github.com/woodpecker-ci/woodpecker/pull/7703)]
 - Harden the CLI login token handoff [[#7706](https://github.com/woodpecker-ci/woodpecker/pull/7706)]
 - Only take deploy_task from a deployment restart [[#7704](https://github.com/woodpecker-ci/woodpecker/pull/7704)]
@@ -52,6 +53,7 @@
 
 ### 📦️ Dependency
 
+- Update golang-packages [[#7718](https://github.com/woodpecker-ci/woodpecker/pull/7718)]
 - Update golang-packages [[#7711](https://github.com/woodpecker-ci/woodpecker/pull/7711)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.62.0 [[#7698](https://github.com/woodpecker-ci/woodpecker/pull/7698)]
 - Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
