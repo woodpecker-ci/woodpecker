@@ -59,6 +59,8 @@
         "load_error": "Could not load the workflows of this branch. Check that the branch exists and its pipeline config is valid."
       },
       "show_pipelines": "Show pipelines",
+      "run_again_load_error": "Could not load the pipeline to run again. Fill in the form to start a new pipeline.",
+      "run_again_branch_missing": "The branch {branch} no longer exists. Pick a branch to run on.",
       "no_manual_workflows": "No matching workflows found. Make sure at least one workflow runs on the manual event."
     },
     "deploy_pipeline": {
@@ -265,6 +267,7 @@
         "cancel_success": "Pipeline canceled",
         "deploy": "Deploy",
         "restart_success": "Pipeline restarted",
+        "run_again": "Run again",
         "log_download": "Download",
         "log_delete": "Delete",
         "log_auto_scroll": "Enable automatic scrolling",
