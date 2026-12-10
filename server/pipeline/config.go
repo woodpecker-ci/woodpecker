@@ -15,7 +15,8 @@
 package pipeline
 
 import (
-	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/builder"
+	"path/filepath"
+
 	forge_types "go.woodpecker-ci.org/woodpecker/v3/server/forge/types"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
@@ -24,7 +25,7 @@ import (
 func findOrPersistPipelineConfig(store store.Store, currentPipeline *model.Pipeline, forgeYamlConfig *forge_types.FileMeta) (*model.Config, error) {
 	return store.ConfigPersist(&model.Config{
 		RepoID: currentPipeline.RepoID,
-		Name:   builder.SanitizePath(forgeYamlConfig.Name),
+		Name:   filepath.Base(forgeYamlConfig.Name),
 		Data:   forgeYamlConfig.Data,
 	})
 }
