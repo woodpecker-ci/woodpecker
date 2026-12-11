@@ -13,7 +13,7 @@ const FeatureList = [
         <a href="https://github.com/woodpecker-ci/woodpecker" target="_blank">
           source code
         </a>{' '}
-        is open-source you can contribute to help evolving the project.
+        is open-source you can contribute to help keep the project evolving.
       </>
     ),
   },
