@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @aloneangel45, @amalsaidov, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @xixi-box, @xoxys
+@6543, @PRIMITIFA, @RyoKusnadi, @aloneangel45, @amalsaidov, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @xixi-box, @xoxys
 
 ### 🔒 Security
 
@@ -29,6 +29,7 @@
 
 ### 🐛 Bug Fixes
 
+- Fix detached docker step failing after removal [[#7535](https://github.com/woodpecker-ci/woodpecker/pull/7535)]
 - Improve mobile layout for step list and log view [[#7646](https://github.com/woodpecker-ci/woodpecker/pull/7646)]
 - Fix kubernetes init containers to avoid slow permission init container startup [[#7709](https://github.com/woodpecker-ci/woodpecker/pull/7709)]
 - Check the agent lookup error before use in UnregisterAgent [[#7702](https://github.com/woodpecker-ci/woodpecker/pull/7702)]
