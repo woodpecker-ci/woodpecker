@@ -391,11 +391,6 @@
       "verified": false
     },
     {
-      "name": "LintLang",
-      "docs": "https://raw.githubusercontent.com/hermes-labs-ai/lintlang/2155a27ef483281214e5dfaf4b984c044f7c0731/integrations/woodpecker/docs.md",
-      "verified": false
-    },
-    {
       "name": "yamllint",
       "docs": "https://codeberg.org/adamlui/drone-yamllint/raw/branch/main/docs/woodpecker/README.md",
       "verified": false
@@ -403,6 +398,11 @@
     {
       "name": "Shrinkbot",
       "docs": "https://codeberg.org/shrinkbot/drone/raw/branch/main/docs/woodpecker/README.md",
+      "verified": false
+    },
+    {
+      "name": "LintLang",
+      "docs": "https://raw.githubusercontent.com/hermes-labs-ai/lintlang/2155a27ef483281214e5dfaf4b984c044f7c0731/integrations/woodpecker/docs.md",
       "verified": false
     }
   ]
