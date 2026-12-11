@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @aloneangel45, @amalsaidov, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @rohitmulani63-ops, @xixi-box, @xoxys
+@6543, @PRIMITIFA, @aloneangel45, @amalsaidov, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @xixi-box, @xoxys
 
 ### 🔒 Security
 
@@ -39,6 +39,7 @@
 
 ### 📚 Documentation
 
+- List LintLang in the plugin index [[#7721](https://github.com/woodpecker-ci/woodpecker/pull/7721)]
 - Document how `depends_on` groups steps into stages [[#7649](https://github.com/woodpecker-ci/woodpecker/pull/7649)]
 - Add Shrinkbot plugin [[#7697](https://github.com/woodpecker-ci/woodpecker/pull/7697)]
 - Lock file maintenance [[#7699](https://github.com/woodpecker-ci/woodpecker/pull/7699)]
