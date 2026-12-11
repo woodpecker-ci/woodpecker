@@ -60,23 +60,29 @@ async function sendToken(abort = false) {
   const host = ip.includes(':') ? `[${ip}]` : ip;
   const address = `http://${host}:${port}`;
 
-  const token = abort ? '' : await apiClient.getToken();
+  let data: { ok: string };
+  try {
+    const token = abort ? '' : await apiClient.getToken();
 
-  const resp = await fetch(`${address}/token`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ token }),
-  });
+    const resp = await fetch(`${address}/token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ token }),
+    });
 
-  if (abort) {
-    state.value = 'denied';
-    window.close();
-    return;
+    if (abort) {
+      state.value = 'denied';
+      window.close();
+      return;
+    }
+
+    data = (await resp.json()) as { ok: string };
+  } catch {
+    data = { ok: 'false' };
   }
 
-  const data = (await resp.json()) as { ok: string };
   if (data.ok === 'true') {
     state.value = 'success';
   } else {

@@ -23,11 +23,13 @@ const i18n = createI18n({
   messages: { en },
 });
 
-async function signIn(routeQuery: Record<string, string>) {
+async function signIn(
+  routeQuery: Record<string, string>,
+  fetch = vi.fn().mockResolvedValue({ json: async () => ({ ok: 'true' }) }),
+) {
   Object.keys(query).forEach((key) => delete query[key]);
   Object.assign(query, routeQuery);
 
-  const fetch = vi.fn().mockResolvedValue({ json: async () => ({ ok: 'true' }) });
   vi.stubGlobal('fetch', fetch);
 
   const wrapper = mount(Auth, {
@@ -37,7 +39,7 @@ async function signIn(routeQuery: Record<string, string>) {
   expect(loginButton).toBeDefined();
   await loginButton!.trigger('click');
   await flushPromises();
-  return fetch;
+  return { fetch, wrapper };
 }
 
 describe('cli auth', () => {
@@ -46,27 +48,36 @@ describe('cli auth', () => {
   });
 
   it('sends the token to the ip and port of the CLI', async () => {
-    const fetch = await signIn({ ip: '127.0.0.1', port: '12345' });
+    const { fetch } = await signIn({ ip: '127.0.0.1', port: '12345' });
     expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:12345/token', expect.anything());
   });
 
   it('sends the token to an IPv6 loopback address', async () => {
-    const fetch = await signIn({ ip: '::1', port: '12345' });
+    const { fetch } = await signIn({ ip: '::1', port: '12345' });
     expect(fetch).toHaveBeenCalledWith('http://[::1]:12345/token', expect.anything());
   });
 
   it('sends the token to localhost for older CLIs without ip', async () => {
-    const fetch = await signIn({ port: '12345' });
+    const { fetch } = await signIn({ port: '12345' });
     expect(fetch).toHaveBeenCalledWith('http://localhost:12345/token', expect.anything());
   });
 
   it('does not send the token to an address that is not loopback', async () => {
-    const fetch = await signIn({ ip: 'example.com', port: '12345' });
+    const { fetch } = await signIn({ ip: 'example.com', port: '12345' });
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it('does not send the token if the port is not a number', async () => {
-    const fetch = await signIn({ port: '80@example.com' });
+    const { fetch } = await signIn({ port: '80@example.com' });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('shows the failed state if the CLI cannot be reached', async () => {
+    vi.stubGlobal('alert', vi.fn());
+    const { wrapper } = await signIn(
+      { ip: '127.0.0.1', port: '12345' },
+      vi.fn().mockRejectedValue(new TypeError('Load failed')),
+    );
+    expect(wrapper.text()).toContain('Sign-in to CLI failed');
   });
 });
