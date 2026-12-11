@@ -24,6 +24,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"math"
 	"math/big"
 	"net"
 	"net/http"
@@ -258,9 +259,14 @@ func TestLoad(t *testing.T) {
 type fakeContainerAPI struct {
 	client.APIClient // unused methods panic on purpose
 
-	removed  bool
-	exitCode int
-	inspects int
+	removed   bool
+	exitCode  int
+	oomKilled bool
+	inspects  int
+
+	// waitGate, when non-nil, makes ContainerWait block until it is closed, so a
+	// test can run DestroyStep concurrently with a WaitStep still in flight.
+	waitGate <-chan struct{}
 }
 
 func (f *fakeContainerAPI) notFound() error {
@@ -304,13 +310,21 @@ func (f *fakeContainerAPI) ContainerInspect(context.Context, string, client.Cont
 		return client.ContainerInspectResult{}, f.notFound()
 	}
 	return client.ContainerInspectResult{Container: container.InspectResponse{
-		State: &container.State{ExitCode: f.exitCode},
+		State: &container.State{ExitCode: f.exitCode, OOMKilled: f.oomKilled},
 	}}, nil
 }
 
-func (f *fakeContainerAPI) ContainerWait(context.Context, string, client.ContainerWaitOptions) client.ContainerWaitResult {
+func (f *fakeContainerAPI) ContainerWait(ctx context.Context, _ string, _ client.ContainerWaitOptions) client.ContainerWaitResult {
 	resultC := make(chan container.WaitResponse, 1)
 	errC := make(chan error, 1)
+	if f.waitGate != nil {
+		select {
+		case <-f.waitGate:
+		case <-ctx.Done():
+			errC <- ctx.Err()
+			return client.ContainerWaitResult{Result: resultC, Error: errC}
+		}
+	}
 	if f.removed {
 		errC <- f.notFound()
 	} else {
@@ -403,4 +417,94 @@ func TestWaitStepNotFoundWithoutRecordedState(t *testing.T) {
 	_, err := e.WaitStep(t.Context(), step, "task")
 	require.Error(t, err)
 	assert.True(t, errdefs.IsNotFound(err))
+}
+
+// An OOM-killed detached step torn down before WaitStep must still report
+// OOMKilled through the state DestroyStep recorded.
+func TestWaitStepAfterDestroyStepKeepsOOMKilled(t *testing.T) {
+	ctx := t.Context()
+	step := newWaitTestStep()
+	api := &fakeContainerAPI{oomKilled: true}
+	e := &docker{client: api}
+
+	require.NoError(t, e.StartStep(ctx, step, "task"))
+	require.NoError(t, e.DestroyStep(ctx, step, "task"))
+
+	state, err := e.WaitStep(ctx, step, "task")
+	require.NoError(t, err)
+	assert.True(t, state.OOMKilled)
+}
+
+// A WaitStep whose ContainerWait is still in flight when DestroyStep removes the
+// container (the actual race for a detached step) must still report the state
+// DestroyStep recorded instead of failing with "no such container".
+func TestWaitStepConcurrentWithDestroyStep(t *testing.T) {
+	ctx := t.Context()
+	step := newWaitTestStep()
+	gate := make(chan struct{})
+	api := &fakeContainerAPI{waitGate: gate}
+	e := &docker{client: api}
+
+	require.NoError(t, e.StartStep(ctx, step, "task"))
+
+	stateC := make(chan *backend_types.State, 1)
+	errC := make(chan error, 1)
+	go func() {
+		state, err := e.WaitStep(ctx, step, "task")
+		if err != nil {
+			errC <- err
+			return
+		}
+		stateC <- state
+	}()
+
+	// DestroyStep removes the container while WaitStep is blocked in ContainerWait.
+	require.NoError(t, e.DestroyStep(ctx, step, "task"))
+	close(gate)
+
+	select {
+	case state := <-stateC:
+		assert.True(t, state.Exited)
+		assert.Equal(t, 0, state.ExitCode)
+	case err := <-errC:
+		t.Fatalf("WaitStep returned unexpected error: %v", err)
+	case <-time.After(3 * time.Second):
+		t.Fatal("WaitStep did not return after the container was destroyed")
+	}
+
+	assert.Empty(t, e.stepStates)
+}
+
+func TestStateFromInspect(t *testing.T) {
+	tests := []struct {
+		name      string
+		info      client.ContainerInspectResult
+		exitCode  int
+		oomKilled bool
+	}{
+		{
+			name:     "normal exit",
+			info:     client.ContainerInspectResult{Container: container.InspectResponse{State: &container.State{ExitCode: 3}}},
+			exitCode: 3,
+		},
+		{
+			name:     "windows sentinel maps to -1",
+			info:     client.ContainerInspectResult{Container: container.InspectResponse{State: &container.State{ExitCode: math.MaxUint32}}},
+			exitCode: -1,
+		},
+		{
+			name:      "oom killed",
+			info:      client.ContainerInspectResult{Container: container.InspectResponse{State: &container.State{OOMKilled: true}}},
+			oomKilled: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			state := stateFromInspect(tt.info)
+			assert.True(t, state.Exited)
+			assert.Equal(t, tt.exitCode, state.ExitCode)
+			assert.Equal(t, tt.oomKilled, state.OOMKilled)
+		})
+	}
 }

@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -328,8 +329,8 @@ func (e *docker) isStepTracked(containerName string) bool {
 
 func stateFromInspect(info client.ContainerInspectResult) *backend_types.State {
 	exitCode := info.Container.State.ExitCode
-	// Windows Docker may return 4294967295 (uint32 max, i.e. int32(-1)) for abnormal exits.
-	if int64(exitCode) == int64(4294967295) { //nolint:mnd // because it is int(^uint32(0))
+	// Windows Docker may return 4294967295 for abnormal exits.
+	if int64(exitCode) == int64(math.MaxUint32) {
 		exitCode = -1
 	}
 
