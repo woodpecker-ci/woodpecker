@@ -16,13 +16,48 @@ package lint
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v3"
 )
+
+func TestLintImageReferences(t *testing.T) {
+	for _, tt := range []struct {
+		image   string
+		invalid bool
+	}{
+		{image: "alpine - echo Hello - echo world", invalid: true},
+		{image: "/usr/bin/tree"},
+		{image: `C:\Program Files\Plugins\build.exe`},
+		{image: "./build"},
+		{image: "$${IMAGE}", invalid: true},
+		{image: "${IMAGE}"},
+		{image: "${REGISTRY}/app:${TAG}"},
+		{image: "alpine:${TAG:-latest}"},
+	} {
+		for _, strict := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/strict=%t", tt.image, strict), func(t *testing.T) {
+				repoRoot := t.TempDir()
+				writeFile(t, filepath.Join(repoRoot, ".woodpecker.yaml"),
+					fmt.Sprintf("when: {event: push}\nsteps:\n  build:\n    image: %q\n", tt.image))
+				runLintCommand(t, repoRoot, func(c *cli.Command) {
+					require.NoError(t, c.Set("strict", strconv.FormatBool(strict)))
+					err := lint(t.Context(), c)
+					if tt.invalid && strict {
+						require.ErrorContains(t, err, "config has errors")
+						return
+					}
+					require.NoError(t, err)
+				})
+			})
+		}
+	}
+}
 
 func TestLintPrefersWoodpeckerDirectory(t *testing.T) {
 	repoRoot := t.TempDir()

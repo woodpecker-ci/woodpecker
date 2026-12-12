@@ -157,6 +157,7 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 			}),
 			linter.PrivilegedPlugins(b.PrivilegedPlugins),
 			linter.WithTrustedClonePlugins(b.TrustedClonePlugins),
+			linter.WithSubstitutedVariables(),
 		).Lint([]*linter.WorkflowConfig{{
 			Workflow:  parsed,
 			File:      workflow.Name,
