@@ -38,6 +38,9 @@ type Store interface {
 	CreateUser(*model.User) error
 	// UpdateUser updates a user account.
 	UpdateUser(*model.User) error
+	// UserSwapTokens writes the tokens and their encryption key id of the user
+	// if the stored ones still are the old ones, and reports whether it did.
+	UserSwapTokens(user *model.User, oldAccessToken, oldRefreshToken, oldKeyID string) (bool, error)
 	// DeleteUser deletes a user account.
 	DeleteUser(*model.User) error
 
@@ -56,6 +59,10 @@ type Store interface {
 	CreateRepo(*model.Repo) error
 	// UpdateRepo updates a user repository.
 	UpdateRepo(*model.Repo) error
+	// RepoSwapSecrets writes the webhook secret, the clone secret and their
+	// encryption key id of the repo if the stored ones still are the old ones,
+	// and reports whether it did.
+	RepoSwapSecrets(repo *model.Repo, oldWebhookSecret string, oldCloneSecret *model.CloneSecret, oldKeyID string) (bool, error)
 	// DeleteRepo deletes a user repository.
 	DeleteRepo(*model.Repo) error
 
@@ -120,6 +127,9 @@ type Store interface {
 	SecretListAll() ([]*model.Secret, error)
 	SecretCreate(*model.Secret) error
 	SecretUpdate(*model.Secret) error
+	// SecretSwapValue writes the value and its encryption key id of the secret
+	// if the stored ones still are the old ones, and reports whether it did.
+	SecretSwapValue(secret *model.Secret, oldValue, oldKeyID string) (bool, error)
 	SecretDelete(*model.Secret) error
 	OrgSecretFind(int64, string) (*model.Secret, error)
 	OrgSecretList(int64, *model.ListOptionsWithAll) ([]*model.Secret, error)
@@ -132,6 +142,10 @@ type Store interface {
 	RegistryListAll() ([]*model.Registry, error)
 	RegistryCreate(*model.Registry) error
 	RegistryUpdate(*model.Registry) error
+	// RegistrySwapPassword writes the password and its encryption key id of
+	// the registry if the stored ones still are the old ones, and reports
+	// whether it did.
+	RegistrySwapPassword(registry *model.Registry, oldPassword, oldKeyID string) (bool, error)
 	RegistryDelete(*model.Registry) error
 	OrgRegistryFind(int64, string) (*model.Registry, error)
 	OrgRegistryList(int64, *model.ListOptionsWithAll) ([]*model.Registry, error)
@@ -185,6 +199,9 @@ type Store interface {
 	AgentFindByToken(string) (*model.Agent, error)
 	AgentList(p *model.ListOptionsWithAll) ([]*model.Agent, error)
 	AgentUpdate(*model.Agent) error
+	// AgentSwapToken writes the token and its encryption key id of the agent
+	// if the stored ones still are the old ones, and reports whether it did.
+	AgentSwapToken(agent *model.Agent, oldToken, oldKeyID string) (bool, error)
 	AgentDelete(*model.Agent) error
 	AgentListForOrg(orgID int64, opt *model.ListOptionsWithAll) ([]*model.Agent, error)
 

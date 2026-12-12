@@ -17,6 +17,8 @@ package datastore
 import (
 	"errors"
 
+	"xorm.io/builder"
+
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 )
 
@@ -42,16 +44,29 @@ func (s storage) AgentFindByToken(token string) (*model.Agent, error) {
 }
 
 func (s storage) AgentCreate(agent *model.Agent) error {
-	agent.TokenHash = model.HashAgentToken(agent.Token)
+	hashAgentToken(agent)
 	// only Insert set auto created ID back to object
 	return wrapInsert(s.engine.Insert(agent))
 }
 
 func (s storage) AgentUpdate(agent *model.Agent) error {
-	agent.TokenHash = model.HashAgentToken(agent.Token)
+	hashAgentToken(agent)
 	return retryWrite(func() error {
 		return wrapUpdate(s.engine.ID(agent.ID).AllCols().Update(agent))
 	})
+}
+
+func (s storage) AgentSwapToken(agent *model.Agent, oldToken, oldKeyID string) (bool, error) {
+	return s.swap(agent, builder.Eq{"id": agent.ID, "token": oldToken, "encryption_key_id": oldKeyID},
+		"token", "encryption_key_id")
+}
+
+// hashAgentToken sets the lookup hash of a plaintext token. Whoever encrypts a
+// token sets the hash of its plaintext.
+func hashAgentToken(agent *model.Agent) {
+	if agent.EncryptionKeyID == "" {
+		agent.TokenHash = model.HashAgentToken(agent.Token)
+	}
 }
 
 func (s storage) AgentDelete(agent *model.Agent) error {
