@@ -38,7 +38,7 @@ import (
 func TestSetPerm(t *testing.T) {
 	s := datastore.NewTestStore(t)
 
-	newCtx := func(user *model.User, repo *model.Repo) (*gin.Context) {
+	newCtx := func(user *model.User, repo *model.Repo) *gin.Context {
 		gin.SetMode(gin.TestMode)
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
