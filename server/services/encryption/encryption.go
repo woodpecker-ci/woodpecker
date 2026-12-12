@@ -15,13 +15,17 @@
 package encryption
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/urfave/cli/v3"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server/services/encryption/types"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
+	store_types "go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
+
+const disableFlag = "encryption-disable-flag"
 
 type builder struct {
 	store   store.Store
@@ -39,35 +43,48 @@ func (b builder) WithClient(client types.EncryptionClient) types.EncryptionBuild
 }
 
 func (b builder) Build() error {
-	enabled, err := b.isEnabled()
-	if err != nil {
+	_, err := b.store.ServerConfigGet(keyIDConfigKey)
+	enabled := err == nil
+	if err != nil && !errors.Is(err, store_types.ErrRecordNotExist) {
 		return err
 	}
 
-	disableFlag := b.c.Bool(disableEncryptionConfigFlag)
-
-	keyType, err := b.detectKeyType()
+	key, keyID, err := loadKey(b.c)
 	if err != nil {
-		return err
+		return fmt.Errorf("could not load encryption key: %w", err)
 	}
 
-	if !enabled && (disableFlag || keyType == keyTypeNone) {
+	disable := b.c.Bool(disableFlag)
+	if !enabled && (disable || key == nil) {
 		_, err := noEncryptionBuilder{}.WithClients(b.clients).Build()
-		if err != nil {
-			return fmt.Errorf(errTemplateFailedInitializingUnencrypted, err)
-		}
-		return nil
+		return err
 	}
-	svc, err := b.getService(keyType)
-	if err != nil {
-		return fmt.Errorf(errTemplateFailedInitializing, err)
+	if key == nil {
+		return errors.New("encryption is enabled, but no encryption key is configured")
 	}
 
-	if disableFlag {
-		err := svc.Disable()
-		if err != nil {
+	svc := &encryptionService{store: b.store, key: key, keyID: keyID, clients: b.clients}
+	for _, client := range b.clients {
+		if err := client.SetEncryptionService(svc); err != nil {
 			return err
 		}
+	}
+
+	switch err := svc.validate(); {
+	case errors.Is(err, errEncryptionNotEnabled):
+		if err := svc.enable(); err != nil {
+			return err
+		}
+	case errors.Is(err, errEncryptionKeyRotated):
+		if err := svc.rotate(); err != nil {
+			return err
+		}
+	case err != nil:
+		return err
+	}
+
+	if disable {
+		return svc.Disable()
 	}
 	return nil
 }
