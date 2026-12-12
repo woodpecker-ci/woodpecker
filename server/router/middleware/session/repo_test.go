@@ -38,7 +38,7 @@ import (
 func TestSetPerm(t *testing.T) {
 	s := datastore.NewTestStore(t)
 
-	newCtx := func(user *model.User, repo *model.Repo) (*gin.Context, *httptest.ResponseRecorder) {
+	newCtx := func(user *model.User, repo *model.Repo) (*gin.Context) {
 		gin.SetMode(gin.TestMode)
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
@@ -48,7 +48,7 @@ func TestSetPerm(t *testing.T) {
 			c.Set("user", user)
 		}
 		c.Set("repo", repo)
-		return c, rec
+		return c
 	}
 
 	t.Run("stale perm of user on another forge is not synced via the repo's forge", func(t *testing.T) {
@@ -61,7 +61,7 @@ func TestSetPerm(t *testing.T) {
 
 		user := &model.User{ID: 10, Login: "alice", ForgeID: 1}
 		repo := &model.Repo{ID: 20, FullName: "acme/spanner", ForgeID: 2, ForgeRemoteID: "7"}
-		c, _ := newCtx(user, repo)
+		c := newCtx(user, repo)
 
 		SetPerm()(c)
 
@@ -88,7 +88,7 @@ func TestSetPerm(t *testing.T) {
 				Perm:          &model.Perm{Pull: true, Push: true},
 			}, nil).Once()
 
-		c, _ := newCtx(user, repo)
+		c := newCtx(user, repo)
 
 		SetPerm()(c)
 
@@ -117,7 +117,7 @@ func TestSetPerm(t *testing.T) {
 		_forge.On("Repo", mock.Anything, user, repo.ForgeRemoteID, repo.Owner, repo.Name).
 			Return(nil, errors.New("forge not reachable")).Once()
 
-		c, _ := newCtx(user, repo)
+		c := newCtx(user, repo)
 
 		SetPerm()(c)
 
