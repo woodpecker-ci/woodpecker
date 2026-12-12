@@ -5,7 +5,7 @@
       :key="pipelineConfig.hash"
       :collapsable="pipelineConfigsDecoded && pipelineConfigsDecoded.length > 1"
       collapsed-by-default
-      :title="pipelineConfigsDecoded && pipelineConfigsDecoded.length > 1 ? pipelineConfig.name : ''"
+      :title="pipelineConfigsDecoded ? pipelineConfig.name : ''"
     >
       <SyntaxHighlight
         class="code-box overflow-auto font-mono whitespace-pre"
