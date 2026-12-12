@@ -57,6 +57,7 @@
 
 ### 📦️ Dependency
 
+- Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.2.0 [[#7731](https://github.com/woodpecker-ci/woodpecker/pull/7731)]
 - Update golang-packages [[#7727](https://github.com/woodpecker-ci/woodpecker/pull/7727)]
 - Update web npm deps non-major [[#7728](https://github.com/woodpecker-ci/woodpecker/pull/7728)]
 - Update golang-packages [[#7722](https://github.com/woodpecker-ci/woodpecker/pull/7722)]
