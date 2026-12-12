@@ -16,11 +16,13 @@
     "format": "prettier --write .",
     "format:check": "prettier -c .",
     "typecheck": "vue-tsc --noEmit",
-    "test": "vitest"
+    "test": "vitest",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
     "@kyvg/vue3-notification": "^3.4.2",
     "@mdi/js": "^7.4.47",
+    "@tanstack/vue-virtual": "^3.13.60",
     "@vueuse/core": "^15.0.0",
     "ansi_up": "^6.0.6",
     "dompurify": "^3.4.11",
@@ -32,6 +34,7 @@
     "prismjs": "^1.30.0",
     "semver": "^7.7.4",
     "simple-icons": "^16.16.0",
+    "strip-ansi": "^7.2.0",
     "tailwindcss": "^4.2.2",
     "vue": "^3.5.32",
     "vue-i18n": "^11.3.2",
@@ -50,6 +53,7 @@
     "@types/semver": "^7.7.1",
     "@types/tinycolor2": "^1.4.6",
     "@vitejs/plugin-vue": "^6.0.6",
+    "@vitest/browser-playwright": "^5.1.2",
     "@vue/compiler-sfc": "^3.5.32",
     "@vue/test-utils": "^2.4.6",
     "dotenv": "^18.0.0",
@@ -57,6 +61,7 @@
     "eslint-plugin-promise": "^7.2.1",
     "eslint-plugin-vue-scoped-css": "^3.0.0",
     "jsdom": "^31.0.0",
+    "playwright": "^1.66.0",
     "prettier": "^3.8.3",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "tinycolor2": "^1.6.0",

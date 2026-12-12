@@ -45,6 +45,9 @@ const pipelineConfigs = ref<PipelineConfig[]>([{ hash: 'h', name: 'default', dat
 enableAutoUnmount(afterEach);
 
 beforeEach(() => {
+  // jsdom has no layout. Give the virtualizer a viewport and a measured row height.
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(480);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
   vi.useFakeTimers();
   vi.clearAllMocks();
   getLogs.mockResolvedValue([]);
@@ -55,6 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.clearAllTimers();
   vi.useRealTimers();
 });
@@ -248,6 +252,58 @@ describe('pipelineLog', () => {
     expect(wrapper.findAll('a[href^="#L"]').map((line) => line.text())).toEqual(['1', '2']);
   });
 
+  it('ignores a late response after switching away and back to the same step', async () => {
+    let resolveFirst: (lines: ApiLog[]) => void;
+    getLogs
+      .mockReturnValueOnce(
+        new Promise<ApiLog[]>((resolve) => {
+          resolveFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(apiLogs(['other step']))
+      .mockResolvedValueOnce(apiLogs(['current log']));
+    const wrapper = mountLog(makePipeline([makeWorkflow(1, [makeStep(7), makeStep(8)])]), 7);
+    await wrapper.setProps({ stepId: 8 });
+    await flushLogs();
+    await wrapper.setProps({ stepId: 7 });
+    await flushLogs();
+    resolveFirst!(apiLogs(['old log']));
+    await flushLogs();
+    expect(wrapper.text()).toContain('current log');
+    expect(wrapper.text()).not.toContain('old log');
+    expect(wrapper.findAll('#L1')).toHaveLength(1);
+  });
+
+  it('flushes continuous output and ignores the previous stream after switching steps', async () => {
+    const steps = [7, 8].map((pid) => ({ ...makeStep(pid), state: 'running' as const, started: 1 }));
+    const wrapper = mountLog(makePipeline([makeWorkflow(1, steps)]), 7);
+    const write = streamLine!;
+    write(apiLogs(['first'])[0]);
+    await vi.advanceTimersByTimeAsync(300);
+    write(apiLogs(['second'], 1)[0]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(wrapper.get('a#L2').element.nextElementSibling?.textContent).toBe('second\n');
+    write(apiLogs(['queued'], 2)[0]);
+    await wrapper.setProps({ stepId: 8 });
+    expect(closeStream).toHaveBeenCalledOnce();
+    write(apiLogs(['late'], 3)[0]);
+    streamLine!(apiLogs(['new step'])[0]);
+    await flushLogs();
+    expect(wrapper.findAll('a[href^="#L"]')).toHaveLength(1);
+    expect(wrapper.get('a#L1').element.nextElementSibling?.textContent).toBe('new step\n');
+  });
+
+  it('keeps URLs and suppresses repeated timestamps across streamed batches', async () => {
+    const wrapper = await loadLog([], true);
+    streamLine!({ ...apiLogs(['\x1B[31mhttps://example.org/log\x1B[0m'])[0], time: 3 });
+    await flushLogs();
+    streamLine!({ ...apiLogs(['another entry'], 1)[0], time: 3 });
+    await flushLogs();
+    expect(wrapper.get('a#L1 + span a').attributes('href')).toBe('https://example.org/log');
+    expect(wrapper.get('a#L1 ~ span:last-child').text()).toBe('3s');
+    expect(wrapper.get('a#L2 ~ span:last-child').text()).toBe('');
+  });
+
   describe('arbitrary log groups', () => {
     it.each([false, true])('renders titles and numbered text with configs present: %s', async (hasConfig) => {
       pipelineConfigs.value = hasConfig
@@ -356,7 +412,7 @@ describe('pipelineLog', () => {
       expect(wrapper.findAll('.sticky')).toHaveLength(2);
       expect(wrapper.find('a#L3').exists()).toBe(true);
       expect(wrapper.find('a#L5').exists()).toBe(false);
-      expect(wrapper.get(hash === '#L2' ? '.sticky' : 'a#L3').classes()).toContain(
+      expect(wrapper.get(hash === '#L2' ? '.sticky' : '[data-index="2"]').classes()).toContain(
         hash === '#L2' ? 'bg-blue-900' : 'bg-blue-600/30',
       );
     });
@@ -369,7 +425,7 @@ describe('pipelineLog', () => {
       route.hash = '#L4';
       await flushPromises();
 
-      expect(wrapper.get('a#L4').classes()).toContain('bg-blue-600/30');
+      expect(wrapper.get('a#L4').element.parentElement?.classList).toContain('bg-blue-600/30');
       expect(wrapper.find('a#L2').exists()).toBe(false);
     });
 
