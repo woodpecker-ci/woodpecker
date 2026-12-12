@@ -575,13 +575,23 @@ func (c *Gitea) Hook(ctx context.Context, r *http.Request, secret string) (*mode
 		return nil, nil, forge_types.ErrInvalidWebhookSignature
 	}
 
-	repo, pipeline, err := parseHook(r.Header.Get(hookEvent), body)
+	repo, pipeline, push, err := parseHook(r.Header.Get(hookEvent), body)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	if pipeline != nil {
 		switch pipeline.Event {
+		case model.EventPush:
+			if push.TotalCommits > len(push.Commits) && strings.Trim(push.Before, "0") != "" && strings.Trim(push.After, "0") != "" {
+				files, err := c.getChangedFilesForPush(ctx, repo, push.Before, push.After)
+				if err != nil {
+					log.Error().Err(err).Msgf("could not get changed files for push to %s", repo.FullName)
+				} else {
+					pipeline.ChangedFiles = shared_utils.DeduplicateStrings(append(pipeline.ChangedFiles, files...))
+				}
+			}
+
 		case model.EventRelease, model.EventTag:
 			if pipeline.TagTitle == "" {
 				pipeline.TagTitle = strings.Split(pipeline.Ref, "/")[2]
@@ -703,27 +713,52 @@ func getStatus(status model.StatusValue, canSkip bool) gitea.StatusState {
 	}
 }
 
-func (c *Gitea) getChangedFilesForPR(ctx context.Context, repo *model.Repo, index int64) ([]string, error) {
+func (c *Gitea) webhookRepoClient(ctx context.Context, repo *model.Repo) (*gitea.Client, *model.Repo, error) {
 	_store, ok := store.TryFromContext(ctx)
 	if !ok {
 		log.Error().Msg("could not get store from context")
-		return []string{}, nil
+		return nil, nil, nil
 	}
 
 	repo, err := _store.GetRepoNameFallback(c.id, repo.ForgeRemoteID, repo.FullName)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	user, err := _store.GetUser(repo.UserID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	forge.Refresh(ctx, c, _store, user)
 
 	client, err := c.newClientToken(user.AccessToken)
+	return client, repo, err
+}
+
+func (c *Gitea) getChangedFilesForPush(ctx context.Context, repo *model.Repo, before, after string) ([]string, error) {
+	client, repo, err := c.webhookRepoClient(ctx, repo)
+	if err != nil || client == nil {
+		return nil, err
+	}
+
+	comparison, _, err := client.Repositories.CompareCommits(ctx, repo.Owner, repo.Name, before, after)
 	if err != nil {
+		return nil, err
+	}
+
+	var files []string
+	for _, commit := range comparison.Commits {
+		for _, file := range commit.Files {
+			files = append(files, file.Filename)
+		}
+	}
+	return files, nil
+}
+
+func (c *Gitea) getChangedFilesForPR(ctx context.Context, repo *model.Repo, index int64) ([]string, error) {
+	client, repo, err := c.webhookRepoClient(ctx, repo)
+	if err != nil || client == nil {
 		return nil, err
 	}
 
