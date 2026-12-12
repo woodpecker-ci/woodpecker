@@ -333,6 +333,33 @@ func (f *fakeContainerAPI) ContainerWait(ctx context.Context, _ string, _ client
 	return client.ContainerWaitResult{Result: resultC, Error: errC}
 }
 
+type waitOutcome struct {
+	resp container.WaitResponse
+	err  error
+}
+
+type fakeAPIClient struct {
+	client.APIClient
+	waitOutcomes []waitOutcome
+	waitCalls    int
+	inspect      client.ContainerInspectResult
+	inspectErr   error
+}
+
+func (f *fakeAPIClient) ContainerWait(_ context.Context, _ string, _ client.ContainerWaitOptions) client.ContainerWaitResult {
+	i := f.waitCalls
+	f.waitCalls++
+
+	resultC := make(chan container.WaitResponse, 1)
+	errC := make(chan error, 1)
+	if f.waitOutcomes[i].err != nil {
+		errC <- f.waitOutcomes[i].err
+	} else {
+		resultC <- f.waitOutcomes[i].resp
+	}
+	return client.ContainerWaitResult{Result: resultC, Error: errC}
+}
+
 func newWaitTestStep() *backend_types.Step {
 	return &backend_types.Step{Name: "postgres", UUID: "uuid-1", Type: backend_types.StepTypeService, Detached: true}
 }
@@ -507,4 +534,79 @@ func TestStateFromInspect(t *testing.T) {
 			assert.Equal(t, tt.oomKilled, state.OOMKilled)
 		})
 	}
+}
+
+func (f *fakeAPIClient) ContainerInspect(_ context.Context, _ string, _ client.ContainerInspectOptions) (client.ContainerInspectResult, error) {
+	return f.inspect, f.inspectErr
+}
+
+func TestWaitStepRetriesTransientError(t *testing.T) {
+	fake := &fakeAPIClient{
+		waitOutcomes: []waitOutcome{
+			{err: errors.New("error during connect: backoff: maximum elapsed time exceeded (last error: rpc error: code = Unavailable desc = unavailable)")},
+			{err: errors.New("error during connect: connection refused")},
+			{resp: container.WaitResponse{StatusCode: 0}},
+		},
+		inspect: client.ContainerInspectResult{
+			Container: container.InspectResponse{State: &container.State{ExitCode: 0}},
+		},
+	}
+	d := &docker{client: fake}
+	step := &backend_types.Step{UUID: "test"}
+
+	state, err := d.WaitStep(context.Background(), step, "task")
+
+	require.NoError(t, err)
+	require.NotNil(t, state)
+	assert.True(t, state.Exited)
+	assert.Equal(t, 0, state.ExitCode)
+	assert.Equal(t, 3, fake.waitCalls)
+}
+
+func TestWaitStepNoRetryOnContainerError(t *testing.T) {
+	fake := &fakeAPIClient{
+		waitOutcomes: []waitOutcome{
+			{resp: container.WaitResponse{Error: &container.WaitExitError{Message: "exit code 1"}}},
+		},
+	}
+	d := &docker{client: fake}
+	step := &backend_types.Step{UUID: "test"}
+
+	_, err := d.WaitStep(context.Background(), step, "task")
+
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "ContainerWait error")
+	assert.Equal(t, 1, fake.waitCalls)
+}
+
+func TestWaitStepNoRetryOnNotFound(t *testing.T) {
+	fake := &fakeAPIClient{
+		waitOutcomes: []waitOutcome{
+			{err: errors.New("Error response from daemon: No such container: wp_test")},
+		},
+	}
+	d := &docker{client: fake}
+	step := &backend_types.Step{UUID: "test"}
+
+	_, err := d.WaitStep(context.Background(), step, "task")
+
+	require.Error(t, err)
+	assert.Equal(t, 1, fake.waitCalls)
+}
+
+func TestWaitStepContextCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	cancel(context.Canceled)
+
+	fake := &fakeAPIClient{
+		waitOutcomes: []waitOutcome{
+			{err: errors.New("error during connect: connection refused")},
+		},
+	}
+	d := &docker{client: fake}
+	step := &backend_types.Step{UUID: "test"}
+
+	_, err := d.WaitStep(ctx, step, "task")
+
+	require.Error(t, err)
 }
