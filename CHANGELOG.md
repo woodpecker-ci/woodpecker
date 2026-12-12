@@ -57,6 +57,7 @@
 
 ### 📦️ Dependency
 
+- Update pre-commit non-major [[#7732](https://github.com/woodpecker-ci/woodpecker/pull/7732)]
 - Update dependency vue-i18n to v11.4.29 [[#7730](https://github.com/woodpecker-ci/woodpecker/pull/7730)]
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.2.0 [[#7731](https://github.com/woodpecker-ci/woodpecker/pull/7731)]
 - Update golang-packages [[#7727](https://github.com/woodpecker-ci/woodpecker/pull/7727)]
