@@ -40,6 +40,7 @@
 
 ### 📚 Documentation
 
+- Corrected homepage grammar [[#7723](https://github.com/woodpecker-ci/woodpecker/pull/7723)]
 - Update docs npm deps non-major [[#7726](https://github.com/woodpecker-ci/woodpecker/pull/7726)]
 - List LintLang in the plugin index [[#7721](https://github.com/woodpecker-ci/woodpecker/pull/7721)]
 - Document how `depends_on` groups steps into stages [[#7649](https://github.com/woodpecker-ci/woodpecker/pull/7649)]
