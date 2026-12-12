@@ -16,6 +16,7 @@
 package builder
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,6 +28,51 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/compiler"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/constraint"
 )
+
+func TestImageReferenceAfterSubstitution(t *testing.T) {
+	tests := []struct {
+		name    string
+		image   string
+		value   string
+		matrix  string
+		want    string
+		invalid bool
+	}{
+		{name: "yaml indentation error", image: "alpine - echo Hello - echo world", invalid: true},
+		{name: "invalid expanded image", image: "${IMAGE}", value: "alpine - echo Hello", invalid: true},
+		{name: "escaped substitution", image: "$${IMAGE}", invalid: true},
+		{name: "literal template in value", image: "${IMAGE}", value: "${UNKNOWN}", invalid: true},
+		{name: "local executable path", image: "/usr/bin/tree", want: "/usr/bin/tree"},
+		{name: "expanded image", image: "${IMAGE}", value: "registry.example.com:5000/app:v1", want: "registry.example.com:5000/app:v1"},
+		{name: "fallback image", image: "${IMAGE:-alpine:latest}", want: "alpine:latest"},
+		{name: "matrix image", image: "alpine:${TAG}", matrix: "matrix:\n  TAG: ['3.25']\n", want: "alpine:3.25"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := &testMetadata{pipelineEvent: "push"}
+			b := PipelineBuilder{
+				GetWorkflowMetadata: m.GetWorkflowMetadata,
+				Envs:                map[string]string{"IMAGE": tt.value},
+				RepoTrusted:         &metadata.TrustedConfiguration{},
+				Yamls: []*YamlFile{{
+					Name: "images.yaml",
+					Data: []byte("when: {event: push}\nskip_clone: true\n" + tt.matrix +
+						fmt.Sprintf("steps:\n  build:\n    image: %q\n    commands: ['echo ok']\n", tt.image)),
+				}},
+			}
+			items, err := b.Build()
+			if tt.invalid {
+				require.ErrorContains(t, err, "Invalid container image reference")
+				require.False(t, errors.HasBlockingErrors(err))
+				require.Len(t, items, 1)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, items, 1)
+			require.Equal(t, tt.want, items[0].Config.Stages[0].Steps[0].Image)
+		})
+	}
+}
 
 func TestGlobalEnvsubst(t *testing.T) {
 	t.Parallel()

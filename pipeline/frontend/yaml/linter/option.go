@@ -37,3 +37,10 @@ func WithTrustedClonePlugins(plugins []string) Option {
 		linter.trustedClonePlugins = &plugins
 	}
 }
+
+// WithSubstitutedVariables indicates that the workflow already has its final image references.
+func WithSubstitutedVariables() Option {
+	return func(linter *Linter) {
+		linter.variablesSubstituted = true
+	}
+}
