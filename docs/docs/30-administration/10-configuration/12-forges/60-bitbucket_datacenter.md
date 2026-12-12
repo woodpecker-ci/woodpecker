@@ -30,7 +30,8 @@ To enable Bitbucket Server you should configure the Woodpecker container using t
 
 ## Service Account
 
-Woodpecker uses `git+https` to clone repositories, however, Bitbucket Server does not currently support cloning repositories with an OAuth token. To work around this limitation, you must create a service account and provide the username and password to Woodpecker. This service account will be used to authenticate and clone private repositories.
+Woodpecker uses `git+https` to clone repositories, however, Bitbucket Server does not currently support cloning repositories with an OAuth token. To work around this limitation, you must create a service account and provide the username and password to Woodpecker. This service account will be used to authenticate and clone all repositories, also public ones.
+Every pipeline gets its credentials, see [Git credentials](../../../20-usage/17-security-boundaries.md#git-credentials).
 
 ## Registration
 
@@ -88,7 +89,7 @@ Configures your Bitbucket Server OAUth 2.0 client secret.
 - Name: `WOODPECKER_BITBUCKET_DC_GIT_USERNAME`
 - Default: none
 
-This username is used to authenticate and clone all private repositories.
+This username is used to authenticate and clone all repositories.
 
 ---
 
@@ -106,7 +107,7 @@ Read the value for `WOODPECKER_BITBUCKET_DC_GIT_USERNAME` from the specified fil
 - Name: `WOODPECKER_BITBUCKET_DC_GIT_PASSWORD`
 - Default: none
 
-The password is used to authenticate and clone all private repositories.
+The password is used to authenticate and clone all repositories.
 
 ---
 
