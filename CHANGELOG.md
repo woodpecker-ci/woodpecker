@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-11
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-12
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -40,6 +40,7 @@
 
 ### 📚 Documentation
 
+- Update docs npm deps non-major [[#7726](https://github.com/woodpecker-ci/woodpecker/pull/7726)]
 - List LintLang in the plugin index [[#7721](https://github.com/woodpecker-ci/woodpecker/pull/7721)]
 - Document how `depends_on` groups steps into stages [[#7649](https://github.com/woodpecker-ci/woodpecker/pull/7649)]
 - Add Shrinkbot plugin [[#7697](https://github.com/woodpecker-ci/woodpecker/pull/7697)]
