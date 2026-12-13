@@ -98,11 +98,44 @@ func TestCreateDoesNotRetryOtherErrors(t *testing.T) {
 	createRetryInterval = time.Millisecond
 	t.Cleanup(func() { createRetryInterval = 100 * time.Millisecond })
 
-	client := fake.NewClientset()
-	calls := conflictOnce(client, "pods", kube_errors.NewForbidden(schema.GroupResource{Resource: "pods"}, "p", assert.AnError))
+	tests := []struct {
+		name string
+		err  error
+		is   func(error) bool
+	}{
+		{"forbidden", kube_errors.NewForbidden(schema.GroupResource{Resource: "pods"}, "p", assert.AnError), kube_errors.IsForbidden},
+		{"already exists", kube_errors.NewAlreadyExists(schema.GroupResource{Resource: "pods"}, "p"), kube_errors.IsAlreadyExists},
+	}
 
-	err := startPod(t.Context(), makeEngine(client), &types.Step{UUID: "01he8bebctabr3kgk0qj36d2me", Name: "s", OrgID: 1}, BackendOptions{}, "01he8bebctabr3kgk0qj36d2me")
-	require.Error(t, err)
-	assert.True(t, kube_errors.IsForbidden(err))
-	assert.Equal(t, 1, *calls)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			client := fake.NewClientset()
+			calls := conflictOnce(client, "pods", tc.err)
+
+			err := startPod(t.Context(), makeEngine(client), &types.Step{UUID: "01he8bebctabr3kgk0qj36d2me", Name: "s", OrgID: 1}, BackendOptions{}, "01he8bebctabr3kgk0qj36d2me")
+			require.Error(t, err)
+			assert.True(t, tc.is(err))
+			assert.Equal(t, 1, *calls)
+		})
+	}
+}
+
+func TestCreateStopsRetryingWhenContextCanceled(t *testing.T) {
+	createRetryInterval = time.Millisecond
+	t.Cleanup(func() { createRetryInterval = 100 * time.Millisecond })
+
+	client := fake.NewClientset()
+	calls := 0
+	client.PrependReactor("create", "pods", func(kube_testing.Action) (bool, kube_runtime.Object, error) {
+		calls++
+		return true, nil, errQuotaConflict
+	})
+
+	ctx, cancel := context.WithCancelCause(t.Context())
+	cancel(nil)
+
+	err := startPod(ctx, makeEngine(client), &types.Step{UUID: "01he8bebctabr3kgk0qj36d2me", Name: "s", OrgID: 1}, BackendOptions{}, "01he8bebctabr3kgk0qj36d2me")
+	require.ErrorIs(t, err, context.Canceled)
+	assert.True(t, kube_errors.IsConflict(err))
+	assert.Equal(t, 1, calls)
 }
