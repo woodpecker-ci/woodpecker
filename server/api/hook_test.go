@@ -141,3 +141,107 @@ func TestHookRejectsInvalidSignature(t *testing.T) {
 
 	assert.Equal(t, http.StatusForbidden, c.Writer.Status())
 }
+
+func TestHookRejectsDeployWhenDisabled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	oldManager := server.Config.Services.Manager
+	t.Cleanup(func() { server.Config.Services.Manager = oldManager })
+
+	_manager := manager_mocks.NewMockManager(t)
+	_forge := forge_mocks.NewMockForge(t)
+	_store := store_mocks.NewMockStore(t)
+	server.Config.Services.Manager = _manager
+
+	user := &model.User{ID: 1}
+	repo := &model.Repo{
+		ID:            1,
+		ForgeID:       1,
+		ForgeRemoteID: "123",
+		Owner:         "owner",
+		Name:          "name",
+		IsActive:      true,
+		UserID:        user.ID,
+		WebhookSecret: "repo-secret",
+		AllowDeploy:   false,
+	}
+	pipeline := &model.Pipeline{
+		ID:     1,
+		RepoID: repo.ID,
+		Event:  model.EventDeploy,
+	}
+
+	_store.On("GetRepoForgeID", int64(1), model.ForgeRemoteID("123")).Return(repo, nil)
+	_manager.On("ForgeFromRepo", repo).Return(_forge, nil)
+	_forge.On("Hook", mock.Anything, mock.Anything, repo.WebhookSecret).Return(repo, pipeline, nil)
+	_store.On("GetUser", user.ID).Return(user, nil)
+	_store.On("UpdateRepo", repo).Return(nil)
+
+	hookToken := token.New(token.HookToken)
+	hookToken.Set("repo-forge-remote-id", "123")
+	hookToken.Set("forge-id", "1")
+	signedToken, err := hookToken.Sign(repo.WebhookSecret)
+	require.NoError(t, err)
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Set("store", _store)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/hook", nil)
+	c.Request.Header.Set("Authorization", "Bearer "+signedToken)
+
+	api.PostHook(c)
+
+	assert.Equal(t, http.StatusNoContent, c.Writer.Status())
+	_store.AssertNotCalled(t, "CreatePipeline", mock.Anything)
+}
+
+func TestHookRejectsPullRequestWhenDisabled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	oldManager := server.Config.Services.Manager
+	t.Cleanup(func() { server.Config.Services.Manager = oldManager })
+
+	_manager := manager_mocks.NewMockManager(t)
+	_forge := forge_mocks.NewMockForge(t)
+	_store := store_mocks.NewMockStore(t)
+	server.Config.Services.Manager = _manager
+
+	user := &model.User{ID: 1}
+	repo := &model.Repo{
+		ID:            1,
+		ForgeID:       1,
+		ForgeRemoteID: "123",
+		Owner:         "owner",
+		Name:          "name",
+		IsActive:      true,
+		UserID:        user.ID,
+		WebhookSecret: "repo-secret",
+		AllowPull:     false,
+	}
+	pipeline := &model.Pipeline{
+		ID:     1,
+		RepoID: repo.ID,
+		Event:  model.EventPull,
+	}
+
+	_store.On("GetRepoForgeID", int64(1), model.ForgeRemoteID("123")).Return(repo, nil)
+	_manager.On("ForgeFromRepo", repo).Return(_forge, nil)
+	_forge.On("Hook", mock.Anything, mock.Anything, repo.WebhookSecret).Return(repo, pipeline, nil)
+	_store.On("GetUser", user.ID).Return(user, nil)
+	_store.On("UpdateRepo", repo).Return(nil)
+
+	hookToken := token.New(token.HookToken)
+	hookToken.Set("repo-forge-remote-id", "123")
+	hookToken.Set("forge-id", "1")
+	signedToken, err := hookToken.Sign(repo.WebhookSecret)
+	require.NoError(t, err)
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Set("store", _store)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/hook", nil)
+	c.Request.Header.Set("Authorization", "Bearer "+signedToken)
+
+	api.PostHook(c)
+
+	assert.Equal(t, http.StatusNoContent, c.Writer.Status())
+	_store.AssertNotCalled(t, "CreatePipeline", mock.Anything)
+}
