@@ -4,10 +4,11 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @RyoKusnadi, @aloneangel45, @amalsaidov, @lightminds-re, @mvanhorn, @pcbeingused33, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @xixi-box, @xoxys
+@6543, @PRIMITIFA, @RyoKusnadi, @aloneangel45, @amalsaidov, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @xixi-box, @xoxys
 
 ### 🔒 Security
 
+- Ignore deploy webhooks if disabled [[#7733](https://github.com/woodpecker-ci/woodpecker/pull/7733)]
 - Document Bitbucket Data Center credential handling and clone public repos without netrc [[#7714](https://github.com/woodpecker-ci/woodpecker/pull/7714)]
 - Supply restart env vars as additional [[#7713](https://github.com/woodpecker-ci/woodpecker/pull/7713)]
 - Do not give GitLab guests read access to private projects [[#7703](https://github.com/woodpecker-ci/woodpecker/pull/7703)]
