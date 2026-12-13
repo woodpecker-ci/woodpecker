@@ -40,6 +40,7 @@
 
 ### 📚 Documentation
 
+- Follow the maintained LintLang plugin documentation [[#7739](https://github.com/woodpecker-ci/woodpecker/pull/7739)]
 - Corrected homepage grammar [[#7723](https://github.com/woodpecker-ci/woodpecker/pull/7723)]
 - Update docs npm deps non-major [[#7726](https://github.com/woodpecker-ci/woodpecker/pull/7726)]
 - List LintLang in the plugin index [[#7721](https://github.com/woodpecker-ci/woodpecker/pull/7721)]
