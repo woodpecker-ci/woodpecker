@@ -126,6 +126,7 @@ export interface PipelineWorkflow {
   finished?: number;
   agent_id?: number;
   error?: string;
+  depends_on?: string[];
   children?: PipelineStep[];
 }
 

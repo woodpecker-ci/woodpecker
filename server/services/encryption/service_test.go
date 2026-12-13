@@ -25,9 +25,9 @@ import (
 
 func testKey(t *testing.T, rawKey string) tink.AEAD {
 	t.Helper()
-	svc := &aesEncryptionService{}
-	require.NoError(t, svc.loadCipher(rawKey))
-	return svc.key
+	key, _, err := rawAESKey(rawKey)
+	require.NoError(t, err)
+	return key
 }
 
 func TestEncryptDecrypt(t *testing.T) {

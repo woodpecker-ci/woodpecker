@@ -702,7 +702,7 @@ func TestPostPipeline(t *testing.T) {
 			{Name: ".woodpecker.yml", Data: []byte("when:\n  event: deployment\nsteps:\n  test:\n    image: alpine:latest\n    commands:\n      - echo test")},
 		}
 
-		w, _ := setupPost(t, parent, deployConfig, "?event=deployment&deploy_to=prod", deployer)
+		w, _ := setupPost(t, parent, deployConfig, "?event=deployment&deploy_to=prod&deploy_task=migrate", deployer)
 
 		require.Equal(t, http.StatusOK, w.Code)
 		var got model.Pipeline
@@ -712,6 +712,37 @@ func TestPostPipeline(t *testing.T) {
 		assert.Equal(t, "deployer.png", got.Avatar)
 		assert.Equal(t, "deployer@example.com", got.Email)
 		assert.Equal(t, "deployer", got.Sender)
+		assert.Equal(t, "migrate", got.DeployTask)
+	})
+
+	t.Run("deploy task is ignored when the restart is no deployment", func(t *testing.T) {
+		w, _ := setupPost(t, newErroredParent(), validConfig, "?deploy_task=migrate", fakeUser)
+
+		require.Equal(t, http.StatusOK, w.Code)
+		var got model.Pipeline
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		assert.Empty(t, got.DeployTask)
+	})
+
+	t.Run("restart parameters are merged into the pipeline variables", func(t *testing.T) {
+		parent := newErroredParent()
+		parent.AdditionalVariables = map[string]string{"KEEP": "me", "FOO": "old"}
+
+		w, _ := setupPost(t, parent, validConfig, "?FOO=bar&fork=true", fakeUser)
+
+		require.Equal(t, http.StatusOK, w.Code)
+		var got model.Pipeline
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		assert.Equal(t, map[string]string{"KEEP": "me", "FOO": "bar"}, got.AdditionalVariables)
+	})
+
+	t.Run("restart parameters on a pipeline without variables", func(t *testing.T) {
+		w, _ := setupPost(t, newErroredParent(), validConfig, "?FOO=bar", fakeUser)
+
+		require.Equal(t, http.StatusOK, w.Code)
+		var got model.Pipeline
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		assert.Equal(t, map[string]string{"FOO": "bar"}, got.AdditionalVariables)
 	})
 }
 

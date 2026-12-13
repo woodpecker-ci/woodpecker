@@ -631,9 +631,6 @@ func PostPipeline(c *gin.Context) {
 
 	// make Deploy overridable
 
-	// make Deploy task overridable
-	pl.DeployTask = c.DefaultQuery("deploy_task", pl.DeployTask)
-
 	// make Event overridable to deploy
 	// TODO: refactor to use own proper API for deploy
 	if event, ok := c.GetQuery("event"); ok {
@@ -655,6 +652,7 @@ func PostPipeline(c *gin.Context) {
 		pl.Sender = deployer.Login
 
 		pl.DeployTo = c.DefaultQuery("deploy_to", pl.DeployTo)
+		pl.DeployTask = c.DefaultQuery("deploy_task", pl.DeployTask)
 		// a workflow picked for the manual run must not narrow the deployment
 		pl.SelectedWorkflow = ""
 	}
@@ -664,22 +662,25 @@ func PostPipeline(c *gin.Context) {
 		return
 	}
 
+	if pl.AdditionalVariables == nil {
+		pl.AdditionalVariables = make(map[string]string)
+	}
+
 	// Read query string parameters into pipelineParams, exclude reserved params
-	envs := make(map[string]string)
 	for key, val := range c.Request.URL.Query() {
 		switch key {
 		// Skip some options of the endpoint
-		case "fork", "event", "deploy_to":
+		case "fork", "event", "deploy_to", "deploy_task":
 			continue
 		default:
 			// We only accept string literals, because pipeline parameters will be
 			// injected as environment variables
 			// TODO: sanitize the value
-			envs[key] = val[0]
+			pl.AdditionalVariables[key] = val[0]
 		}
 	}
 
-	newPipeline, err := pipeline.Restart(c, _store, pl, user, repo, envs)
+	newPipeline, err := pipeline.Restart(c, _store, pl, user, repo)
 	if err != nil {
 		handlePipelineErr(c, err)
 	} else {

@@ -223,7 +223,11 @@ func (c *Compiler) Compile(conf *yaml_types.Workflow) (*backend_types.Config, er
 
 			stage.Steps = append(stage.Steps, step)
 		}
-		config.Stages = append(config.Stages, stage)
+
+		// do not add an empty stage if all services got filtered out
+		if len(stage.Steps) != 0 {
+			config.Stages = append(config.Stages, stage)
+		}
 	}
 
 	// add pipeline steps

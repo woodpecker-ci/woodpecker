@@ -15,35 +15,15 @@
 package encryption
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/sha3"
-	"encoding/hex"
 	"errors"
 	"fmt"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
 
-func (svc *aesEncryptionService) loadCipher(password string) error {
-	key := sha3.SumSHAKE256([]byte(password), aesKeySize)
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return fmt.Errorf(errTemplateAesFailedLoadingCipher, err)
-	}
-	aead, err := cipher.NewGCMWithRandomNonce(block)
-	if err != nil {
-		return fmt.Errorf(errTemplateAesFailedLoadingCipher, err)
-	}
-	svc.key = aesGCM{aead}
-
-	// The key id is derived with domain separation, so storing it (encrypted)
-	// leaks nothing about the key. It must be deterministic: it is compared
-	// against the sample stored in the database to validate the key across
-	// server restarts.
-	keyID := sha3.SumSHAKE256(append([]byte(keyIDDomainSeparation), key...), aesKeySize)
-	svc.keyID = hex.EncodeToString(keyID)
-	return nil
+func (svc *aesEncryptionService) loadCipher(password string) (err error) {
+	svc.key, svc.keyID, err = rawAESKey(password)
+	return err
 }
 
 func (svc *aesEncryptionService) validateKey() error {
@@ -62,17 +42,4 @@ func (svc *aesEncryptionService) validateKey() error {
 		return errEncryptionKeyInvalid
 	}
 	return nil
-}
-
-// aesGCM adapts AES-GCM with random nonces to tink.AEAD.
-type aesGCM struct {
-	cipher.AEAD
-}
-
-func (a aesGCM) Encrypt(plaintext, associatedData []byte) ([]byte, error) {
-	return a.Seal(nil, nil, plaintext, associatedData), nil
-}
-
-func (a aesGCM) Decrypt(ciphertext, associatedData []byte) ([]byte, error) {
-	return a.Open(nil, nil, ciphertext, associatedData)
 }

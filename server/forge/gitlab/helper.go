@@ -48,7 +48,7 @@ func newClient(url, accessToken string, skipVerify bool) (*gitlab.Client, error)
 // isRead is a helper function that returns true if the
 // user has Read-only access to the repository.
 func isRead(proj *gitlab.Project, projectMember *gitlab.ProjectMember) bool {
-	return proj.Visibility == gitlab.InternalVisibility || proj.Visibility == gitlab.PrivateVisibility || userAccessLevel(proj, projectMember) >= gitlab.ReporterPermissions
+	return proj.Visibility == gitlab.InternalVisibility || userAccessLevel(proj, projectMember) >= gitlab.ReporterPermissions
 }
 
 // isWrite is a helper function that returns true if the

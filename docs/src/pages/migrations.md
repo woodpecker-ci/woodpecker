@@ -45,6 +45,7 @@ Extension HTTP calls (as of now the configuration extension) will by default onl
 ### Internal changes
 
 - Renamed the server flag `config-service-endpoint` to `config-extension-endpoint`
+- CLI login via browser loopback now sends full IP & Port
 
 ## 3.0.0
 

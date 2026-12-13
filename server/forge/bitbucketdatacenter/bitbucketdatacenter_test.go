@@ -18,6 +18,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -31,6 +32,7 @@ import (
 	"github.com/neticdk/go-bitbucket/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server"
 	"go.woodpecker-ci.org/woodpecker/v3/server/forge/bitbucketdatacenter/fixtures"
@@ -692,4 +694,87 @@ func TestActivate(t *testing.T) {
 	assert.Equal(t, "repo-secret", created.Config.Secret)
 	assert.Contains(t, created.Events, bitbucket.EventKeyRepoRefsChanged)
 	assert.Contains(t, created.Events, bitbucket.EventKeyPullRequestOpened)
+}
+
+func TestWithHTTPClientSkipVerify(t *testing.T) {
+	base := t.Context()
+
+	c := &client{skipVerify: false}
+	assert.Nil(t, c.withHTTPClient(base).Value(oauth2.HTTPClient))
+
+	c = &client{skipVerify: true}
+	hc, ok := c.withHTTPClient(base).Value(oauth2.HTTPClient).(*http.Client)
+	require.True(t, ok)
+	tr, ok := hc.Transport.(*http.Transport)
+	require.True(t, ok)
+	assert.True(t, tr.TLSClientConfig.InsecureSkipVerify)
+	defaultTransport, ok := http.DefaultTransport.(*http.Transport)
+	require.True(t, ok)
+	assert.Equal(t, defaultTransport.TLSHandshakeTimeout, tr.TLSHandshakeTimeout)
+}
+
+func TestOAuthSkipVerify(t *testing.T) {
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/rest/oauth2/latest/token":
+			assert.Equal(t, http.MethodPost, r.Method)
+			switch r.FormValue("grant_type") {
+			case "authorization_code":
+				assert.Equal(t, "code", r.FormValue("code"))
+				writeJSON(t, w, map[string]string{"access_token": "initial", "refresh_token": "refresh", "token_type": "Bearer"})
+			case "refresh_token":
+				assert.Equal(t, "refresh", r.FormValue("refresh_token"))
+				writeJSON(t, w, map[string]string{"access_token": "renewed", "token_type": "Bearer"})
+			default:
+				http.Error(w, "unexpected grant type", http.StatusBadRequest)
+			}
+		case "/plugins/servlet/applinks/whoami":
+			assert.Equal(t, "Bearer initial", r.Header.Get("Authorization"))
+			_, err := w.Write([]byte("alice"))
+			assert.NoError(t, err)
+		case "/rest/api/latest/users/alice":
+			assert.Contains(t, []string{"Bearer initial", "Bearer renewed"}, r.Header.Get("Authorization"))
+			writeJSON(t, w, bitbucket.User{ID: 1, Slug: "alice"})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer s.Close()
+
+	opts := Opts{URL: s.URL, Username: "git", Password: "password", OAuthClientID: "id", OAuthClientSecret: "secret"}
+	req := &forge_types.OAuthRequest{Code: "code"}
+
+	verifiedForge, err := New(1, opts)
+	require.NoError(t, err)
+	verified, ok := verifiedForge.(*client)
+	require.True(t, ok)
+	_, _, err = verified.Login(t.Context(), req)
+	require.ErrorAs(t, err, new(x509.UnknownAuthorityError))
+	refreshed, err := verified.Refresh(t.Context(), &model.User{RefreshToken: "refresh"})
+	require.ErrorAs(t, err, new(x509.UnknownAuthorityError))
+	assert.False(t, refreshed)
+	api, err := verified.newClient(t.Context(), &model.User{AccessToken: "initial"})
+	require.NoError(t, err)
+	_, _, err = api.Users.GetUser(t.Context(), "alice")
+	require.ErrorAs(t, err, new(x509.UnknownAuthorityError))
+
+	opts.SkipVerify = true
+	unverifiedForge, err := New(1, opts)
+	require.NoError(t, err)
+	unverified, ok := unverifiedForge.(*client)
+	require.True(t, ok)
+	user, _, err := unverified.Login(t.Context(), req)
+	require.NoError(t, err)
+	assert.Equal(t, "alice", user.Login)
+	assert.Equal(t, "initial", user.AccessToken)
+	assert.Equal(t, "refresh", user.RefreshToken)
+	refreshed, err = unverified.Refresh(t.Context(), user)
+	require.NoError(t, err)
+	assert.True(t, refreshed)
+	assert.Equal(t, "renewed", user.AccessToken)
+	api, err = unverified.newClient(t.Context(), user)
+	require.NoError(t, err)
+	profile, _, err := api.Users.GetUser(t.Context(), "alice")
+	require.NoError(t, err)
+	assert.Equal(t, "alice", profile.Slug)
 }

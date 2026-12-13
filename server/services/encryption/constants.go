@@ -69,20 +69,13 @@ const (
 	// Error wrapping templates.
 	errTemplateTinkFailedLoadingKeyset    = "failed loading encryption keyset: %w"
 	errTemplateTinkFailedValidatingKeyset = "failed validating encryption keyset: %w"
-	errTemplateTinkFailedOpeningKeyset    = "failed opening encryption keyset file: %w"
-	errTemplateTinkFailedReadingKeyset    = "failed reading encryption keyset from file: %w"
-	errTemplateTinkFailedInitializingAEAD = "failed initializing AEAD instance: %w"
 
 	// Log message templates.
-	logTemplateTinkLoadingKeyset           = "loading encryption keyset from file: %s"
-	logTemplateTinkFailedClosingKeysetFile = "could not close keyset file: %s"
+	logTemplateTinkLoadingKeyset = "loading encryption keyset from file: %s"
 )
 
 // AES.
 const (
-	keyIDDomainSeparation = "woodpecker-encryption-key-id/v1"
-	aesKeySize            = 32 // AES-256
-
 	// Error wrapping templates.
 	errTemplateAesFailedLoadingCipher = "failed loading encryption cipher: %w"
 )

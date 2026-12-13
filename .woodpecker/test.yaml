@@ -56,7 +56,7 @@ steps:
   lint:
     depends_on:
       - vendor
-    image: golangci/golangci-lint:v2.15.0
+    image: golangci/golangci-lint:v2.16.0
     commands:
       - make lint
     when: *when
@@ -79,7 +79,7 @@ steps:
     when: *when
 
   check-test-file-map-source-file:
-    image: docker.io/alpine:3.24
+    image: docker.io/alpine:3.25
     commands:
       - apk add --no-cache -q bash && bash .woodpecker/check-test-file-map-source-file.sh
     when: *when

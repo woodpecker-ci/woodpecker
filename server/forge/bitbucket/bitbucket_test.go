@@ -226,6 +226,49 @@ func TestBitbucket(t *testing.T) {
 	assert.Equal(t, []string{"main.go"}, b.ChangedFiles)
 }
 
+func TestOrgMembership(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/2.0/workspaces/my-org/permissions" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"values":[{"permission":"owner","user":{"uuid":"{user-uuid-1}","nickname":"Display Name"}},{"permission":"collaborator","user":{"uuid":"{user-uuid-2}","nickname":"Someone Else"}}]}`))
+	}))
+	defer srv.Close()
+
+	c := &config{url: srv.URL, api: srv.URL}
+
+	t.Run("matches workspace owner by ForgeRemoteID even when Login and nickname differ", func(t *testing.T) {
+		perm, err := c.OrgMembership(t.Context(), &model.User{
+			Login:         "different-username",
+			ForgeRemoteID: "{user-uuid-1}",
+			AccessToken:   "token",
+		}, "my-org")
+		assert.NoError(t, err)
+		assert.Equal(t, &model.OrgPerm{Member: true, Admin: true}, perm)
+	})
+
+	t.Run("matches workspace non-owner member", func(t *testing.T) {
+		perm, err := c.OrgMembership(t.Context(), &model.User{
+			Login:         "other-username",
+			ForgeRemoteID: "{user-uuid-2}",
+			AccessToken:   "token",
+		}, "my-org")
+		assert.NoError(t, err)
+		assert.Equal(t, &model.OrgPerm{Member: true, Admin: false}, perm)
+	})
+
+	t.Run("returns non-member when uuid is absent", func(t *testing.T) {
+		perm, err := c.OrgMembership(t.Context(), &model.User{
+			Login:         "Display Name",
+			ForgeRemoteID: "{other-uuid}",
+			AccessToken:   "token",
+		}, "my-org")
+		assert.NoError(t, err)
+		assert.Equal(t, &model.OrgPerm{Member: false, Admin: false}, perm)
+	})
+}
+
 var (
 	fakeUser = &model.User{
 		Login:       "superman",
