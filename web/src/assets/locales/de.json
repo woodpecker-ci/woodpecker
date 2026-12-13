@@ -370,7 +370,18 @@
             "version": "Die Woodpecker-Version, mit der diese Pipeline ausgeführt wurde.",
             "version_header": "Woodpecker-Version",
             "parse_errors": "Parse-Fehler",
-            "runtime_errors": "Laufzeitfehler"
+            "runtime_errors": "Laufzeitfehler",
+            "agent": {
+                "title": "Workflow-Agent",
+                "workflow": "Workflow",
+                "agent": "Agent",
+                "platform": "Plattform",
+                "backend": "Backend",
+                "labels": "Labels",
+                "no_labels": "Dieser Agent hat keine eigenen Labels",
+                "not_assigned": "Diesem Workflow wurde noch kein Agent zugewiesen",
+                "loading": "Agenten-Informationen werden geladen…"
+            }
         },
         "pull_requests": "Pull-Requests",
         "settings": {
@@ -504,7 +515,7 @@
                 },
                 "allow_deploy": {
                     "allow": "Deployment-Events erlauben",
-                    "desc": "Deployments von erfolgreichen Pipelines erlauben. Alle Benutzer mit Push-Zugriff können diese auslösen, mit Vorsicht verwenden."
+                    "desc": "Deployments können durch Webhooks oder jeden Benutzer mit Push-Zugriff auslöst werden, mit Vorsicht verwenden."
                 }
             },
             "not_allowed": "Zugriff auf die Einstellungen dieses Repositorys nicht erlaubt",
@@ -567,6 +578,10 @@
             "internal": {
                 "internal": "Intern",
                 "desc": "Nur authentifizierte Benutzer der Woodpecker-Instanz können dieses Projekt sehen."
+            },
+            "sync": {
+                "sync": "Sichtbarkeit mit der Plattform synchronisieren",
+                "desc": "Die Sichtbarkeit folgt dem Repository auf der Code-Plattform."
             }
         },
         "refresh": "Repository-Liste neu laden",
