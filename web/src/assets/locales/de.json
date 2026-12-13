@@ -380,7 +380,9 @@
                 "labels": "Labels",
                 "no_labels": "Dieser Agent hat keine eigenen Labels",
                 "not_assigned": "Diesem Workflow wurde noch kein Agent zugewiesen",
-                "loading": "Agenten-Informationen werden geladen…"
+                "loading": "Agenten-Informationen werden geladen…",
+                "unavailable": "Keine Agenten-Informationen für diesen Workflow verfügbar",
+                "no_permission": "Du darfst den Agenten dieses Workflows nicht sehen"
             }
         },
         "pull_requests": "Pull-Requests",
