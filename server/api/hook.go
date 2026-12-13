@@ -204,11 +204,17 @@ func PostHook(c *gin.Context) {
 	}
 
 	//
-	// 5. Check if pull requests are allowed for this repo
+	// 5. Check if pull requests or deployments are allowed for this repo
 	//
 
 	if pipelineFromForge.IsPullRequest() && !repo.AllowPull {
 		log.Debug().Str("repo", repo.FullName).Msg("ignoring hook: pull requests are disabled for this repo in woodpecker")
+		c.Status(http.StatusNoContent)
+		return
+	}
+
+	if pipelineFromForge.Event == model.EventDeploy && !repo.AllowDeploy {
+		log.Debug().Str("repo", repo.FullName).Msg("ignoring hook: deployments are disabled for this repo in woodpecker")
 		c.Status(http.StatusNoContent)
 		return
 	}
