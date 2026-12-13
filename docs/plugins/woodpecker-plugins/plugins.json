@@ -402,7 +402,7 @@
     },
     {
       "name": "LintLang",
-      "docs": "https://raw.githubusercontent.com/hermes-labs-ai/lintlang/9e8c3f99d5735a10afda798d35f9a07b01aafd49/integrations/woodpecker/docs.md",
+      "docs": "https://raw.githubusercontent.com/hermes-labs-ai/lintlang/main/integrations/woodpecker/docs.md",
       "verified": false
     }
   ]
