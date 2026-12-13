@@ -132,7 +132,7 @@
         },
         "allow_deploy": {
           "allow": "Allow Deployments",
-          "desc": "Allow deployments for successful pipelines. All users with push permissions can trigger these, so use with caution."
+          "desc": "Deployments can be triggered by webhooks or any user with push permission, use with caution."
         },
         "netrc_only_trusted": {
           "netrc_only_trusted": "Custom trusted clone plugins",
