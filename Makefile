@@ -42,7 +42,14 @@ TAGS ?=
 LDFLAGS := -X go.woodpecker-ci.org/woodpecker/v3/version.Version=${VERSION}
 STATIC_BUILD ?= true
 ifeq ($(STATIC_BUILD),true)
-	LDFLAGS := -s -w -extldflags "-static" $(LDFLAGS)
+	# On FreeBSD, signbit() resolves to libm's __signbit, which a static link does not
+	# pull in automatically (SQLite >= 3.55.0 uses signbit()).
+	ifeq ($(TARGETOS),freebsd)
+		EXT_LD_FLAGS := -static -lm
+	else
+		EXT_LD_FLAGS := -static
+	endif
+	LDFLAGS := -s -w -extldflags "$(EXT_LD_FLAGS)" $(LDFLAGS)
 endif
 # only forwarded on server and agent and cli compilation
 CGO_ENABLED ?= 1
