@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-12
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-13
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -58,6 +58,8 @@
 
 ### 📦️ Dependency
 
+- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.64.1 [[#7740](https://github.com/woodpecker-ci/woodpecker/pull/7740)]
+- Update web npm deps non-major [[#7741](https://github.com/woodpecker-ci/woodpecker/pull/7741)]
 - Update dependency golangci/golangci-lint to v2.16.0 [[#7729](https://github.com/woodpecker-ci/woodpecker/pull/7729)]
 - Update pre-commit non-major [[#7732](https://github.com/woodpecker-ci/woodpecker/pull/7732)]
 - Update dependency vue-i18n to v11.4.29 [[#7730](https://github.com/woodpecker-ci/woodpecker/pull/7730)]
