@@ -4,6 +4,8 @@ when:
     branch: ${CI_REPO_DEFAULT_BRANCH}
     path:
       - Makefile
+      - go.mod
+      - go.sum
       - .woodpecker/binaries.yaml
 
 variables:

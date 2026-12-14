@@ -34,7 +34,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/kinbiko/jsonassert v1.2.0
 	github.com/lib/pq v1.12.3
-	github.com/mattn/go-sqlite3 v1.14.54
+	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/migueleliasweb/go-github-mock v1.5.0
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
@@ -50,11 +50,11 @@ require (
 	github.com/swaggo/swag v1.16.6
 	github.com/tink-crypto/tink-go/v2 v2.9.0
 	github.com/urfave/cli-docs/v3 v3.2.0
-	github.com/urfave/cli/v3 v3.15.0
+	github.com/urfave/cli/v3 v3.15.2
 	github.com/xeipuuv/gojsonschema v1.2.0
 	github.com/yaronf/httpsign v0.7.0
 	github.com/zalando/go-keyring v0.2.8
-	gitlab.com/gitlab-org/api/client-go/v3 v3.63.0
+	gitlab.com/gitlab-org/api/client-go/v3 v3.65.0
 	go.uber.org/multierr v1.11.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/image v0.49.0
