@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @RyoKusnadi, @aloneangel45, @amalsaidov, @arnfred, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @xixi-box, @xoxys
+@6543, @PRIMITIFA, @RyoKusnadi, @aloneangel45, @amalsaidov, @arnfred, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @xixi-box, @xoxys, @yashsaxena
 
 ### 🔒 Security
 
@@ -42,6 +42,7 @@
 
 ### 📚 Documentation
 
+- Add woodpecker-clean to awesome list [[#7745](https://github.com/woodpecker-ci/woodpecker/pull/7745)]
 - Lock file maintenance [[#7744](https://github.com/woodpecker-ci/woodpecker/pull/7744)]
 - Document initial Woodpecker admins in the Compose quickstart [[#7662](https://github.com/woodpecker-ci/woodpecker/pull/7662)]
 - Follow the maintained LintLang plugin documentation [[#7739](https://github.com/woodpecker-ci/woodpecker/pull/7739)]
