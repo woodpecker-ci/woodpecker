@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @RyoKusnadi, @aloneangel45, @amalsaidov, @arnfred, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @xixi-box, @xoxys, @yashsaxena
+@6543, @PRIMITIFA, @RyoKusnadi, @aloneangel45, @amalsaidov, @arnfred, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @waterWang, @xixi-box, @xoxys, @yashsaxena
 
 ### 🔒 Security
 
@@ -84,6 +84,8 @@
 
 ### Misc
 
+- Update lint plugin urls [[#7746](https://github.com/woodpecker-ci/woodpecker/pull/7746)]
+- Retry `ContainerWait` on transient daemon connection errors [[#7026](https://github.com/woodpecker-ci/woodpecker/pull/7026)]
 - Fix the default WOODPECKER_GITEA_URL in the Gitea docs [[#7692](https://github.com/woodpecker-ci/woodpecker/pull/7692)]
 - Add skip-verify option for Bitbucket Data Center forge [[#7598](https://github.com/woodpecker-ci/woodpecker/pull/7598)]
 
