@@ -15,6 +15,7 @@
 package linter_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -25,6 +26,90 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/linter"
 )
+
+func TestLintImageReferences(t *testing.T) {
+	tests := []struct {
+		image string
+		valid bool
+		local bool
+	}{
+		{image: "alpine", valid: true},
+		{image: "woodpeckerci/plugin-git:2.6.0", valid: true},
+		{image: "docker.io/library/golang:1.27", valid: true},
+		{image: "registry.example.com:5000/team/app:Release_1", valid: true},
+		{image: "localhost:5000/app", valid: true},
+		{image: "[2001:db8::1]:5000/team/app:latest", valid: true},
+		{image: "[2001:db8::1]/team/app:latest", valid: true},
+		{image: "alpine@sha256:" + strings.Repeat("a", 64), valid: true},
+		{image: "alpine:3.25@sha256:" + strings.Repeat("a", 64), valid: true},
+		{image: "alpine@sha512:" + strings.Repeat("a", 128), valid: true},
+		{image: "sha256:" + strings.Repeat("a", 64), valid: true},
+		{image: strings.Repeat("a", 64), valid: true},
+		// The CLI lints before compile-time variables and matrix values are known.
+		{image: "${IMAGE}", valid: true},
+		{image: "${REGISTRY}/team/app:${TAG}", valid: true},
+		{image: "alpine:${TAG:-latest}", valid: true},
+		{image: "${IMAGE=alpine:latest}", valid: true},
+		{image: "alpine:${TAG##v}", valid: true},
+		{image: "alpine:${TAG:0:8}", valid: true},
+		{image: `alpine:${TAG//\//-}`, valid: true},
+		{image: "${IMAGE:-${DEFAULT_IMAGE:-alpine}}", valid: true},
+		{image: "alpine - echo Hello - echo world"},
+		{image: "/usr/bin/tree", local: true},
+		{image: `C:\Program Files\Plugins\build.exe`, local: true},
+		{image: `\\host\share\build.exe`, local: true},
+		{image: "./build", local: true},
+		{image: "../bin/build", local: true},
+		{image: " alpine"},
+		{image: "alpine "},
+		{image: "MyImage:latest"},
+		{image: "https://registry.example.com/app"},
+		{image: "alpine:"},
+		{image: "alpine:bad/tag"},
+		{image: "alpine@sha256:1234"},
+		{image: "example.com//app"},
+		{image: "$IMAGE"},
+		{image: "$${IMAGE}"},
+		{image: "alpine:$$TAG"},
+		{image: "alpine:${TAG"},
+	}
+
+	for _, area := range []string{"clone", "steps", "services"} {
+		for _, tt := range tests {
+			t.Run(area+"/"+tt.image, func(t *testing.T) {
+				name := "test"
+				if area == "clone" {
+					name = "git"
+				}
+				data := "when: {event: push}\nsteps:\n  build:\n    image: alpine\n"
+				if area == "steps" {
+					data = "when: {event: push}\n"
+				}
+				data += fmt.Sprintf("%s:\n  %s:\n    image: %q\n", area, name, tt.image)
+				workflow, err := yaml.ParseString(data)
+				require.NoError(t, err)
+
+				err = linter.New(linter.WithTrustedClonePlugins([]string{tt.image})).Lint([]*linter.WorkflowConfig{{
+					File:      "images.yaml",
+					RawConfig: data,
+					Workflow:  workflow,
+				}})
+				if tt.valid || (tt.local && area == "steps") {
+					require.NoError(t, err)
+					return
+				}
+				require.Error(t, err)
+				require.False(t, errors.HasBlockingErrors(err), "local backends may use executable paths")
+				require.Equal(t, []*errors.PipelineError{{
+					Type:      errors.PipelineErrorTypeLinter,
+					Message:   "Invalid container image reference",
+					IsWarning: true,
+					Data:      &errors.LinterErrorData{File: "images.yaml", Field: area + "." + name + ".image"},
+				}}, errors.GetPipelineErrors(err))
+			})
+		}
+	}
+}
 
 func TestLint(t *testing.T) {
 	testdatas := []struct{ Title, Data string }{{
