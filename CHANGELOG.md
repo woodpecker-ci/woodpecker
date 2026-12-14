@@ -64,19 +64,11 @@
 
 ### 📦️ Dependency
 
-- Update golang-packages [[#7743](https://github.com/woodpecker-ci/woodpecker/pull/7743)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.64.1 [[#7740](https://github.com/woodpecker-ci/woodpecker/pull/7740)]
-- Update web npm deps non-major [[#7741](https://github.com/woodpecker-ci/woodpecker/pull/7741)]
 - Update dependency golangci/golangci-lint to v2.16.0 [[#7729](https://github.com/woodpecker-ci/woodpecker/pull/7729)]
-- Update pre-commit non-major [[#7732](https://github.com/woodpecker-ci/woodpecker/pull/7732)]
 - Update dependency vue-i18n to v11.4.29 [[#7730](https://github.com/woodpecker-ci/woodpecker/pull/7730)]
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.2.0 [[#7731](https://github.com/woodpecker-ci/woodpecker/pull/7731)]
 - Update golang-packages [[#7727](https://github.com/woodpecker-ci/woodpecker/pull/7727)]
-- Update web npm deps non-major [[#7728](https://github.com/woodpecker-ci/woodpecker/pull/7728)]
-- Update golang-packages [[#7722](https://github.com/woodpecker-ci/woodpecker/pull/7722)]
-- Update golang-packages [[#7718](https://github.com/woodpecker-ci/woodpecker/pull/7718)]
-- Update golang-packages [[#7711](https://github.com/woodpecker-ci/woodpecker/pull/7711)]
-- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.62.0 [[#7698](https://github.com/woodpecker-ci/woodpecker/pull/7698)]
 - Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.1.5 [[#7684](https://github.com/woodpecker-ci/woodpecker/pull/7684)]
 - Update module github.com/go-sql-driver/mysql to v1.11.0 [[#7655](https://github.com/woodpecker-ci/woodpecker/pull/7655)]
