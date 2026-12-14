@@ -554,7 +554,7 @@ func TestWaitStepRetriesTransientError(t *testing.T) {
 	d := &docker{client: fake}
 	step := &backend_types.Step{UUID: "test"}
 
-	state, err := d.WaitStep(context.Background(), step, "task")
+	state, err := d.WaitStep(t.Context(), step, "task")
 
 	require.NoError(t, err)
 	require.NotNil(t, state)
@@ -572,7 +572,7 @@ func TestWaitStepNoRetryOnContainerError(t *testing.T) {
 	d := &docker{client: fake}
 	step := &backend_types.Step{UUID: "test"}
 
-	_, err := d.WaitStep(context.Background(), step, "task")
+	_, err := d.WaitStep(t.Context(), step, "task")
 
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "ContainerWait error")
@@ -588,14 +588,14 @@ func TestWaitStepNoRetryOnNotFound(t *testing.T) {
 	d := &docker{client: fake}
 	step := &backend_types.Step{UUID: "test"}
 
-	_, err := d.WaitStep(context.Background(), step, "task")
+	_, err := d.WaitStep(t.Context(), step, "task")
 
 	require.Error(t, err)
 	assert.Equal(t, 1, fake.waitCalls)
 }
 
 func TestWaitStepContextCanceled(t *testing.T) {
-	ctx, cancel := context.WithCancelCause(context.Background())
+	ctx, cancel := context.WithCancelCause(t.Context())
 	cancel(context.Canceled)
 
 	fake := &fakeAPIClient{

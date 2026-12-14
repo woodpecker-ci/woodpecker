@@ -363,18 +363,7 @@ func (e *docker) WaitStep(ctx context.Context, step *backend_types.Step, taskUUI
 		return nil, err
 	}
 
-	// ContainerWait is a long-polling request that blocks until the container
-	// exits. If the Docker daemon is temporarily unavailable (e.g. restart or
-	// high load), the request fails with a connection error such as "backoff:
-	// maximum elapsed time exceeded" even though the container is still
-	// running. Retry the wait request so transient daemon outages do not fail
-	// the step.
-	//
-	// The elapsed-time limit is disabled (WithMaxElapsedTime(0)) because
-	// ContainerWait is a long poll: the time spent blocked waiting for the
-	// container to exit would otherwise count against the retry budget and
-	// prevent retries for long-running steps. The retry count is bounded by
-	// WithMaxTries instead.
+	// Use WithMaxTries, not WithMaxElapsedTime: the long poll duration must not count against the retry budget.
 	var removedState *backend_types.State
 	if _, err := backoff.Retry(ctx, func() (any, error) {
 		wait := e.client.ContainerWait(ctx, containerName, client.ContainerWaitOptions{})
