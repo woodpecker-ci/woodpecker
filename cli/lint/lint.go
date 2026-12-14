@@ -72,19 +72,20 @@ func lint(ctx context.Context, c *cli.Command) error {
 }
 
 func lintDir(_ context.Context, c *cli.Command, dir string) error {
-	var files []string
-	if err := filepath.Walk(dir, func(path string, info os.FileInfo, e error) error {
-		if e != nil {
-			return e
-		}
-
-		// check if it is a regular file (not dir)
-		if info.Mode().IsRegular() && (strings.HasSuffix(info.Name(), ".yaml") || strings.HasSuffix(info.Name(), ".yml")) {
-			files = append(files, path)
-		}
-		return nil
-	}); err != nil {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
 		return err
+	}
+
+	// flat like the server: no subdirectories, no symlinks; os.ReadDir sorts by name
+	var files []string
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() {
+			continue
+		}
+		if ext := filepath.Ext(entry.Name()); ext == ".yaml" || ext == ".yml" {
+			files = append(files, filepath.Join(dir, entry.Name()))
+		}
 	}
 
 	// lint all workflows at once, so their depends_on can be checked
