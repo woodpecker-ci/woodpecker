@@ -137,7 +137,7 @@
                 },
                 "allow_deploy": {
                     "allow": "Permitir implantações",
-                    "desc": "Permite implantações para pipelines bem-sucedidos. Todos os usuários com permissões de fazer push podem acioná-las, então use com cautela."
+                    "desc": "Implantações podem ser acionadas por webhooks ou por qualquer usuário com permissão de push; utilize com cautela."
                 }
             },
             "not_allowed": "Você não está autorizado a acessar as configurações deste repositório",
