@@ -90,7 +90,7 @@ func lintDir(_ context.Context, c *cli.Command, dir string) error {
 	// lint all workflows at once, so their depends_on can be checked
 	issues := make(map[string]error, len(files))
 	fileOfWorkflow := make(map[string]string, len(files))
-	var configs []*linter.WorkflowConfig
+	configs := make([]*linter.WorkflowConfig, 0, len(files))
 	for _, file := range files {
 		config, err := parseFile(file, builder.SanitizePath(file))
 		if err != nil {
