@@ -45,6 +45,23 @@ func TestLintPrefersWoodpeckerDirectory(t *testing.T) {
 	})
 }
 
+func TestLintIgnoresSubdirectories(t *testing.T) {
+	repoRoot := t.TempDir()
+
+	writeFile(t, filepath.Join(repoRoot, ".woodpecker", "pipeline.yaml"), `steps:
+  test:
+    image: alpine
+    commands:
+      - echo ok
+`)
+	// the server does not load workflows from subdirectories
+	writeFile(t, filepath.Join(repoRoot, ".woodpecker", "sub", "pipeline.yaml"), `steps: [`)
+
+	runLintCommand(t, repoRoot, func(c *cli.Command) {
+		require.NoError(t, lint(t.Context(), c))
+	})
+}
+
 func TestLintWithFileConfig(t *testing.T) {
 	repoRoot := t.TempDir()
 
