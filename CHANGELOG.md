@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-13
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-14
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -42,6 +42,7 @@
 
 ### 📚 Documentation
 
+- Lock file maintenance [[#7744](https://github.com/woodpecker-ci/woodpecker/pull/7744)]
 - Document initial Woodpecker admins in the Compose quickstart [[#7662](https://github.com/woodpecker-ci/woodpecker/pull/7662)]
 - Follow the maintained LintLang plugin documentation [[#7739](https://github.com/woodpecker-ci/woodpecker/pull/7739)]
 - Corrected homepage grammar [[#7723](https://github.com/woodpecker-ci/woodpecker/pull/7723)]
@@ -62,6 +63,7 @@
 
 ### 📦️ Dependency
 
+- Update golang-packages [[#7743](https://github.com/woodpecker-ci/woodpecker/pull/7743)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.64.1 [[#7740](https://github.com/woodpecker-ci/woodpecker/pull/7740)]
 - Update web npm deps non-major [[#7741](https://github.com/woodpecker-ci/woodpecker/pull/7741)]
 - Update dependency golangci/golangci-lint to v2.16.0 [[#7729](https://github.com/woodpecker-ci/woodpecker/pull/7729)]
