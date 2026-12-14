@@ -108,15 +108,6 @@ Configures gRPC address to the server. If you want to use an unix socket add `un
 
 ---
 
-### USERNAME
-
-- Name: `WOODPECKER_USERNAME`
-- Default: `x-oauth-basic`
-
-The gRPC username.
-
----
-
 ### AGENT_SECRET
 
 - Name: `WOODPECKER_AGENT_SECRET`

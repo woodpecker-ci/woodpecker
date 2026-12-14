@@ -68,6 +68,7 @@ type (
 		SCMKind                      string               `json:"scm,omitempty"`
 		Timeout                      int64                `json:"timeout,omitempty"`
 		Visibility                   string               `json:"visibility"`
+		VisibilitySync               bool                 `json:"visibility_sync"`
 		IsSCMPrivate                 bool                 `json:"private"`
 		Trusted                      TrustedConfiguration `json:"trusted"`
 		RequireApproval              ApprovalMode         `json:"require_approval"`
@@ -93,6 +94,7 @@ type (
 		RequireApproval *ApprovalMode              `json:"require_approval,omitempty"`
 		Timeout         *int64                     `json:"timeout,omitempty"`
 		Visibility      *string                    `json:"visibility"`
+		VisibilitySync  *bool                      `json:"visibility_sync,omitempty"`
 		AllowPull       *bool                      `json:"allow_pr,omitempty"`
 		PipelineCounter *int                       `json:"pipeline_counter,omitempty"`
 	}
@@ -293,6 +295,16 @@ type (
 		Capacity     int32             `json:"capacity"`
 		Version      string            `json:"version"`
 		NoSchedule   bool              `json:"no_schedule"`
+		CustomLabels map[string]string `json:"custom_labels"`
+	}
+
+	// AgentSnapshot is the state of the agent a workflow got assigned to, taken on assignment.
+	AgentSnapshot struct {
+		ID           int64             `json:"id"`
+		OrgID        int64             `json:"org_id"`
+		Name         string            `json:"name"`
+		Platform     string            `json:"platform"`
+		Backend      string            `json:"backend"`
 		CustomLabels map[string]string `json:"custom_labels"`
 	}
 

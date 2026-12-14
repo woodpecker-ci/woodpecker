@@ -233,7 +233,10 @@ func (c *Client) GetBranchHead(owner, name, branch string) (*Commit, error) {
 	return out.Values[0], nil
 }
 
-func (c *Client) GetUserWorkspaceMembership(workspace, user string) (string, error) {
+func (c *Client) GetUserWorkspaceMembership(workspace, userUUID string) (string, error) {
+	if userUUID == "" {
+		return "", nil
+	}
 	opts := &ListOpts{Page: 1, PageLen: pageSize}
 	for {
 		// decode each page into a new value, the last page has no next link
@@ -245,7 +248,7 @@ func (c *Client) GetUserWorkspaceMembership(workspace, user string) (string, err
 			return "", err
 		}
 		for _, m := range out.Values {
-			if m.User.Nickname == user {
+			if m.User.UUID != "" && m.User.UUID == userUUID {
 				return m.Permission, nil
 			}
 		}

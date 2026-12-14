@@ -28,8 +28,7 @@ const (
 	keyTypeRaw  = "raw"
 	keyTypeNone = "none"
 
-	keyIDAssociatedData   = "Primary key id"
-	AES_GCM_SIV_NonceSize = 12 //nolint:revive
+	keyIDAssociatedData = "Primary key id"
 )
 
 var (
@@ -49,9 +48,6 @@ const (
 	errTemplateFailedUpdatingServerConfig    = "failed updating server encryption configuration: %w"
 	errTemplateFailedInitializingClients     = "failed initializing encryption clients: %w"
 	errTemplateFailedValidatingKey           = "failed validating encryption key: %w"
-	errTemplateEncryptionFailed              = "encryption error: %w"
-	errTemplateBase64DecryptionFailed        = "decryption error: Base64 decryption failed. Cause: %w"
-	errTemplateDecryptionFailed              = "decryption error: %w"
 
 	// Error messages.
 	errMessageTemplateUnsupportedKeyType = "unsupported encryption key type: %s"
@@ -73,22 +69,13 @@ const (
 	// Error wrapping templates.
 	errTemplateTinkFailedLoadingKeyset    = "failed loading encryption keyset: %w"
 	errTemplateTinkFailedValidatingKeyset = "failed validating encryption keyset: %w"
-	errTemplateTinkFailedOpeningKeyset    = "failed opening encryption keyset file: %w"
-	errTemplateTinkFailedReadingKeyset    = "failed reading encryption keyset from file: %w"
-	errTemplateTinkFailedInitializingAEAD = "failed initializing AEAD instance: %w"
 
 	// Log message templates.
-	logTemplateTinkLoadingKeyset           = "loading encryption keyset from file: %s"
-	logTemplateTinkFailedClosingKeysetFile = "could not close keyset file: %s"
+	logTemplateTinkLoadingKeyset = "loading encryption keyset from file: %s"
 )
 
 // AES.
 const (
-	keyIDDomainSeparation = "woodpecker-encryption-key-id/v1"
-
 	// Error wrapping templates.
-	errTemplateAesFailedLoadingCipher   = "failed loading encryption cipher: %w"
-	errTemplateAesFailedCalculatingHash = "failed calculating hash: %w"
-	errTemplateAesFailedGeneratingKey   = "failed generating key from passphrase: %w"
-	errTemplateAesFailedGeneratingKeyID = "failed generating key id: %w"
+	errTemplateAesFailedLoadingCipher = "failed loading encryption cipher: %w"
 )

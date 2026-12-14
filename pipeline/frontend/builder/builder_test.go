@@ -560,6 +560,40 @@ steps:
 	assert.Empty(t, items, "Should not generate a pipeline item if there are no steps")
 }
 
+func TestZeroStepsWithFilteredServices(t *testing.T) {
+	t.Parallel()
+
+	m := &testMetadata{
+		pipelineEvent: "push",
+	}
+
+	b := PipelineBuilder{
+		GetWorkflowMetadata: m.GetWorkflowMetadata,
+		RepoTrusted:         &metadata.TrustedConfiguration{},
+		Yamls: []*YamlFile{
+			{Data: []byte(`
+when:
+  event: push
+skip_clone: true
+services:
+  - name: database
+    when:
+      branch: notdev
+    image: scratch
+steps:
+  - name: build
+    when:
+      branch: notdev
+    image: scratch
+`)},
+		},
+	}
+
+	items, err := b.Build()
+	assert.NoError(t, err)
+	assert.Empty(t, items, "Should not generate a pipeline item if all steps and services are filtered out")
+}
+
 func TestZeroStepsAsMultiPipelineTransitiveDeps(t *testing.T) {
 	t.Parallel()
 

@@ -367,7 +367,20 @@
             "version": "此流水线在该 Woodpecker 版本上执行。",
             "version_header": "Woodpecker 版本",
             "parse_errors": "解析错误",
-            "runtime_errors": "运行时错误"
+            "runtime_errors": "运行时错误",
+            "agent": {
+                "title": "工作流代理",
+                "workflow": "工作流",
+                "agent": "代理",
+                "platform": "平台",
+                "backend": "后端",
+                "labels": "标签",
+                "no_labels": "该代理没有自定义标签",
+                "not_assigned": "尚未为此工作流分配代理",
+                "loading": "正在加载代理信息…",
+                "unavailable": "此工作流没有可用的代理信息",
+                "no_permission": "你没有权限查看此工作流的代理"
+            }
         },
         "pull_requests": "合并请求",
         "settings": {
@@ -501,7 +514,7 @@
                 },
                 "allow_deploy": {
                     "allow": "允许部署",
-                    "desc": "允许成功的流水线进行部署。所有具有推送权限的用户都可以触发这些操作，因此请谨慎使用。"
+                    "desc": "部署可由 Webhook 或任何具有推送权限的用户触发，请谨慎使用。"
                 }
             },
             "not_allowed": "你没有权限访问此仓库的设置",
@@ -564,6 +577,10 @@
             "internal": {
                 "internal": "内部",
                 "desc": "只有 Woodpecker 的登录用户可以看到这个项目。"
+            },
+            "sync": {
+                "sync": "与代码托管平台同步可见性",
+                "desc": "可见性将与代码托管平台上的仓库保持一致。"
             }
         },
         "refresh": "刷新仓库列表",
