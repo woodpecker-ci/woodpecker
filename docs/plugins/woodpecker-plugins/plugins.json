@@ -404,6 +404,11 @@
       "name": "LintLang",
       "docs": "https://raw.githubusercontent.com/hermes-labs-ai/lintlang/main/integrations/woodpecker/docs.md",
       "verified": false
+    },
+    {
+      "name": "Autotouch AI CLI",
+      "docs": "https://raw.githubusercontent.com/Autotouch-AI/autotouch-docker/main/woodpecker/docs.md",
+      "verified": false
     }
   ]
 }
