@@ -22,11 +22,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/urfave/cli/v3"
 	"go.uber.org/multierr"
 
 	"go.woodpecker-ci.org/woodpecker/v3/cli/common"
+	"go.woodpecker-ci.org/woodpecker/v3/cli/output"
 	pipeline_errors "go.woodpecker-ci.org/woodpecker/v3/pipeline/errors"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/builder"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/metadata"
@@ -41,7 +41,7 @@ var Command = &cli.Command{
 	Usage:     "lint a pipeline configuration file",
 	ArgsUsage: "[path/to/.woodpecker.yaml]",
 	Action:    lint,
-	Flags: []cli.Flag{
+	Flags: append([]cli.Flag{common.OutputFlag("tree")},
 		&cli.StringSliceFlag{
 			Sources: cli.EnvVars("WOODPECKER_PLUGINS_PRIVILEGED"),
 			Name:    "plugins-privileged",
@@ -64,7 +64,7 @@ var Command = &cli.Command{
 			Name:    "strict",
 			Usage:   "treat warnings as errors",
 		},
-	},
+	),
 }
 
 func lint(ctx context.Context, c *cli.Command) error {
@@ -106,9 +106,18 @@ func lintDir(_ context.Context, c *cli.Command, dir string) error {
 		issues[file] = multierr.Append(issues[file], err)
 	}
 
-	var errorStrings []string
+	results := make([]lintResult, 0, len(files))
 	for _, file := range files {
-		if err := report(c, path.Base(file), issues[file]); err != nil {
+		results = append(results, lintResult{File: path.Base(file), Err: issues[file]})
+	}
+
+	if err := renderLint(c, results); err != nil {
+		return err
+	}
+
+	var errorStrings []string
+	for _, result := range results {
+		if err := fileError(result.File, result.Err, c.Bool("strict")); err != nil {
 			errorStrings = append(errorStrings, err.Error())
 		}
 	}
@@ -124,7 +133,12 @@ func lintFile(_ context.Context, c *cli.Command, file string) error {
 	if err == nil {
 		err = newLinter(c).Lint([]*linter.WorkflowConfig{config})
 	}
-	return report(c, path.Base(file), err)
+
+	name := path.Base(file)
+	if err := renderLint(c, []lintResult{{File: name, Err: err}}); err != nil {
+		return err
+	}
+	return fileError(name, err, c.Bool("strict"))
 }
 
 // parseFile reads a workflow file and checks its syntax.
@@ -165,14 +179,9 @@ func newLinter(c *cli.Command, opts ...linter.Option) *linter.Linter {
 	}, opts...)...)
 }
 
-// report prints the issues of a file and returns an error if it has errors.
-func report(c *cli.Command, file string, err error) error {
-	if err == nil {
-		_, _ = lipgloss.Fprintln(c.Writer, "✅ "+underline.Render(file)+" is valid")
-		return nil
-	}
-
-	str, err := FormatLintError(file, err, c.Bool("strict"))
-	_, _ = lipgloss.Fprint(c.Writer, str)
-	return err
+// renderLint renders the lint results using the selected output format.
+func renderLint(c *cli.Command, results []lintResult) error {
+	r := output.NewRenderer(c.Writer)
+	r.Register("tree", treeFormatter{strict: c.Bool("strict")})
+	return r.Render(c.String("output"), results, "tree")
 }
