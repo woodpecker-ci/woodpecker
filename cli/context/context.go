@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sort"
 
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v3"
@@ -82,43 +83,36 @@ func listContexts(_ context.Context, c *cli.Command) error {
 		return nil
 	}
 
-	_, outOpt := output.ParseOutputOptions(c.String("output"))
-	out := os.Stdout
-	noHeader := c.Bool("output-no-headers")
-	table := output.NewTable(out)
-
-	// Add custom field mapping
-	table.AddFieldFn("Name", func(obj any) string {
-		c, ok := obj.(config.Context)
-		if !ok {
-			return "???"
-		}
-
-		if contexts.CurrentContext == c.Name {
-			return c.Name + " *"
-		}
-
-		return c.Name
-	})
-	table.AddFieldAlias("ServerURL", "Server URL")
-	table.AddFieldAlias("LogLevel", "Log Level")
-	table.AddFieldAlias("Name", "Name (selected)")
-
-	cols := []string{"Name (selected)", "Server URL"}
-
-	if len(outOpt) > 0 {
-		cols = outOpt
+	names := make([]string, 0, len(contexts.Contexts))
+	for name := range contexts.Contexts {
+		names = append(names, name)
 	}
-	if !noHeader {
-		table.WriteHeader(cols)
-	}
-	for _, c := range contexts.Contexts {
-		if err := table.Write(cols, c); err != nil {
-			return err
-		}
+	sort.Strings(names)
+
+	items := make([]config.Context, 0, len(names))
+	for _, name := range names {
+		items = append(items, contexts.Contexts[name])
 	}
 
-	return table.Flush()
+	r := output.NewRenderer(os.Stdout)
+	r.Register("table", output.NewTableFormatter(
+		[]string{"Name (selected)", "Server URL"},
+		output.WithFieldFn("Name", func(obj any) string {
+			ctx, ok := obj.(config.Context)
+			if !ok {
+				return "???"
+			}
+			if contexts.CurrentContext == ctx.Name {
+				return ctx.Name + " *"
+			}
+			return ctx.Name
+		}),
+		output.WithFieldAlias("ServerURL", "Server URL"),
+		output.WithFieldAlias("LogLevel", "Log Level"),
+		output.WithFieldAlias("Name", "Name (selected)"),
+		output.WithNoHeader(c.Bool("output-no-headers")),
+	))
+	return r.Render(c.String("output"), items, "table", "go-template", "go-format")
 }
 
 func useContext(_ context.Context, c *cli.Command) error {
