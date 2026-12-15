@@ -94,7 +94,7 @@ func (l *Linter) Lint(configs []*WorkflowConfig) error {
 func lintWorkflowDependencies(configs []*WorkflowConfig) error {
 	dependencies := make(map[string]constraint.DependsOn, len(configs))
 	for _, config := range configs {
-		dependencies[config.File] = config.Workflow.DependsOn
+		dependencies[config.File] = append(dependencies[config.File], config.Workflow.DependsOn...)
 	}
 
 	var linterErr error
