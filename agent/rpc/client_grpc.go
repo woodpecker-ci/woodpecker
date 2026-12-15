@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -36,7 +37,10 @@ import (
 
 var (
 	ErrConnectionLost = errors.New("connection to server lost")
-	errNotConnected   = errors.New("grpc: not connected")
+	// ErrAgentDeleted means the server permanently rejected the agent's
+	// credentials (deleted or token revoked); the agent must exit, not retry.
+	ErrAgentDeleted = errors.New("agent deleted or rejected by server")
+	errNotConnected = errors.New("grpc: not connected")
 )
 
 const (
@@ -306,9 +310,13 @@ func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op ba
 		staleToken := c.auth.Token()
 		log.Warn().Msgf("grpc: %s(): access token rejected by server, re-authenticating (attempt %d/%d)", opName, refreshes, maxAuthRefreshes)
 		if rerr := c.auth.RefreshToken(ctx, staleToken); rerr != nil {
-			// Re-auth itself failed (e.g. server briefly unreachable); keep the
-			// error retryable so backoff waits and we try again on the next
-			// iteration, up to maxAuthRefreshes.
+			switch status.Code(rerr) {
+			case codes.Unauthenticated, codes.PermissionDenied, codes.NotFound:
+				log.Error().Err(rerr).Msgf("grpc: %s(): re-authentication rejected by server", opName)
+				return res, backoff.Permanent(fmt.Errorf("%w: %v", ErrAgentDeleted, rerr))
+			}
+			// Re-auth failed transiently (e.g. server unreachable); keep the
+			// error retryable so backoff waits and retries, up to maxAuthRefreshes.
 			log.Error().Err(rerr).Msgf("grpc: %s(): re-authentication failed", opName)
 		}
 		// Return the original (retryable) error so backoff retries the RPC,

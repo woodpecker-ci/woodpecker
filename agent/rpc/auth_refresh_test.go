@@ -142,6 +142,23 @@ func TestWithAuthRefresh(t *testing.T) {
 		assert.Equal(t, 1, fr.refreshCalls())
 	})
 
+	t.Run("permanent refresh rejection surfaces ErrAgentDeleted", func(t *testing.T) {
+		rejected := status.Error(codes.Unauthenticated, "agent not found")
+		fr := &fakeRefresher{token: "token-0", refreshErr: rejected}
+		c := &client{auth: fr}
+
+		op := func() (int, error) { return 0, unauth }
+		wrapped := withAuthRefresh(context.Background(), c, "test", op)
+
+		// The server permanently rejected our credentials, so the RPC must
+		// fail immediately with a fatal error instead of being retried.
+		_, err := wrapped()
+		require.Error(t, err)
+		assert.True(t, isPermanent(err))
+		assert.ErrorIs(t, err, ErrAgentDeleted)
+		assert.Equal(t, 1, fr.refreshCalls())
+	})
+
 	t.Run("passes non-auth errors through untouched", func(t *testing.T) {
 		fr := &fakeRefresher{token: "token-0"}
 		c := &client{auth: fr}
