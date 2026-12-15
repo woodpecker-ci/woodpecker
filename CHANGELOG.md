@@ -23,6 +23,7 @@
 
 ### 📈 Enhancement
 
+- Nicer cli lint output and lint workflow depends_on of a directory [[#7545](https://github.com/woodpecker-ci/woodpecker/pull/7545)]
 - Sort completed pipeline workflows by their execution order [[#7712](https://github.com/woodpecker-ci/woodpecker/pull/7712)]
 - Add a server instance ID [[#7710](https://github.com/woodpecker-ci/woodpecker/pull/7710)]
 - Do not add an empty services stage when all services are filtered out [[#7695](https://github.com/woodpecker-ci/woodpecker/pull/7695)]
