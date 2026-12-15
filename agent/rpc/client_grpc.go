@@ -313,7 +313,7 @@ func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op ba
 			switch status.Code(rerr) {
 			case codes.Unauthenticated, codes.PermissionDenied, codes.NotFound:
 				log.Error().Err(rerr).Msgf("grpc: %s(): re-authentication rejected by server", opName)
-				return res, backoff.Permanent(fmt.Errorf("%w: %v", ErrAgentDeleted, rerr))
+				return res, backoff.Permanent(fmt.Errorf("%w: %w", ErrAgentDeleted, rerr))
 			}
 			// Re-auth failed transiently (e.g. server unreachable); keep the
 			// error retryable so backoff waits and retries, up to maxAuthRefreshes.

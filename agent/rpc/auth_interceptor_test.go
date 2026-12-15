@@ -16,7 +16,11 @@ package rpc
 
 import (
 	"context"
+	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -68,4 +72,66 @@ func TestAuthInterceptorPreservesErrors(t *testing.T) {
 	)
 
 	assert.Equal(t, permissionErr, err)
+}
+
+// TestAuthInterceptorTokenConcurrency exercises Token()/setToken under the race
+// detector to prove access to the stored token is concurrency-safe.
+func TestAuthInterceptorTokenConcurrency(t *testing.T) {
+	interceptor := &AuthInterceptor{accessToken: "initial"}
+
+	var wg sync.WaitGroup
+	var writes int64
+
+	for range 8 {
+		wg.Go(func() {
+			for i := range 1000 {
+				interceptor.setToken(fmt.Sprintf("token-%d", i))
+				atomic.AddInt64(&writes, 1)
+			}
+		})
+	}
+	for range 8 {
+		wg.Go(func() {
+			for range 1000 {
+				_ = interceptor.Token()
+				_ = interceptor.attachToken(t.Context())
+			}
+		})
+	}
+
+	wg.Wait()
+	assert.Equal(t, int64(8000), writes)
+	assert.NotEmpty(t, interceptor.Token())
+}
+
+// TestRefreshTokenDedup proves that concurrent RefreshToken calls sharing the
+// same stale token collapse into a single re-authentication, so a burst of
+// RPCs failing at once does not stampede the auth server.
+func TestRefreshTokenDedup(t *testing.T) {
+	ts := startTestServer(t)
+	ctx := t.Context()
+
+	authConn := ts.dial(t)
+	defer authConn.Close()
+
+	authClient := NewAuthGrpcClient(authConn, "agent-secret", 42)
+	interceptor, err := NewAuthInterceptor(ctx, authClient, time.Hour)
+	require.NoError(t, err)
+
+	stale := interceptor.Token()
+	require.Equal(t, 1, ts.auth.authCalls())
+
+	// Fire many concurrent refreshes that all observed the same stale token.
+	// Exactly one of them should reach the server; the rest see the token has
+	// already changed and skip.
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Go(func() {
+			assert.NoError(t, interceptor.RefreshToken(ctx, stale))
+		})
+	}
+	wg.Wait()
+
+	assert.Equal(t, 2, ts.auth.authCalls(), "concurrent stale refreshes should collapse into one re-auth")
+	assert.NotEqual(t, stale, interceptor.Token())
 }
