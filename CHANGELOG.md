@@ -31,6 +31,7 @@
 
 ### 🐛 Bug Fixes
 
+- Fix logo being cut off on the left side [[#7747](https://github.com/woodpecker-ci/woodpecker/pull/7747)]
 - Return to the requested page after the login [[#7675](https://github.com/woodpecker-ci/woodpecker/pull/7675)]
 - Fix detached docker step failing after removal [[#7535](https://github.com/woodpecker-ci/woodpecker/pull/7535)]
 - Improve mobile layout for step list and log view [[#7646](https://github.com/woodpecker-ci/woodpecker/pull/7646)]
