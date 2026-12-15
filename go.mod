@@ -53,8 +53,8 @@ require (
 	github.com/urfave/cli/v3 v3.15.2
 	github.com/xeipuuv/gojsonschema v1.2.0
 	github.com/yaronf/httpsign v0.7.0
-	github.com/zalando/go-keyring v0.2.8
-	gitlab.com/gitlab-org/api/client-go/v3 v3.65.0
+	github.com/zalando/go-keyring v0.2.9
+	gitlab.com/gitlab-org/api/client-go/v3 v3.67.0
 	go.uber.org/multierr v1.11.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/image v0.49.0
