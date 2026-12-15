@@ -46,7 +46,7 @@ var listCommand = &cli.Command{
 	Name:    "list",
 	Aliases: []string{"ls"},
 	Usage:   "list all contexts",
-	Flags:   common.OutputFlags("table"),
+	Flags:   []cli.Flag{common.OutputFlag("table"), common.NoHeadersFlag()},
 	Action:  listContexts,
 }
 

@@ -29,7 +29,7 @@ var repoShowCmd = &cli.Command{
 	Usage:     "show repository information",
 	ArgsUsage: "<repo-id|repo-full-name>",
 	Action:    Show,
-	Flags:     common.OutputFlags("table"),
+	Flags:     []cli.Flag{common.OutputFlag("table"), common.NoHeadersFlag()},
 }
 
 func Show(ctx context.Context, c *cli.Command) error {
