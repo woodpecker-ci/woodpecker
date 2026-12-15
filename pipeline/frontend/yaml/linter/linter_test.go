@@ -381,3 +381,24 @@ func TestLintWorkflowDependencies(t *testing.T) {
 		})
 	}
 }
+
+func TestLintWorkflowDependenciesDuplicateNames(t *testing.T) {
+	const steps = "when: { event: push }\nsteps: { build: { image: golang } }\n"
+	parse := func(name, data string) *linter.WorkflowConfig {
+		conf, err := yaml.ParseString(data)
+		require.NoError(t, err)
+		return &linter.WorkflowConfig{File: name, RawConfig: data, Workflow: conf}
+	}
+
+	configs := []*linter.WorkflowConfig{
+		parse("build", steps+"depends_on: [a]"),
+		parse("build", steps),
+		parse("a", steps+"depends_on: [build]"),
+	}
+
+	var got []string
+	for _, lerr := range errors.GetPipelineErrors(linter.New(linter.WithWorkflowDependencies()).Lint(configs)) {
+		got = append(got, errors.GetLinterData(lerr).File+": "+lerr.Message)
+	}
+	assert.Contains(t, got, "a: Workflow dependency cycle: a -> build -> a")
+}
