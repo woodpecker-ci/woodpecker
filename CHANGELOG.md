@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-14
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-15
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -43,7 +43,6 @@
 ### 📚 Documentation
 
 - Add woodpecker-clean to awesome list [[#7745](https://github.com/woodpecker-ci/woodpecker/pull/7745)]
-- Lock file maintenance [[#7744](https://github.com/woodpecker-ci/woodpecker/pull/7744)]
 - Document initial Woodpecker admins in the Compose quickstart [[#7662](https://github.com/woodpecker-ci/woodpecker/pull/7662)]
 - Follow the maintained LintLang plugin documentation [[#7739](https://github.com/woodpecker-ci/woodpecker/pull/7739)]
 - Corrected homepage grammar [[#7723](https://github.com/woodpecker-ci/woodpecker/pull/7723)]
@@ -64,6 +63,8 @@
 
 ### 📦️ Dependency
 
+- Update golang-packages [[#7748](https://github.com/woodpecker-ci/woodpecker/pull/7748)]
+- Lock file maintenance [[#7744](https://github.com/woodpecker-ci/woodpecker/pull/7744)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.64.1 [[#7740](https://github.com/woodpecker-ci/woodpecker/pull/7740)]
 - Update dependency golangci/golangci-lint to v2.16.0 [[#7729](https://github.com/woodpecker-ci/woodpecker/pull/7729)]
 - Update dependency vue-i18n to v11.4.29 [[#7730](https://github.com/woodpecker-ci/woodpecker/pull/7730)]
