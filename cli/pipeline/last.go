@@ -29,7 +29,7 @@ var pipelineLastCmd = &cli.Command{
 	Usage:     "show latest pipeline information",
 	ArgsUsage: "<repo-id|repo-full-name>",
 	Action:    pipelineLast,
-	Flags: append(common.OutputFlags("table"), []cli.Flag{
+	Flags: append([]cli.Flag{common.OutputFlag("table"), common.NoHeadersFlag()}, []cli.Flag{
 		&cli.StringFlag{
 			Name:  "branch",
 			Usage: "branch name",

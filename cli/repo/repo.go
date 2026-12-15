@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"text/template"
 
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v3"
@@ -50,96 +49,45 @@ var Command = &cli.Command{
 }
 
 func repoOutput(c *cli.Command, repos []*woodpecker.Repo, fd ...io.Writer) error {
-	outFmt, outOpt := output.ParseOutputOptions(c.String("output"))
-	noHeader := c.Bool("output-no-headers")
-
-	legacyFmt := c.String("format")
-	if legacyFmt != "" {
-		log.Warn().Msgf("the --format flag is deprecated, please use --output instead")
-
-		outFmt = "go-template"
-		outOpt = []string{fmt.Sprintf("{{range . }}%s{{ print \"\\n\" }}{{end}}", legacyFmt)}
-	}
-
-	var out io.Writer
-	out = os.Stdout
+	var out io.Writer = os.Stdout
 	if len(fd) > 0 {
 		out = fd[0]
 	}
 
-	switch outFmt {
-	case "go-template":
-		if len(outOpt) < 1 {
-			return fmt.Errorf("%w: missing template", output.ErrOutputOptionRequired)
-		}
+	spec := c.String("output")
+	if legacyFmt := c.String("format"); legacyFmt != "" {
+		log.Warn().Msgf("the --format flag is deprecated, please use --output instead")
 
-		tmpl, err := template.New("_").Parse(outOpt[0] + "\n")
-		if err != nil {
-			return err
-		}
-		if err := tmpl.Execute(out, repos); err != nil {
-			return err
-		}
-	case "go-format":
-		if len(outOpt) < 1 {
-			return fmt.Errorf("%w: missing template", output.ErrOutputOptionRequired)
-		}
+		spec = fmt.Sprintf("go-template={{range . }}%s{{ print \"\\n\" }}{{end}}", legacyFmt)
+	}
 
-		tmpl, err := template.New("_").Parse(outOpt[0] + "\n")
-		if err != nil {
-			return err
-		}
-		for _, r := range repos {
-			if err := tmpl.Execute(out, r); err != nil {
-				return err
-			}
-		}
-	case "table":
-		fallthrough
-	default:
-		table := output.NewTable(out)
-
-		// Add custom field mapping for nested Trusted fields
-		table.AddFieldFn("TrustedNetwork", func(obj any) string {
+	r := output.NewRenderer(out)
+	r.Register("table", output.NewTableFormatter(
+		[]string{"Full_Name", "Branch", "Forge_URL", "Visibility", "SCM_Private", "Active", "Allow_Pull"},
+		output.WithFieldFn("TrustedNetwork", func(obj any) string {
 			repo, ok := obj.(*woodpecker.Repo)
 			if !ok {
 				return ""
 			}
 			return output.YesNo(repo.Trusted.Network)
-		})
-		table.AddFieldFn("TrustedSecurity", func(obj any) string {
+		}),
+		output.WithFieldFn("TrustedSecurity", func(obj any) string {
 			repo, ok := obj.(*woodpecker.Repo)
 			if !ok {
 				return ""
 			}
 			return output.YesNo(repo.Trusted.Security)
-		})
-		table.AddFieldFn("TrustedVolume", func(obj any) string {
+		}),
+		output.WithFieldFn("TrustedVolume", func(obj any) string {
 			repo, ok := obj.(*woodpecker.Repo)
 			if !ok {
 				return ""
 			}
 			return output.YesNo(repo.Trusted.Volumes)
-		})
-
-		table.AddFieldAlias("Is_Active", "Active")
-		table.AddFieldAlias("Is_SCM_Private", "SCM_Private")
-
-		cols := []string{"Full_Name", "Branch", "Forge_URL", "Visibility", "SCM_Private", "Active", "Allow_Pull"}
-
-		if len(outOpt) > 0 {
-			cols = outOpt
-		}
-		if !noHeader {
-			table.WriteHeader(cols)
-		}
-		for _, resource := range repos {
-			if err := table.Write(cols, resource); err != nil {
-				return err
-			}
-		}
-		table.Flush()
-	}
-
-	return nil
+		}),
+		output.WithFieldAlias("Is_Active", "Active"),
+		output.WithFieldAlias("Is_SCM_Private", "SCM_Private"),
+		output.WithNoHeader(c.Bool("output-no-headers")),
+	))
+	return r.Render(spec, repos, "table", "go-template", "go-format")
 }
