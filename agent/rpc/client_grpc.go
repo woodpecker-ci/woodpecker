@@ -280,13 +280,13 @@ func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op ba
 		refreshes++
 
 		log.Warn().Msgf("grpc: %s(): access token rejected by server, re-authenticating (attempt %d/%d)", opName, refreshes, maxAuthRefreshes)
-		if rerr := c.auth.RefreshToken(ctx, staleToken); rerr != nil {
-			switch status.Code(rerr) {
+		if refreshErr := c.auth.RefreshToken(ctx, staleToken); refreshErr != nil {
+			switch status.Code(refreshErr) {
 			case codes.Unauthenticated, codes.PermissionDenied, codes.NotFound:
-				log.Error().Err(rerr).Msgf("grpc: %s(): re-authentication rejected by server", opName)
-				return res, backoff.Permanent(fmt.Errorf("%w: %w", ErrAgentDeleted, rerr))
+				log.Error().Err(refreshErr).Msgf("grpc: %s(): re-authentication rejected by server", opName)
+				return res, backoff.Permanent(fmt.Errorf("%w: %w", ErrAgentDeleted, refreshErr))
 			}
-			log.Error().Err(rerr).Msgf("grpc: %s(): re-authentication failed", opName)
+			log.Error().Err(refreshErr).Msgf("grpc: %s(): re-authentication failed", opName)
 		}
 		return res, err
 	}
