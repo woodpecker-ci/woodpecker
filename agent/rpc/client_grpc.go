@@ -37,10 +37,8 @@ import (
 
 var (
 	ErrConnectionLost = errors.New("connection to server lost")
-	// ErrAgentDeleted means the server permanently rejected the agent's
-	// credentials (deleted or token revoked); the agent must exit, not retry.
-	ErrAgentDeleted = errors.New("agent deleted or rejected by server")
-	errNotConnected = errors.New("grpc: not connected")
+	ErrAgentDeleted   = errors.New("agent deleted or rejected by server")
+	errNotConnected   = errors.New("grpc: not connected")
 )
 
 const (
@@ -55,23 +53,11 @@ const (
 	// Controls the delay between the CI job generating a log record, and web users receiving it.
 	maxLogFlushPeriod time.Duration = time.Second
 
-	// Maximum number of times a single RPC will re-authenticate and retry after
-	// the server rejects its access token with codes.Unauthenticated. It
-	// prevents an infinite refresh/retry loop when re-authentication does not
-	// resolve the rejection (e.g. a revoked agent secret) — even when
-	// connectionRetryTimeout is infinite.
 	maxAuthRefreshes int = 2
 )
 
-// tokenRefresher lets the RPC client force a re-authentication after the
-// server rejects the current access token (most commonly because it expired).
-// It is implemented by *AuthInterceptor.
 type tokenRefresher interface {
-	// Token returns the access token currently in use.
 	Token() string
-	// RefreshToken re-authenticates and replaces the stored access token.
-	// staleToken is the token the caller last used; if the stored token has
-	// already changed, the refresh is skipped.
 	RefreshToken(ctx context.Context, staleToken string) error
 }
 
@@ -79,10 +65,7 @@ type client struct {
 	client proto.WoodpeckerClient
 	conn   *grpc.ClientConn
 	logs   chan *proto.LogEntry
-	// auth re-authenticates the agent when an RPC fails with
-	// codes.Unauthenticated. It may be nil (e.g. in tests), in which case
-	// Unauthenticated errors are treated as permanent.
-	auth tokenRefresher
+	auth   tokenRefresher
 	// connectionRetryTimeout is how long an RPC may keep failing before it gives up.
 	// Zero means infinite.
 	connectionRetryTimeout time.Duration
@@ -119,8 +102,6 @@ func SetConnectionRetryTimeout(d time.Duration) ClientOption {
 	}
 }
 
-// SetAuthRefresher wires the auth interceptor into the client so that RPCs
-// rejected with codes.Unauthenticated trigger a re-authentication and retry.
 func SetAuthRefresher(a tokenRefresher) ClientOption {
 	return func(c *client) {
 		c.auth = a
@@ -269,22 +250,11 @@ func retryRPC[T any](ctx context.Context, c *client, opName string, op backoff.O
 	return zero, err
 }
 
-// withAuthRefresh wraps an RPC operation so that, when it fails with
-// codes.Unauthenticated (typically an expired access token), the client
-// re-authenticates and lets backoff retry the call. Without this, an expired
-// token would never be replaced on demand and the agent would stay stuck
-// retrying with a dead token (see issue #4144).
-//
-// Re-authentication is attempted at most maxAuthRefreshes times per RPC; once
-// exhausted the error is made permanent so the call returns and the failure
-// surfaces to the caller (and ultimately the agent's supervisor). If no
-// refresher is configured, the wrapper is a no-op and Unauthenticated stays
-// permanent.
+// withAuthRefresh wraps op so that codes.Unauthenticated triggers a re-auth
+// and retry, bounded by maxAuthRefreshes. Without a refresher, Unauthenticated
+// stays permanent.
 func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op backoff.Operation[T]) backoff.Operation[T] {
 	if c.auth == nil {
-		// Without a refresher there is no way to recover from an auth
-		// rejection, so keep codes.Unauthenticated permanent (the behavior
-		// before on-demand refresh existed).
 		return func() (T, error) {
 			res, err := op()
 			if err != nil && status.Code(err) == codes.Unauthenticated {
@@ -296,6 +266,8 @@ func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op ba
 
 	refreshes := 0
 	return func() (T, error) {
+		staleToken := c.auth.Token()
+
 		res, err := op()
 		if err == nil || status.Code(err) != codes.Unauthenticated {
 			return res, err
@@ -307,7 +279,6 @@ func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op ba
 		}
 		refreshes++
 
-		staleToken := c.auth.Token()
 		log.Warn().Msgf("grpc: %s(): access token rejected by server, re-authenticating (attempt %d/%d)", opName, refreshes, maxAuthRefreshes)
 		if rerr := c.auth.RefreshToken(ctx, staleToken); rerr != nil {
 			switch status.Code(rerr) {
@@ -315,12 +286,8 @@ func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op ba
 				log.Error().Err(rerr).Msgf("grpc: %s(): re-authentication rejected by server", opName)
 				return res, backoff.Permanent(fmt.Errorf("%w: %w", ErrAgentDeleted, rerr))
 			}
-			// Re-auth failed transiently (e.g. server unreachable); keep the
-			// error retryable so backoff waits and retries, up to maxAuthRefreshes.
 			log.Error().Err(rerr).Msgf("grpc: %s(): re-authentication failed", opName)
 		}
-		// Return the original (retryable) error so backoff retries the RPC,
-		// this time with the refreshed token attached by the interceptor.
 		return res, err
 	}
 }
@@ -342,9 +309,6 @@ func classifyRPCErr(ctx context.Context, err error) error {
 		}
 		return backoff.Permanent(err)
 	case codes.Unauthenticated:
-		// The access token was rejected, most commonly because it expired.
-		// Keep it retryable so withAuthRefresh can re-authenticate and retry;
-		// the retry count there bounds how long we keep trying.
 		return err
 	case codes.Aborted,
 		codes.DataLoss,

@@ -34,8 +34,6 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
 
-// errAgentNotFound marks a permanent auth failure (agent deleted or token
-// revoked) so the agent can be told to exit instead of retrying.
 var errAgentNotFound = errors.New("agent not found on server")
 
 type WoodpeckerAuthServer struct {

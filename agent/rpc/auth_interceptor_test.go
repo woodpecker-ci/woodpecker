@@ -74,8 +74,7 @@ func TestAuthInterceptorPreservesErrors(t *testing.T) {
 	assert.Equal(t, permissionErr, err)
 }
 
-// TestAuthInterceptorTokenConcurrency exercises Token()/setToken under the race
-// detector to prove access to the stored token is concurrency-safe.
+// TestAuthInterceptorTokenConcurrency exercises Token()/setToken under the race detector.
 func TestAuthInterceptorTokenConcurrency(t *testing.T) {
 	interceptor := &AuthInterceptor{accessToken: "initial"}
 
@@ -104,9 +103,8 @@ func TestAuthInterceptorTokenConcurrency(t *testing.T) {
 	assert.NotEmpty(t, interceptor.Token())
 }
 
-// TestRefreshTokenDedup proves that concurrent RefreshToken calls sharing the
-// same stale token collapse into a single re-authentication, so a burst of
-// RPCs failing at once does not stampede the auth server.
+// TestRefreshTokenDedup proves concurrent RefreshToken calls with the same
+// stale token collapse into a single re-authentication.
 func TestRefreshTokenDedup(t *testing.T) {
 	ts := startTestServer(t)
 	ctx := t.Context()
@@ -121,9 +119,6 @@ func TestRefreshTokenDedup(t *testing.T) {
 	stale := interceptor.Token()
 	require.Equal(t, 1, ts.auth.authCalls())
 
-	// Fire many concurrent refreshes that all observed the same stale token.
-	// Exactly one of them should reach the server; the rest see the token has
-	// already changed and skip.
 	var wg sync.WaitGroup
 	for range 16 {
 		wg.Go(func() {

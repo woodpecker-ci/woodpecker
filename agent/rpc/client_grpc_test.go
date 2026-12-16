@@ -304,8 +304,7 @@ func TestRetryRPCGivesUpAfterWindow(t *testing.T) {
 	}
 }
 
-// fakeRefresher is a test double for the auth interceptor. Each RefreshToken
-// call hands out a new, unique token value.
+// fakeRefresher is a test double for the auth interceptor.
 type fakeRefresher struct {
 	mu         sync.Mutex
 	token      string
@@ -327,7 +326,6 @@ func (f *fakeRefresher) RefreshToken(_ context.Context, staleToken string) error
 	if f.refreshErr != nil {
 		return f.refreshErr
 	}
-	// Mimic the real dedup: only rotate when the caller's token is still current.
 	if staleToken == "" || staleToken == f.token {
 		f.gen++
 		f.token = fmt.Sprintf("token-%d", f.gen)
@@ -363,15 +361,12 @@ func TestWithAuthRefresh(t *testing.T) {
 
 		wrapped := withAuthRefresh(t.Context(), c, "test", op)
 
-		// First invocation hits the expired token, triggers a refresh, and
-		// returns a retryable error so backoff will call us again.
 		_, err := wrapped()
 		require.Error(t, err)
 		assert.Equal(t, codes.Unauthenticated, status.Code(err))
 		assert.False(t, isPermanent(err))
 		assert.Equal(t, 1, fr.refreshCalls())
 
-		// Second invocation succeeds with the refreshed token.
 		res, err := wrapped()
 		require.NoError(t, err)
 		assert.Equal(t, 7, res)
@@ -382,11 +377,10 @@ func TestWithAuthRefresh(t *testing.T) {
 		fr := &fakeRefresher{token: "token-0"}
 		c := &client{auth: fr}
 
-		op := func() (int, error) { return 0, unauth } // never accepted
+		op := func() (int, error) { return 0, unauth }
 
 		wrapped := withAuthRefresh(t.Context(), c, "test", op)
 
-		// The first maxAuthRefreshes failures stay retryable and each refreshes.
 		for i := range maxAuthRefreshes {
 			_, err := wrapped()
 			require.Error(t, err)
@@ -394,8 +388,6 @@ func TestWithAuthRefresh(t *testing.T) {
 		}
 		assert.Equal(t, maxAuthRefreshes, fr.refreshCalls())
 
-		// The next failure exhausts the budget and becomes permanent so the
-		// RPC returns instead of looping forever on a dead token.
 		_, err := wrapped()
 		require.Error(t, err)
 		assert.True(t, isPermanent(err), "should be permanent once refreshes are exhausted")
@@ -409,8 +401,6 @@ func TestWithAuthRefresh(t *testing.T) {
 		op := func() (int, error) { return 0, unauth }
 		wrapped := withAuthRefresh(t.Context(), c, "test", op)
 
-		// A failing refresh must not make the error permanent before the budget
-		// is exhausted — backoff should wait and try again.
 		_, err := wrapped()
 		require.Error(t, err)
 		assert.False(t, isPermanent(err))
@@ -425,8 +415,6 @@ func TestWithAuthRefresh(t *testing.T) {
 		op := func() (int, error) { return 0, unauth }
 		wrapped := withAuthRefresh(t.Context(), c, "test", op)
 
-		// The server permanently rejected our credentials, so the RPC must
-		// fail immediately with a fatal error instead of being retried.
 		_, err := wrapped()
 		require.Error(t, err)
 		assert.True(t, isPermanent(err))
@@ -459,10 +447,7 @@ func TestWithAuthRefresh(t *testing.T) {
 	})
 }
 
-// tokenRegistry records which access tokens the fake server currently accepts.
-// The fake authorizer rejects everything else with codes.Unauthenticated,
-// mirroring how the real server rejects an expired token (see
-// server/rpc/authorizer_test.go for the JWT-level coverage of that rejection).
+// tokenRegistry tracks which access tokens the fake server accepts.
 type tokenRegistry struct {
 	mu    sync.Mutex
 	valid map[string]bool
@@ -484,9 +469,7 @@ func (r *tokenRegistry) isValid(token string) bool {
 	return r.valid[token]
 }
 
-// authorize mimics server/rpc.Authorizer: it lets the Auth endpoint through
-// unauthenticated and rejects any other call whose token is not (or no longer)
-// valid.
+// authorize lets Auth through unauthenticated; rejects calls with invalid tokens.
 func (r *tokenRegistry) authorize(ctx context.Context, fullMethod string) error {
 	if fullMethod == proto.WoodpeckerAuth_Auth_FullMethodName {
 		return nil
@@ -509,10 +492,8 @@ func (r *tokenRegistry) unaryInterceptor(ctx context.Context, req any, info *grp
 	return handler(ctx, req)
 }
 
-// fakeAuthServer hands out access tokens. The first token it issues is never
-// registered as valid, simulating the situation in issue #4144 where the agent
-// ends up holding a dead token; every subsequent token is valid. This lets us
-// assert that the agent re-authenticates and recovers on its own.
+// fakeAuthServer hands out tokens. The first token is never registered as valid,
+// simulating the agent holding a dead token; subsequent tokens are valid.
 type fakeAuthServer struct {
 	proto.UnimplementedWoodpeckerAuthServer
 
@@ -530,7 +511,6 @@ func (s *fakeAuthServer) Auth(_ context.Context, _ *proto.AuthRequest) (*proto.A
 
 	token := fmt.Sprintf("token-%d", s.calls)
 	if s.calls > 1 {
-		// Only tokens issued after the first one are accepted by the server.
 		s.registry.add(token)
 	}
 
@@ -543,8 +523,7 @@ func (s *fakeAuthServer) authCalls() int {
 	return s.calls
 }
 
-// fakeWoodpeckerServer counts how many ReportHealth calls reached it after
-// passing the authorizer (i.e. with a valid token).
+// fakeWoodpeckerServer counts ReportHealth calls that passed the authorizer.
 type fakeWoodpeckerServer struct {
 	proto.UnimplementedWoodpeckerServer
 
@@ -565,8 +544,7 @@ func (s *fakeWoodpeckerServer) healthChecks() int {
 	return s.authedHealthChecks
 }
 
-// testServer is an in-process gRPC server (over bufconn) that wires a fake
-// authorizer in front of a fake Woodpecker service, plus a fake auth service.
+// testServer is an in-process gRPC server over bufconn.
 type testServer struct {
 	auth   *fakeAuthServer
 	wp     *fakeWoodpeckerServer
@@ -609,9 +587,7 @@ func (ts *testServer) dial(t *testing.T, opts ...grpc.DialOption) *grpc.ClientCo
 	return conn
 }
 
-// TestExpiredTokenRecovery is the regression test for issue #4144: an agent that
-// starts out holding a rejected (expired) access token must re-authenticate and
-// retry the failed RPC instead of staying stuck.
+// TestExpiredTokenRecovery is the regression test for issue #4144.
 func TestExpiredTokenRecovery(t *testing.T) {
 	ts := startTestServer(t)
 	ctx := t.Context()
@@ -620,13 +596,9 @@ func TestExpiredTokenRecovery(t *testing.T) {
 	defer authConn.Close()
 
 	authClient := NewAuthGrpcClient(authConn, "agent-secret", 42)
-	// Long refresh interval so the background timer never fires during the
-	// test; recovery must come purely from the on-demand refresh path.
 	interceptor, err := NewAuthInterceptor(ctx, authClient, time.Hour)
 	require.NoError(t, err)
 
-	// The interceptor authenticated once during construction and is now holding
-	// the token the server will reject.
 	require.Equal(t, 1, ts.auth.authCalls())
 	expired := interceptor.Token()
 	require.NotEmpty(t, expired)
@@ -644,14 +616,51 @@ func TestExpiredTokenRecovery(t *testing.T) {
 		SetAuthRefresher(interceptor),
 	)
 
-	// This RPC initially carries the rejected token. The client must
-	// transparently re-authenticate and retry.
 	err = client.ReportHealth(ctx)
-	require.NoError(t, err, "ReportHealth should succeed after re-authentication")
+	require.NoError(t, err)
 
-	// The agent re-authenticated (a second Auth call happened) and replaced the
-	// dead token, and the retried RPC reached the server.
-	assert.GreaterOrEqual(t, ts.auth.authCalls(), 2, "expected a re-authentication")
-	assert.NotEqual(t, expired, interceptor.Token(), "expired token should have been replaced")
-	assert.GreaterOrEqual(t, ts.wp.healthChecks(), 1, "an authenticated ReportHealth should reach the server")
+	assert.GreaterOrEqual(t, ts.auth.authCalls(), 2)
+	assert.NotEqual(t, expired, interceptor.Token())
+	assert.GreaterOrEqual(t, ts.wp.healthChecks(), 1)
+}
+
+// TestWithAuthRefreshConcurrentDedup proves concurrent stale RPCs collapse into one re-auth.
+func TestWithAuthRefreshConcurrentDedup(t *testing.T) {
+	ts := startTestServer(t)
+	ctx := t.Context()
+
+	authConn := ts.dial(t)
+	defer authConn.Close()
+
+	authClient := NewAuthGrpcClient(authConn, "agent-secret", 42)
+	interceptor, err := NewAuthInterceptor(ctx, authClient, time.Hour)
+	require.NoError(t, err)
+	require.Equal(t, 1, ts.auth.authCalls())
+
+	c := &client{auth: interceptor}
+
+	const callers = 16
+	var entered sync.WaitGroup
+	var done sync.WaitGroup
+	start := make(chan struct{})
+
+	for range callers {
+		entered.Add(1)
+		done.Go(func() {
+			wrapped := withAuthRefresh(ctx, c, "test", func() (struct{}, error) {
+				entered.Done()
+				<-start
+				return struct{}{}, status.Error(codes.Unauthenticated, "expired")
+			})
+
+			_, err := wrapped()
+			assert.Error(t, err)
+		})
+	}
+
+	entered.Wait()
+	close(start)
+	done.Wait()
+
+	assert.Equal(t, 2, ts.auth.authCalls(), "concurrent stale RPCs should collapse into one re-auth")
 }
