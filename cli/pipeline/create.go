@@ -40,6 +40,10 @@ var pipelineCreateCmd = &cli.Command{
 			Name:  "workflow",
 			Usage: "only run this workflow and the workflows it hard depends on",
 		},
+		&cli.StringFlag{
+			Name:  "message",
+			Usage: "pipeline message",
+		},
 		&cli.StringSliceFlag{
 			Name:  "var",
 			Usage: "key=value",
@@ -75,6 +79,7 @@ func pipelineCreate(ctx context.Context, c *cli.Command) error {
 		Branch:    branch,
 		Variables: variables,
 		Workflow:  c.String("workflow"),
+		Message:   c.String("message"),
 	}
 
 	pipeline, err := client.PipelineCreate(repoID, options)
