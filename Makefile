@@ -1,7 +1,7 @@
 # renovate: datasource=github-releases depName=mvdan/gofumpt
 GOFUMPT_VERSION := v0.12.0
 # renovate: datasource=github-releases depName=golangci/golangci-lint
-GOLANGCI_LINT_VERSION := v2.15.0
+GOLANGCI_LINT_VERSION := v2.16.0
 # renovate: datasource=docker depName=docker.io/techknowlogick/xgo
 XGO_VERSION := go-1.27.x
 
@@ -42,7 +42,14 @@ TAGS ?=
 LDFLAGS := -X go.woodpecker-ci.org/woodpecker/v3/version.Version=${VERSION}
 STATIC_BUILD ?= true
 ifeq ($(STATIC_BUILD),true)
-	LDFLAGS := -s -w -extldflags "-static" $(LDFLAGS)
+	# On FreeBSD, signbit() resolves to libm's __signbit, which a static link does not
+	# pull in automatically (SQLite >= 3.55.0 uses signbit()).
+	ifeq ($(TARGETOS),freebsd)
+		EXT_LD_FLAGS := -static -lm
+	else
+		EXT_LD_FLAGS := -static
+	endif
+	LDFLAGS := -s -w -extldflags "$(EXT_LD_FLAGS)" $(LDFLAGS)
 endif
 # only forwarded on server and agent and cli compilation
 CGO_ENABLED ?= 1

@@ -377,27 +377,32 @@
     },
     {
       "name": "ESLint",
-      "docs": "https://codeberg.org/adamlui/drone-eslint/raw/branch/main/docs/woodpecker/README.md",
+      "docs": "https://codeberg.org/KudoCI/drone-eslint/raw/branch/main/docs/woodpecker/README.md",
       "verified": false
     },
     {
       "name": "Oxlint",
-      "docs": "https://codeberg.org/adamlui/drone-oxlint/raw/branch/main/docs/woodpecker/README.md",
+      "docs": "https://codeberg.org/KudoCI/drone-oxlint/raw/branch/main/docs/woodpecker/README.md",
       "verified": false
     },
     {
       "name": "Ruff",
-      "docs": "https://codeberg.org/adamlui/drone-ruff/raw/branch/main/docs/woodpecker/README.md",
+      "docs": "https://codeberg.org/KudoCI/drone-ruff/raw/branch/main/docs/woodpecker/README.md",
       "verified": false
     },
     {
       "name": "yamllint",
-      "docs": "https://codeberg.org/adamlui/drone-yamllint/raw/branch/main/docs/woodpecker/README.md",
+      "docs": "https://codeberg.org/KudoCI/drone-yamllint/raw/branch/main/docs/woodpecker/README.md",
       "verified": false
     },
     {
       "name": "Shrinkbot",
-      "docs": "https://codeberg.org/shrinkbot/drone/raw/branch/main/docs/woodpecker/README.md",
+      "docs": "https://codeberg.org/KudoCI/drone-shrinkbot/raw/branch/main/docs/woodpecker/README.md",
+      "verified": false
+    },
+    {
+      "name": "LintLang",
+      "docs": "https://raw.githubusercontent.com/hermes-labs-ai/lintlang/main/integrations/woodpecker/docs.md",
       "verified": false
     }
   ]

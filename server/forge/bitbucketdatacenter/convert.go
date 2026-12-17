@@ -66,7 +66,7 @@ func convertRepo(from *bitbucket.Repository, perm *model.Perm, branch string) *m
 		Name:          from.Slug,
 		Owner:         from.Project.Key,
 		Branch:        branch,
-		IsSCMPrivate:  true, // Since we have to use Netrc it has to always be private :/ TODO: Is this really true?
+		IsSCMPrivate:  !from.Public,
 		Visibility:    visibility,
 		FullName:      fmt.Sprintf("%s/%s", from.Project.Key, from.Slug),
 		Perm:          perm,

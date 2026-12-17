@@ -12,7 +12,7 @@ repos:
       - id: trailing-whitespace
         exclude: ^docs/versioned_docs/.+/40-cli/90-reference.md$
   - repo: https://github.com/golangci/golangci-lint
-    rev: v2.15.0
+    rev: v2.16.0
     hooks:
       - id: golangci-lint
   - repo: https://github.com/igorshubovych/markdownlint-cli
@@ -27,7 +27,7 @@ repos:
       - id: checkmake
         exclude: '^docker/Dockerfile.make$' # actually a Dockerfile and not a makefile
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.15.1
+    rev: v2.16.1
     hooks:
       - id: hadolint
   - repo: https://github.com/rbubley/mirrors-prettier
