@@ -900,15 +900,15 @@ func TestFifoConcurrencySlots(t *testing.T) {
 			task:    "early",
 		},
 		{
-			name:    "name breaks a creation tie",
-			pending: []*model.Task{member("b", 1, 5, 1), member("a", 2, 5, 1)},
-			task:    "a",
+			name:    "pipeline ID breaks a creation tie",
+			pending: []*model.Task{member("a", 2, 5, 1), member("b", 1, 5, 1)},
+			task:    "b",
 		},
 		{
-			name: "equal order does not reserve the slot",
+			name: "same pipeline with equal creation time does not reserve the slot",
 			pending: []*model.Task{
 				{ID: "x", Name: "deploy", PipelineID: 1, Created: 5, ConcurrencyGroup: "deploy", ConcurrencyLimit: 1},
-				{ID: "y", Name: "deploy", PipelineID: 2, Created: 5, ConcurrencyGroup: "deploy", ConcurrencyLimit: 1},
+				{ID: "y", Name: "deploy", PipelineID: 1, Created: 5, ConcurrencyGroup: "deploy", ConcurrencyLimit: 1},
 			},
 			task: "x",
 		},
@@ -959,6 +959,22 @@ func TestFifoConcurrencySlots(t *testing.T) {
 			task, _ := element.Value.(*model.Task)
 			assert.Equal(t, tt.task, task.ID)
 		})
+	}
+}
+
+func TestFifoTiedPipelines(t *testing.T) {
+	ctx, cancel, q := setupTestQueue(t)
+	defer cancel(nil)
+
+	ctx, stop := context.WithTimeout(ctx, 3*time.Second)
+	defer stop()
+	ready, waiting := tiedPipelineTasks(false)
+	require.NoError(t, q.PushAtOnce(ctx, append(waiting, ready...)))
+	for _, id := range []string{"1", "2", "3", "4"} {
+		task, err := q.Poll(ctx, 1, filterFnTrue)
+		require.NoError(t, err)
+		require.Equal(t, id, task.ID)
+		require.NoError(t, q.Done(ctx, task.ID, model.StatusSuccess))
 	}
 }
 
@@ -1162,25 +1178,18 @@ func TestFifoConcurrency(t *testing.T) {
 		waitForProcess()
 	})
 
-	t.Run("task ordering uses Created with name tiebreak", func(t *testing.T) {
-		// earlier Created sorts first, regardless of ID.
-		assert.True(t, taskOrderLess(
-			&model.Task{ID: "999", Created: 100},
-			&model.Task{ID: "1", Created: 200},
-		))
-		assert.False(t, taskOrderLess(
-			&model.Task{ID: "1", Created: 200},
-			&model.Task{ID: "999", Created: 100},
-		))
-		// equal Created falls back to the workflow name, alphabetically.
-		assert.True(t, taskOrderLess(
-			&model.Task{ID: "2", Created: 100, Name: "alpha"},
-			&model.Task{ID: "1", Created: 100, Name: "beta"},
-		))
-		assert.False(t, taskOrderLess(
-			&model.Task{ID: "1", Created: 100, Name: "beta"},
-			&model.Task{ID: "2", Created: 100, Name: "alpha"},
-		))
+	t.Run("task ordering uses Created with pipeline ID tiebreak", func(t *testing.T) {
+		a := &model.Task{ID: "999", PipelineID: 2, Created: 100, Name: "alpha"}
+		b := &model.Task{ID: "1", PipelineID: 1, Created: 200, Name: "beta"}
+		assert.True(t, taskOrderLess(a, b))
+		assert.False(t, taskOrderLess(b, a))
+
+		b.Created = a.Created
+		assert.True(t, taskOrderLess(b, a))
+		assert.False(t, taskOrderLess(a, b))
+
+		b.PipelineID = a.PipelineID
+		assert.Zero(t, taskOrderCompare(a, b))
 	})
 }
 

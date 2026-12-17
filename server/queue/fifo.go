@@ -401,16 +401,14 @@ func (q *fifo) assignToWorker(concurrency *concurrencyIndex) (*list.Element, *wo
 	return nil, nil
 }
 
-// taskOrderLess reports whether task a was instantiated before task b. Ordering
-// is by the Created timestamp (the pipeline creation time), with the workflow
-// name as a deterministic tiebreaker for tasks created within the same second.
-// The task ID is intentionally not used for ordering.
+// taskOrderLess reports whether task a's pipeline precedes task b's pipeline.
 func taskOrderLess(a, b *model.Task) bool {
 	return taskOrderCompare(a, b) < 0
 }
 
+// taskOrderCompare orders tasks by pipeline creation time, breaking ties by pipeline ID.
 func taskOrderCompare(a, b *model.Task) int {
-	return cmp.Or(cmp.Compare(a.Created, b.Created), cmp.Compare(a.Name, b.Name))
+	return cmp.Or(cmp.Compare(a.Created, b.Created), cmp.Compare(a.PipelineID, b.PipelineID))
 }
 
 func (q *fifo) resubmitExpiredPipelines() {
