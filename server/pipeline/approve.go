@@ -49,7 +49,7 @@ func Approve(ctx context.Context, store store.Store, currentPipeline *model.Pipe
 	}
 	var yamls []*forge_types.FileMeta
 	for _, y := range configs {
-		yamls = append(yamls, &forge_types.FileMeta{Data: y.Data, Name: y.Name})
+		yamls = append(yamls, &forge_types.FileMeta{Data: y.Data, Name: y.Filename})
 	}
 
 	// Release the gate before building workflows: saveWorkflowsFromPipelineBuilder
