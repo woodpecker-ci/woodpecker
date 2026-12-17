@@ -1702,3 +1702,28 @@ func TestSelectedWorkflowInvalidConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestConcurrencyPerAgent(t *testing.T) {
+	t.Parallel()
+
+	m := &testMetadata{pipelineEvent: "push"}
+	b := PipelineBuilder{
+		GetWorkflowMetadata: m.GetWorkflowMetadata,
+		RepoTrusted:         &metadata.TrustedConfiguration{},
+		Yamls: []*YamlFile{{Data: []byte(`
+when:
+  event: push
+concurrency:
+  per_agent: 2
+steps:
+  - name: build
+    image: alpine
+    commands:
+      - echo building
+`)}},
+	}
+	items, err := b.Build()
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	assert.Equal(t, 2, items[0].ConcurrencyPerAgent)
+}

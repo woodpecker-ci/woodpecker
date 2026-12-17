@@ -37,6 +37,9 @@ type Task struct {
 	// ConcurrencyLimit is the maximum number of tasks sharing the same
 	// ConcurrencyGroup that may run at once. A value <= 0 means unlimited.
 	ConcurrencyLimit int `json:"concurrency_limit" xorm:"NOT NULL DEFAULT 0 'concurrency_limit'"`
+	// ConcurrencyPerAgent limits tasks sharing the same ConcurrencyGroup
+	// on one agent. A value <= 0 means unlimited.
+	ConcurrencyPerAgent int `json:"concurrency_per_agent" xorm:"NOT NULL DEFAULT 0 'concurrency_per_agent'"`
 	// ConcurrencyGroup identifies tasks that are limited against each other.
 	// It is empty when no concurrency limit applies.
 	ConcurrencyGroup string `json:"concurrency_group" xorm:"'concurrency_group'"`

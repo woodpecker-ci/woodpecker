@@ -27,8 +27,9 @@ import (
 // running slots and earlier queued tasks without scanning the queue again for each
 // candidate. Only starts mutate the index; other queue changes happen next tick.
 type concurrencyIndex struct {
-	queue *fifo
-	slots map[*model.Task]concurrencySlot
+	queue    *fifo
+	perAgent map[string]map[int64]int
+	slots    map[*model.Task]concurrencySlot
 }
 
 type concurrencySlot struct {
@@ -170,8 +171,37 @@ func (index *concurrencyIndex) canRun(task *model.Task) bool {
 	return slot.group.running+ahead < task.ConcurrencyLimit
 }
 
-// start updates both indexes before the next assignment in the same tick.
+// agentCounts returns the running tasks of a group per agent. It snapshots the
+// running tasks on first use, which includes earlier starts in this tick. The
+// result is nil while the group has nothing running.
+func (index *concurrencyIndex) agentCounts(group string) map[int64]int {
+	if index.perAgent == nil {
+		index.perAgent = make(map[string]map[int64]int)
+		for _, running := range index.queue.running {
+			index.countAgent(running.item)
+		}
+	}
+	return index.perAgent[group]
+}
+
+func (index *concurrencyIndex) countAgent(task *model.Task) {
+	group := task.ConcurrencyGroup
+	if group == "" {
+		return
+	}
+	counts := index.perAgent[group]
+	if counts == nil {
+		counts = make(map[int64]int)
+		index.perAgent[group] = counts
+	}
+	counts[task.AgentID]++
+}
+
+// start updates the indexes before the next assignment in the same tick.
 func (index *concurrencyIndex) start(task *model.Task) {
+	if index.perAgent != nil {
+		index.countAgent(task)
+	}
 	if slot, ok := index.slots[task]; ok {
 		slot.group.queued.remove(slot.position)
 		slot.pipeline.queued.remove(slot.pipelinePosition)

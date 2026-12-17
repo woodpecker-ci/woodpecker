@@ -1646,3 +1646,92 @@ func findTaskByAgent(tasks map[string]int64, agentID int64) string {
 	}
 	return ""
 }
+
+func TestFifoPerAgentSameTick(t *testing.T) {
+	ctx, cancel, q := setupTestQueue(t)
+	var polls sync.WaitGroup
+	defer polls.Wait()
+	defer cancel(nil)
+
+	q.Pause()
+	require.NoError(t, q.PushAtOnce(ctx, []*model.Task{
+		{ID: "a", ConcurrencyGroup: "build", ConcurrencyPerAgent: 1},
+		{ID: "b", ConcurrencyGroup: "build", ConcurrencyPerAgent: 1},
+		{ID: "c", ConcurrencyGroup: "build", ConcurrencyPerAgent: 1},
+	}))
+	for _, agentID := range []int64{1, 1, 2} {
+		polls.Go(func() {
+			_, _ = q.Poll(ctx, agentID, filterFnTrue)
+		})
+	}
+	require.Eventually(t, func() bool {
+		return q.Info(ctx).Stats.Workers == 3
+	}, 3*time.Second, 10*time.Millisecond)
+	q.Resume()
+	require.Eventually(t, func() bool {
+		return q.Info(ctx).Stats.Running >= 2
+	}, 3*time.Second, 10*time.Millisecond)
+
+	info := q.Info(ctx)
+	require.Len(t, info.Running, 2)
+	require.ElementsMatch(t, []int64{1, 2}, []int64{info.Running[0].AgentID, info.Running[1].AgentID})
+	require.Len(t, info.Pending, 1)
+	require.Equal(t, 1, info.Stats.Workers)
+}
+
+func TestFifoPerAgentRelease(t *testing.T) {
+	for _, reason := range []string{"cancel", "lease expiry"} {
+		t.Run(reason, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+			defer cancel()
+			q, _ := NewMemoryQueue(ctx, 0).(*fifo)
+			first := &model.Task{ID: "first", ConcurrencyGroup: "build", ConcurrencyPerAgent: 1}
+			next := &model.Task{ID: "next", ConcurrencyGroup: "build", ConcurrencyPerAgent: 1}
+			require.NoError(t, q.PushAtOnce(ctx, []*model.Task{first, next}))
+			task, err := q.Poll(ctx, 1, filterFnTrue)
+			require.NoError(t, err)
+			require.Same(t, first, task)
+
+			blocked, stop := context.WithTimeout(ctx, 2*processTimeInterval)
+			_, err = q.Poll(blocked, 1, filterFnTrue)
+			stop()
+			require.ErrorIs(t, err, context.DeadlineExceeded)
+
+			if reason == "cancel" {
+				require.NoError(t, q.ErrorAtOnce(ctx, []string{first.ID}, ErrCancel))
+			} else {
+				q.Lock()
+				q.running[first.ID].deadline = time.Time{}
+				q.Unlock()
+			}
+			task, err = q.Poll(ctx, 1, onlyTask(next))
+			require.NoError(t, err)
+			require.Same(t, next, task)
+			if reason == "lease expiry" {
+				require.Equal(t, []*model.Task{first}, q.Info(ctx).Pending)
+			}
+		})
+	}
+}
+
+func TestFifoPerAgentRestore(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	s := newTestStore(t)
+	tasks := createTasks(t, s, "running", "pending")
+	tasks["running"].AgentID = 1
+	for _, task := range tasks {
+		task.ConcurrencyGroup = "build"
+		task.ConcurrencyPerAgent = 1
+		require.NoError(t, s.TaskInsert(task))
+	}
+	q := WithTaskStore(ctx, NewMemoryQueue(ctx, 0), s)
+	blocked, stop := context.WithTimeout(ctx, 2*processTimeInterval)
+	_, err := q.Poll(blocked, 1, filterFnTrue)
+	stop()
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	task, err := q.Poll(ctx, 2, filterFnTrue)
+	require.NoError(t, err)
+	require.Equal(t, tasks["pending"].ID, task.ID)
+	require.Equal(t, int64(2), task.AgentID)
+}

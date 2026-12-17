@@ -43,6 +43,26 @@ func TestUnmarshalConcurrency(t *testing.T) {
 			expected: Concurrency{Limit: 1},
 		},
 		{
+			name:     "per-agent limit only",
+			yaml:     "concurrency: {per_agent: 2}",
+			expected: Concurrency{PerAgent: 2},
+		},
+		{
+			name:     "both limits with group",
+			yaml:     "concurrency: {limit: 2, per_agent: 1, group: deploy}",
+			expected: Concurrency{Limit: 2, PerAgent: 1, Group: "deploy"},
+		},
+		{
+			name:     "disabled per-agent limit",
+			yaml:     "concurrency: {per_agent: 0}",
+			expected: Concurrency{},
+		},
+		{
+			name:     "negative per-agent limit",
+			yaml:     "concurrency: {per_agent: -1}",
+			expected: Concurrency{PerAgent: -1},
+		},
+		{
 			name:     "full form with group only",
 			yaml:     "concurrency:\n  group: deploy",
 			expected: Concurrency{Group: "deploy"},
@@ -61,9 +81,18 @@ func TestUnmarshalConcurrency(t *testing.T) {
 	}
 }
 
+func TestUnmarshalConcurrencyShorthandResetsFields(t *testing.T) {
+	c := Concurrency{Group: "deploy", PerAgent: 1}
+	assert.NoError(t, yaml.Unmarshal([]byte("2"), &c))
+	assert.Equal(t, Concurrency{Limit: 2}, c)
+}
+
 func TestUnmarshalConcurrencyError(t *testing.T) {
 	var parsed struct {
 		Concurrency Concurrency `yaml:"concurrency"`
+	}
+	for _, input := range []string{"concurrency: {per_agent: invalid}", "concurrency: {per_agent: {}}"} {
+		assert.Error(t, yaml.Unmarshal([]byte(input), &parsed))
 	}
 	// a sequence is neither a valid shorthand int nor a valid object.
 	err := yaml.Unmarshal([]byte("concurrency:\n  - invalid"), &parsed)
@@ -80,6 +109,8 @@ func TestConcurrencyIsZero(t *testing.T) {
 		{name: "empty", concurrency: Concurrency{}, expected: true},
 		{name: "disabled limit", concurrency: Concurrency{Limit: 0}, expected: true},
 		{name: "negative limit", concurrency: Concurrency{Limit: -1}, expected: true},
+		{name: "negative per-agent limit", concurrency: Concurrency{PerAgent: -1}, expected: true},
+		{name: "with per-agent limit", concurrency: Concurrency{PerAgent: 1}, expected: false},
 		{name: "with limit", concurrency: Concurrency{Limit: 1}, expected: false},
 		{name: "with group only", concurrency: Concurrency{Group: "deploy"}, expected: false},
 	}
@@ -99,6 +130,13 @@ func TestMarshalConcurrencyOmitsZero(t *testing.T) {
 	assert.NoError(t, err)
 	// IsZero makes an unset concurrency omitted from the output.
 	assert.NotContains(t, string(out), "concurrency")
+}
+
+func TestMarshalConcurrencyPerAgent(t *testing.T) {
+	parsed := Workflow{Concurrency: Concurrency{PerAgent: 1}}
+	out, err := yaml.Marshal(parsed)
+	assert.NoError(t, err)
+	assert.Contains(t, string(out), "per_agent: 1")
 }
 
 func TestMarshalConcurrency(t *testing.T) {
@@ -145,6 +183,9 @@ func TestConcurrencyRoundTrip(t *testing.T) {
 		wantShorthand bool
 	}{
 		{name: "limit only", concurrency: Concurrency{Limit: 3}, wantShorthand: true},
+		{name: "per-agent only", concurrency: Concurrency{PerAgent: 1}},
+		{name: "both limits", concurrency: Concurrency{Limit: 3, PerAgent: 1}},
+		{name: "both limits and group", concurrency: Concurrency{Limit: 3, PerAgent: 1, Group: "deploy"}},
 		{name: "limit and group", concurrency: Concurrency{Limit: 2, Group: "deploy"}, wantShorthand: false},
 		{name: "group only", concurrency: Concurrency{Group: "deploy"}, wantShorthand: false},
 	}
@@ -158,10 +199,13 @@ func TestConcurrencyRoundTrip(t *testing.T) {
 			out, err := yaml.Marshal(wrapper{tt.concurrency})
 			assert.NoError(t, err)
 
-			if tt.wantShorthand {
+			switch {
+			case tt.wantShorthand:
 				assert.NotContains(t, string(out), "limit:", "expected shorthand, got object form")
 				assert.NotContains(t, string(out), "group:")
-			} else {
+			case tt.concurrency.PerAgent > 0:
+				assert.Contains(t, string(out), "per_agent:")
+			default:
 				assert.Contains(t, string(out), "group:")
 			}
 

@@ -290,8 +290,8 @@ func (q *fifo) process() {
 		concurrency := &concurrencyIndex{queue: q}
 		for pending, worker := q.assignToWorker(concurrency); pending != nil && worker != nil; pending, worker = q.assignToWorker(concurrency) {
 			task, _ := pending.Value.(*model.Task)
-			concurrency.start(task)
 			task.AgentID = worker.agentID
+			concurrency.start(task)
 			delete(q.workers, worker)
 			q.pending.Remove(pending)
 			q.running[task.ID] = &entry{
@@ -381,7 +381,16 @@ func (q *fifo) assignToWorker(concurrency *concurrencyIndex) (*list.Element, *wo
 			continue
 		}
 
+		var agentCounts map[int64]int
+		capped := task.ConcurrencyPerAgent > 0 && task.ConcurrencyGroup != ""
+		if capped {
+			agentCounts = concurrency.agentCounts(task.ConcurrencyGroup)
+		}
 		for worker := range q.workers {
+			// Skip agents that already run their per-agent share of this group.
+			if capped && agentCounts[worker.agentID] >= task.ConcurrencyPerAgent {
+				continue
+			}
 			matched, score := worker.filter(task)
 			if matched && score > bestScore {
 				bestWorker = worker

@@ -821,7 +821,7 @@ depends_on:
 
 ## `concurrency`
 
-By default, workflows run in parallel. See the [Concurrency section](./25-workflows.md#concurrency) for instructions on how to limit parallel execution of workflows.
+By default, workflows run in parallel. See the [Concurrency section](./25-workflows.md#concurrency) for instructions on how to limit parallel execution of workflows, across all agents or on each agent.
 
 ## Advanced network options for steps
 
