@@ -17,16 +17,30 @@
 package scenarios
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"go.woodpecker-ci.org/woodpecker/v3/e2e/setup"
+	"go.woodpecker-ci.org/woodpecker/v3/server/api"
+	"go.woodpecker-ci.org/woodpecker/v3/server/forge/gitea"
 	forge_types "go.woodpecker-ci.org/woodpecker/v3/server/forge/types"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/pipeline"
+	"go.woodpecker-ci.org/woodpecker/v3/server/store"
+	"go.woodpecker-ci.org/woodpecker/v3/shared/token"
 )
 
 // cancelPipelineYAML has one long-sleeping step followed by one that must
@@ -107,4 +121,89 @@ func TestCancelRunningPipeline(t *testing.T) {
 		step := setup.WaitForStep(t, env.Store, finished, "after-cancel")
 		assert.Equal(t, model.StatusCanceled, step.State)
 	})
+}
+
+func TestSameCommitPullRequestWebhooksDoNotSupersede(t *testing.T) {
+	env := setup.StartServer(t.Context(), t, []*forge_types.FileMeta{
+		{Name: ".woodpecker.yaml", Data: cancelPipelineYAML},
+	})
+	repo := env.Fixtures.Repo
+	repo.CancelPreviousPipelineEvents = []model.WebhookEvent{model.EventPush, model.EventPull}
+	repo.WebhookSecret = "test-hook-secret"
+	require.NoError(t, env.Store.UpdateRepo(repo))
+	owner := env.Fixtures.Owner
+	owner.AccessToken = "test-access-token"
+	owner.Expiry = time.Now().Add(time.Hour).Unix()
+	require.NoError(t, env.Store.UpdateUser(owner))
+
+	// Use the real Gitea adapter for webhook parsing and a local stand-in for its files API.
+	giteaAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/repos/test-owner/test-repo/pulls/1/files" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	t.Cleanup(giteaAPI.Close)
+	adapter, err := gitea.New(repo.ForgeID, gitea.Opts{URL: giteaAPI.URL})
+	require.NoError(t, err)
+	env.Forge.EXPECT().Hook(mock.Anything, mock.Anything, repo.WebhookSecret).RunAndReturn(adapter.Hook).Times(3)
+
+	hookToken := token.New(token.HookToken)
+	hookToken.Set("repo-forge-remote-id", string(repo.ForgeRemoteID))
+	hookToken.Set("forge-id", fmt.Sprint(repo.ForgeID))
+	signedToken, err := hookToken.Sign(repo.WebhookSecret)
+	require.NoError(t, err)
+
+	deliver := func(eventType, action, commit string) model.Pipeline {
+		t.Helper()
+		body := fmt.Sprintf(`{
+			"action": %q, "number": 1,
+			"pull_request": {"title": "Test PR", "user": {"login": "test-owner"},
+				"head": {"ref": "feature", "sha": %q}, "base": {"ref": "main"}},
+			"repository": {"id": 1, "name": "test-repo", "full_name": "test-owner/test-repo",
+				"owner": {"login": "test-owner"}, "default_branch": "main"},
+			"sender": {"login": "test-owner"}
+		}`, action, commit)
+		mac := hmac.New(sha256.New, []byte(repo.WebhookSecret))
+		_, _ = mac.Write([]byte(body))
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		store.ToContext(c, env.Store)
+		c.Request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/hook", strings.NewReader(body))
+		c.Request.Header.Set("Authorization", "Bearer "+signedToken)
+		c.Request.Header.Set("X-Gitea-Event", "pull_request")
+		c.Request.Header.Set("X-Gitea-Event-Type", eventType)
+		c.Request.Header.Set("X-Gitea-Signature", hex.EncodeToString(mac.Sum(nil)))
+		api.PostHook(c)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var created model.Pipeline
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
+		require.Equal(t, model.EventPull, created.Event)
+		require.Equal(t, "refs/pull/1/head", created.Ref)
+		require.Equal(t, "feature:main", created.Refspec)
+		require.Equal(t, commit, created.Commit)
+		return created
+	}
+
+	// Without an agent, both runs stay active without depending on delivery timing.
+	opened := deliver("pull_request", "opened", "0d1a26e67d8f5eaf1f6ba5c57fc3c7d91ac0fd1c")
+	synced := deliver("pull_request_sync", "synchronized", opened.Commit)
+	require.Greater(t, synced.Number, opened.Number)
+	for _, id := range []int64{opened.ID, synced.ID} {
+		active, err := env.Store.GetPipeline(id)
+		require.NoError(t, err)
+		assert.Equal(t, model.StatusPending, active.Status, "same-commit webhook must leave pipeline #%d pending", active.Number)
+		assert.Nil(t, active.CancelInfo)
+	}
+
+	updated := deliver("pull_request_sync", "synchronized", "9353195a19e45482665306e466c832c46560532d")
+	assert.Equal(t, model.StatusPending, updated.Status)
+	for _, id := range []int64{opened.ID, synced.ID} {
+		old, err := env.Store.GetPipeline(id)
+		require.NoError(t, err)
+		assert.Equal(t, model.StatusCanceled, old.Status)
+		assert.Equal(t, &model.CancelInfo{SupersededBy: updated.Number}, old.CancelInfo)
+	}
 }
