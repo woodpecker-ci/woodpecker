@@ -4921,6 +4921,9 @@ const docTemplate = `{
                         "type": "integer"
                     }
                 },
+                "filename": {
+                    "type": "string"
+                },
                 "hash": {
                     "type": "string"
                 },
