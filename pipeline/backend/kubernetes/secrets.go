@@ -286,7 +286,7 @@ func startRegistrySecret(ctx context.Context, engine *kube, step *types.Step) er
 		return err
 	}
 	log.Trace().Msgf("creating secret: %s", secret.Name)
-	_, err = engine.client.CoreV1().Secrets(engine.config.GetNamespace(step.OrgID)).Create(ctx, secret, kube_meta_v1.CreateOptions{})
+	_, err = createWithQuotaRetry(ctx, engine.client.CoreV1().Secrets(engine.config.GetNamespace(step.OrgID)).Create, secret)
 	if err != nil {
 		return err
 	}
@@ -317,7 +317,7 @@ func startStepSecret(ctx context.Context, e *kube, step *types.Step) error {
 		return err
 	}
 	log.Trace().Msgf("creating secret: %s", secret.Name)
-	_, err = e.client.CoreV1().Secrets(e.config.GetNamespace(step.OrgID)).Create(ctx, secret, kube_meta_v1.CreateOptions{})
+	_, err = createWithQuotaRetry(ctx, e.client.CoreV1().Secrets(e.config.GetNamespace(step.OrgID)).Create, secret)
 	if err != nil {
 		return err
 	}
