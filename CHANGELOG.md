@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @RyoKusnadi, @aloneangel45, @amalsaidov, @arnfred, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @waterWang, @xixi-box, @xoxys, @yashsaxena
+@6543, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arnfred, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @waterWang, @xixi-box, @xoxys, @yashsaxena
 
 ### 🔒 Security
 
@@ -31,6 +31,8 @@
 
 ### 🐛 Bug Fixes
 
+- Allow resetting the branch of a cron to the default branch [[#7758](https://github.com/woodpecker-ci/woodpecker/pull/7758)]
+- Fix cron id being ignored in the cli [[#7757](https://github.com/woodpecker-ci/woodpecker/pull/7757)]
 - Fix logo being cut off on the left side [[#7747](https://github.com/woodpecker-ci/woodpecker/pull/7747)]
 - Return to the requested page after the login [[#7675](https://github.com/woodpecker-ci/woodpecker/pull/7675)]
 - Fix detached docker step failing after removal [[#7535](https://github.com/woodpecker-ci/woodpecker/pull/7535)]
