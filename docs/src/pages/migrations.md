@@ -31,6 +31,9 @@ To enhance the usability of Woodpecker and meet evolving security standards, occ
 - (SQLite) A new migration removes old database constraints that can block creating users, configs or secrets.
   It only changes databases that still have them and only runs if `WOODPECKER_MIGRATIONS_ALLOW_LONG` is set to `true`.
   It needs free disk space of about twice the size of the database file.
+- Two agents can no longer work with the same agent ID at the same time, e.g. when they share one agent config file or one agent token.
+  The agent that started last takes the work, the older one logs an error and gets no new workflows.
+  Give each agent its own `WOODPECKER_AGENT_CONFIG_FILE` or agent token.
 
 #### Extensions
 

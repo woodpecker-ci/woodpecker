@@ -68,6 +68,10 @@ func (s *RPC) Next(c context.Context, agentFilter rpc.Filter) (*rpc.Workflow, er
 		return nil, err
 	}
 
+	if err := checkAgentInstance(c, agent); err != nil {
+		return nil, err
+	}
+
 	if agent.NoSchedule {
 		time.Sleep(1 * time.Second)
 		return nil, nil
@@ -545,10 +549,18 @@ func (s *RPC) RegisterAgent(ctx context.Context, info rpc.AgentInfo) (int64, err
 	agent.Capacity = int32(info.Capacity)
 	agent.Version = info.Version
 	agent.CustomLabels = info.CustomLabels
+	// the process that registers last owns the agent ID, older ones are rejected by checkAgentInstance
+	replacedInstanceID := agent.InstanceID
+	agent.InstanceID = getInstanceIDFromContext(ctx)
 
 	err = s.store.AgentUpdate(agent)
 	if err != nil {
 		return -1, err
+	}
+
+	if replacedInstanceID != "" && replacedInstanceID != agent.InstanceID {
+		// a replaced process may still wait for work, make it ask again so it gets rejected
+		s.scheduler.KickAgentWorkers(agent.ID)
 	}
 
 	return agent.ID, nil
@@ -574,6 +586,10 @@ func (s *RPC) UnregisterAgent(ctx context.Context) error {
 func (s *RPC) ReportHealth(ctx context.Context, status string) error {
 	agent, err := s.getAgentFromContext(ctx)
 	if err != nil {
+		return err
+	}
+
+	if err := checkAgentInstance(ctx, agent); err != nil {
 		return err
 	}
 
@@ -647,6 +663,26 @@ func (s *RPC) getHostnameFromContext(ctx context.Context) (string, error) {
 		}
 	}
 	return "", errors.New("no hostname in metadata")
+}
+
+// getInstanceIDFromContext returns the ID the agent process generated at startup.
+// Agents without it are older and are not checked.
+func getInstanceIDFromContext(ctx context.Context) string {
+	if values := grpc_metadata.ValueFromIncomingContext(ctx, "instance-id"); len(values) != 0 {
+		return values[0]
+	}
+	return ""
+}
+
+// checkAgentInstance rejects an agent process that was replaced by a later
+// registration with the same agent ID, e.g. a second agent started with the same config.
+func checkAgentInstance(ctx context.Context, agent *model.Agent) error {
+	instanceID := getInstanceIDFromContext(ctx)
+	if instanceID == "" || agent.InstanceID == "" || instanceID == agent.InstanceID {
+		return nil
+	}
+	log.Warn().Int64("agentID", agent.ID).Msg("rejected agent process: another process registered later with the same agent ID")
+	return ErrAgentInstanceReplaced
 }
 
 func (s *RPC) updateAgentLastWork(agent *model.Agent) error {
