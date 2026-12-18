@@ -332,7 +332,7 @@ func (e *kube) WaitStep(ctx context.Context, step *types.Step, taskUUID string) 
 			}
 
 			switch pod.Status.Phase {
-			case kube_core_v1.PodSucceeded, kube_core_v1.PodFailed, kube_core_v1.PodUnknown:
+			case kube_core_v1.PodSucceeded, kube_core_v1.PodFailed:
 				finishedOnce.Do(func() { close(finished) })
 			}
 		}
