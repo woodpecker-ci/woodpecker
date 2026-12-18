@@ -40,7 +40,7 @@ const i18n = createI18n({
 
 const repo = ref({ id: 1, owner: 'owner', name: 'repo' });
 const repoPermissions = ref({ pull: true, push: true, admin: false });
-const pipelineConfigs = ref<PipelineConfig[]>([{ hash: 'h', name: 'default', data: '' }]);
+const pipelineConfigs = ref<PipelineConfig[]>([{ hash: 'h', name: 'default', filename: 'default.yaml', data: '' }]);
 
 enableAutoUnmount(afterEach);
 
@@ -182,7 +182,14 @@ describe('pipelineLog', () => {
   });
 
   it('keeps ordinary, legacy and malformed markers as numbered output', async () => {
-    pipelineConfigs.value = [{ hash: 'h', name: 'default', data: encode('steps:\n  - commands:\n      - make test') }];
+    pipelineConfigs.value = [
+      {
+        hash: 'h',
+        name: 'default',
+        filename: 'default.yaml',
+        data: encode('steps:\n  - commands:\n      - make test'),
+      },
+    ];
     const lines = [
       'ordinary output',
       '+ make test',
@@ -213,6 +220,7 @@ describe('pipelineLog', () => {
       {
         hash: 'h',
         name: 'default',
+        filename: 'default.yaml',
         data: encode(`steps:\n  - commands:\n      - make build\n      - echo \${TARGET}`),
       },
     ];
@@ -232,7 +240,9 @@ describe('pipelineLog', () => {
   });
 
   it('preserves whitespace-padded configured command markers', async () => {
-    pipelineConfigs.value = [{ hash: 'h', name: 'default', data: encode('steps:\n  - commands:\n      - npm test') }];
+    pipelineConfigs.value = [
+      { hash: 'h', name: 'default', filename: 'default.yaml', data: encode('steps:\n  - commands:\n      - npm test') },
+    ];
     useUserConfig().setUserConfig('collapseLogGroupsByDefault', true);
 
     const wrapper = await loadLog(['Preparing pipeline', '  ▶  npm test  ', 'existing command output']);
@@ -251,7 +261,14 @@ describe('pipelineLog', () => {
   describe('arbitrary log groups', () => {
     it.each([false, true])('renders titles and numbered text with configs present: %s', async (hasConfig) => {
       pipelineConfigs.value = hasConfig
-        ? [{ hash: 'h', name: 'default', data: encode('steps:\n  - commands:\n      - unrelated command') }]
+        ? [
+            {
+              hash: 'h',
+              name: 'default',
+              filename: 'default.yaml',
+              data: encode('steps:\n  - commands:\n      - unrelated command'),
+            },
+          ]
         : [];
       const lines = [
         'Preparing plugin',
