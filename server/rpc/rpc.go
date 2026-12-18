@@ -26,7 +26,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/rs/zerolog/log"
+	"google.golang.org/grpc/codes"
 	grpc_metadata "google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 
 	"go.woodpecker-ci.org/woodpecker/v3/rpc"
 	"go.woodpecker-ci.org/woodpecker/v3/server"
@@ -635,7 +637,12 @@ func (s *RPC) getAgentFromContext(ctx context.Context) (*model.Agent, error) {
 		return nil, errors.New("agent_id is not a valid integer")
 	}
 
-	return s.store.AgentFind(agentID)
+	agent, err := s.store.AgentFind(agentID)
+	if errors.Is(err, types.ErrRecordNotExist) {
+		return nil, status.Error(codes.Unauthenticated, "agent not found")
+	}
+
+	return agent, err
 }
 
 func (s *RPC) getHostnameFromContext(ctx context.Context) (string, error) {

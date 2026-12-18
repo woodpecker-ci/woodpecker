@@ -53,6 +53,7 @@ const (
 	// Controls the delay between the CI job generating a log record, and web users receiving it.
 	maxLogFlushPeriod time.Duration = time.Second
 
+	// Caps re-auths that succeed without resolving the rejection.
 	maxAuthRefreshes int = 2
 )
 
@@ -250,9 +251,8 @@ func retryRPC[T any](ctx context.Context, c *client, opName string, op backoff.O
 	return zero, err
 }
 
-// withAuthRefresh wraps op so that codes.Unauthenticated triggers a re-auth
-// and retry, bounded by maxAuthRefreshes. Without a refresher, Unauthenticated
-// stays permanent.
+// withAuthRefresh re-auths and retries on codes.Unauthenticated. Transient
+// failures use the retry timeout, while permanent rejections surface ErrAgentDeleted.
 func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op backoff.Operation[T]) backoff.Operation[T] {
 	if c.auth == nil {
 		return func() (T, error) {
@@ -274,12 +274,11 @@ func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op ba
 		}
 
 		if refreshes >= maxAuthRefreshes {
-			log.Error().Msgf("grpc: %s(): access token still rejected after %d re-authentication attempts, giving up", opName, refreshes)
+			log.Error().Msgf("grpc: %s(): access token still rejected after %d re-authentications, giving up", opName, refreshes)
 			return res, backoff.Permanent(err)
 		}
-		refreshes++
 
-		log.Warn().Msgf("grpc: %s(): access token rejected by server, re-authenticating (attempt %d/%d)", opName, refreshes, maxAuthRefreshes)
+		log.Warn().Msgf("grpc: %s(): access token rejected by server, re-authenticating", opName)
 		if refreshErr := c.auth.RefreshToken(ctx, staleToken); refreshErr != nil {
 			switch status.Code(refreshErr) {
 			case codes.Unauthenticated, codes.PermissionDenied, codes.NotFound:
@@ -287,7 +286,10 @@ func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op ba
 				return res, backoff.Permanent(fmt.Errorf("%w: %w", ErrAgentDeleted, refreshErr))
 			}
 			log.Error().Err(refreshErr).Msgf("grpc: %s(): re-authentication failed", opName)
+			return res, err
 		}
+
+		refreshes++
 		return res, err
 	}
 }

@@ -373,12 +373,11 @@ func TestWithAuthRefresh(t *testing.T) {
 		assert.Equal(t, 1, fr.refreshCalls(), "should not refresh again on success")
 	})
 
-	t.Run("gives up after maxAuthRefreshes", func(t *testing.T) {
+	t.Run("gives up after re-auth succeeds without resolving the rejection", func(t *testing.T) {
 		fr := &fakeRefresher{token: "token-0"}
 		c := &client{auth: fr}
 
 		op := func() (int, error) { return 0, unauth }
-
 		wrapped := withAuthRefresh(t.Context(), c, "test", op)
 
 		for i := range maxAuthRefreshes {
@@ -390,7 +389,7 @@ func TestWithAuthRefresh(t *testing.T) {
 
 		_, err := wrapped()
 		require.Error(t, err)
-		assert.True(t, isPermanent(err), "should be permanent once refreshes are exhausted")
+		assert.True(t, isPermanent(err), "should be permanent once successful re-auths are exhausted")
 		assert.Equal(t, maxAuthRefreshes, fr.refreshCalls(), "no further refresh after giving up")
 	})
 
@@ -401,10 +400,11 @@ func TestWithAuthRefresh(t *testing.T) {
 		op := func() (int, error) { return 0, unauth }
 		wrapped := withAuthRefresh(t.Context(), c, "test", op)
 
-		_, err := wrapped()
-		require.Error(t, err)
-		assert.False(t, isPermanent(err))
-		assert.Equal(t, 1, fr.refreshCalls())
+		for range 5 {
+			_, err := wrapped()
+			require.Error(t, err)
+			assert.False(t, isPermanent(err), "transient re-auth failures must not count toward the cap")
+		}
 	})
 
 	t.Run("permanent refresh rejection surfaces ErrAgentDeleted", func(t *testing.T) {

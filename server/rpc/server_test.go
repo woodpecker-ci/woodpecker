@@ -23,6 +23,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"go.woodpecker-ci.org/woodpecker/v3/rpc/proto"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
@@ -141,14 +143,14 @@ func TestServerUnregisterAgent(t *testing.T) {
 		assert.ErrorIs(t, err, delErr)
 	})
 
-	t.Run("deleted agent returns the lookup error", func(t *testing.T) {
+	t.Run("deleted agent returns Unauthenticated", func(t *testing.T) {
 		t.Parallel()
 		store := store_mocks.NewMockStore(t)
 		store.On("AgentFind", int64(9)).Return(nil, types.ErrRecordNotExist)
 
 		srv := newTestServer(t, store)
 		_, err := srv.UnregisterAgent(ctxWithAgentID(9), new(proto.Empty))
-		assert.ErrorIs(t, err, types.ErrRecordNotExist)
+		assert.Equal(t, codes.Unauthenticated, status.Code(err))
 	})
 }
 
