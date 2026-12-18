@@ -60,15 +60,7 @@ var cronUpdateCmd = &cli.Command{
 }
 
 func cronUpdate(ctx context.Context, c *cli.Command) error {
-	var (
-		repoIDOrFullName = c.String("repository")
-		cronID           = c.Int64("id")
-		jobName          = c.String("name")
-		branch           = c.String("branch")
-		schedule         = c.String("schedule")
-		format           = c.String("format") + "\n"
-		enabled          = c.Bool("enabled")
-	)
+	repoIDOrFullName := c.String("repository")
 	if repoIDOrFullName == "" {
 		repoIDOrFullName = c.Args().First()
 	}
@@ -80,20 +72,33 @@ func cronUpdate(ctx context.Context, c *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	cron := &woodpecker.Cron{
-		ID:       cronID,
-		Name:     jobName,
-		Branch:   branch,
-		Schedule: schedule,
-		Enabled:  enabled,
-	}
-	cron, err = client.CronUpdate(repoID, cron)
+	cron, err := updateCron(c, client, repoID)
 	if err != nil {
 		return err
 	}
-	tmpl, err := template.New("_").Parse(format)
+	tmpl, err := template.New("_").Parse(c.String("format") + "\n")
 	if err != nil {
 		return err
 	}
 	return tmpl.Execute(os.Stdout, cron)
+}
+
+func updateCron(c *cli.Command, client woodpecker.Client, repoID int64) (*woodpecker.Cron, error) {
+	cronID := c.Int64("id")
+	branch := c.String("branch")
+	if !c.IsSet("branch") {
+		// an empty branch resets the cron to the default branch, so send the current one
+		current, err := client.CronGet(repoID, cronID)
+		if err != nil {
+			return nil, err
+		}
+		branch = current.Branch
+	}
+	return client.CronUpdate(repoID, &woodpecker.Cron{
+		ID:       cronID,
+		Name:     c.String("name"),
+		Branch:   branch,
+		Schedule: c.String("schedule"),
+		Enabled:  c.Bool("enabled"),
+	})
 }
