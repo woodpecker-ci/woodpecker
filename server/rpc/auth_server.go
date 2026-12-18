@@ -23,14 +23,18 @@ import (
 	"strings"
 
 	"github.com/rs/zerolog/log"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
+	"google.golang.org/grpc/status"
 
 	"go.woodpecker-ci.org/woodpecker/v3/rpc/proto"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
+
+var errAgentNotFound = errors.New("agent not found on server")
 
 type WoodpeckerAuthServer struct {
 	proto.UnimplementedWoodpeckerAuthServer
@@ -47,6 +51,9 @@ func (s *WoodpeckerAuthServer) Auth(ctx context.Context, req *proto.AuthRequest)
 	agent, err := s.getAgent(req.AgentId, req.AgentToken)
 	if err != nil {
 		logAuthFailure(ctx, err)
+		if errors.Is(err, errAgentNotFound) {
+			return nil, status.Error(codes.Unauthenticated, "agent authentication failed")
+		}
 		return nil, fmt.Errorf("agent could not auth: %w", err)
 	}
 
@@ -86,13 +93,13 @@ func (s *WoodpeckerAuthServer) getAgent(agentID int64, agentToken string) (*mode
 			agent, err := s.store.AgentFind(agentID)
 			if err != nil {
 				if errors.Is(err, types.ErrRecordNotExist) {
-					return nil, fmt.Errorf("AgentID not found in database")
+					return nil, fmt.Errorf("%w: AgentID not found in database", errAgentNotFound)
 				} else {
 					return nil, err
 				}
 			}
 			if !agent.IsSystemAgent() {
-				return nil, fmt.Errorf("the agent with this ID is not a system agent")
+				return nil, fmt.Errorf("%w: the agent with this ID is not a system agent", errAgentNotFound)
 			}
 			return agent, nil
 		}
@@ -110,13 +117,13 @@ func (s *WoodpeckerAuthServer) getAgent(agentID int64, agentToken string) (*mode
 	agent, err := s.store.AgentFindByToken(agentToken)
 	if err != nil {
 		if errors.Is(err, types.ErrRecordNotExist) {
-			return nil, fmt.Errorf("individual agent not found by token: %w", err)
+			return nil, fmt.Errorf("%w: individual agent not found by token", errAgentNotFound)
 		}
 		return nil, err
 	}
 	// the hash lookup only finds the row, the token itself is checked here in constant time
 	if subtle.ConstantTimeCompare([]byte(agentToken), []byte(agent.Token)) != 1 {
-		return nil, fmt.Errorf("individual agent not found by token: %w", types.ErrRecordNotExist)
+		return nil, fmt.Errorf("%w: individual agent not found by token", errAgentNotFound)
 	}
 	return agent, nil
 }

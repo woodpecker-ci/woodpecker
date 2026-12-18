@@ -170,7 +170,10 @@ func StartAgent(t *testing.T, grpcAddr string, opts ...AgentOption) *AgentEnv {
 	}
 	t.Cleanup(agentConn.Close)
 
-	client := agent_rpc.NewGrpcClient(agentCtx, agentConn.MainConn)
+	client := agent_rpc.NewGrpcClient(
+		agentCtx, agentConn.MainConn,
+		agent_rpc.SetAuthRefresher(agentConn.AuthInterceptor),
+	)
 
 	grpcCtx := metadata.NewOutgoingContext(agentCtx, metadata.Pairs("hostname", cfg.hostname))
 
