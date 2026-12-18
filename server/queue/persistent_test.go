@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math/rand/v2"
 	"os"
 	"slices"
 	"sync"
@@ -214,6 +215,35 @@ func TestWithTaskStoreLeavesQueueRunningWhenNoPausedConfig(t *testing.T) {
 	pq := WithTaskStore(ctx, q, store)
 
 	assert.False(t, pq.Info(ctx).Paused)
+}
+
+// The store returns tasks in no particular order (Postgres in the order rows
+// happen to lie on disk), so a restart must queue them by pipeline age again.
+func TestWithTaskStoreRestoresTasksInPipelineOrder(t *testing.T) {
+	ctx, cancel, q := setupTestQueue(t)
+	defer cancel(nil)
+
+	var tasks []*model.Task
+	for i := range 40 {
+		id := fmt.Sprintf("task-%02d", i)
+		tasks = append(tasks, &model.Task{ID: id, Name: id, Created: int64(100 + i/2)})
+	}
+	stored := slices.Clone(tasks)
+	rand.New(rand.NewPCG(3, 4)).Shuffle(len(stored), func(i, j int) { stored[i], stored[j] = stored[j], stored[i] })
+
+	store := store_mocks.NewMockStore(t)
+	store.EXPECT().TaskList().Return(stored, nil).Once()
+	store.EXPECT().ServerConfigGet(serverConfigQueuePaused).Return("", types.ErrRecordNotExist).Once()
+	pq := WithTaskStore(ctx, q, store)
+
+	var got, want []string
+	for _, task := range pq.Info(ctx).Pending {
+		got = append(got, task.ID)
+	}
+	for _, task := range tasks {
+		want = append(want, task.ID)
+	}
+	assert.Equal(t, want, got)
 }
 
 // A dependency that cannot be loaded must not stop the other dependencies of
