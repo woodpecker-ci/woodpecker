@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	kube_core_v1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/validate/content"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -95,11 +96,11 @@ func toLabelValue(in string) (string, error) {
 	res = labelSeparators.ReplaceAllString(res, "-")
 	res = strings.Trim(res, "-_.")
 
-	if len(res) > validation.LabelValueMaxLength {
-		res = truncateWithHash(res, in, validation.LabelValueMaxLength, "-_.")
+	if len(res) > content.LabelValueMaxLength {
+		res = truncateWithHash(res, in, content.LabelValueMaxLength, "-_.")
 	}
 
-	if len(validation.IsValidLabelValue(res)) > 0 {
+	if len(content.IsLabelValue(res)) > 0 {
 		return "", ErrLabelInvalid
 	}
 
