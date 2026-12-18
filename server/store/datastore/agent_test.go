@@ -41,6 +41,13 @@ func TestAgentFindByToken(t *testing.T) {
 	_agent, err = store.AgentFindByToken("")
 	assert.ErrorIs(t, err, ErrNoTokenProvided)
 	assert.Nil(t, _agent)
+
+	// an encrypted token is found by the hash of its plaintext
+	encrypted := &model.Agent{ID: 2, Name: "encrypted", Token: "ciphertext", TokenHash: model.HashAgentToken("plaintext"), EncryptionKeyID: "key"}
+	assert.NoError(t, store.AgentCreate(encrypted))
+	_agent, err = store.AgentFindByToken("plaintext")
+	assert.NoError(t, err)
+	assert.Equal(t, encrypted.ID, _agent.ID)
 }
 
 func TestAgentFindByID(t *testing.T) {
@@ -103,6 +110,30 @@ func TestAgentUpdate(t *testing.T) {
 	agent.Version = "next-abcdef"
 	err = store.AgentUpdate(agent)
 	assert.NoError(t, err)
+}
+
+func TestAgentSwapToken(t *testing.T) {
+	store, closer := newTestStore(t, new(model.Agent))
+	defer closer()
+
+	agent := &model.Agent{Name: "test", Token: "old"}
+	assert.NoError(t, store.AgentCreate(agent))
+
+	// a stale old token changes nothing
+	swapped, err := store.AgentSwapToken(&model.Agent{ID: agent.ID, Token: "stale", EncryptionKeyID: "key"}, "other", "")
+	assert.NoError(t, err)
+	assert.False(t, swapped)
+
+	// only token and key id are written, the hash stays the one of the plaintext
+	swapped, err = store.AgentSwapToken(&model.Agent{ID: agent.ID, Token: "new", EncryptionKeyID: "key"}, "old", "")
+	assert.NoError(t, err)
+	assert.True(t, swapped)
+
+	got, err := store.AgentFindByToken("old")
+	assert.NoError(t, err)
+	assert.Equal(t, "new", got.Token)
+	assert.Equal(t, "key", got.EncryptionKeyID)
+	assert.Equal(t, "test", got.Name)
 }
 
 func TestAgentListForOrg(t *testing.T) {

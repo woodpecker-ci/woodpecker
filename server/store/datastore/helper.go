@@ -23,6 +23,7 @@ import (
 
 	"github.com/cenkalti/backoff/v7"
 	"github.com/go-sql-driver/mysql"
+	"xorm.io/builder"
 	"xorm.io/xorm"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
@@ -48,6 +49,16 @@ func retryWriteCtx(ctx context.Context, fn func() error) error {
 		return struct{}{}, backoff.Permanent(err)
 	}, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(maxRetries))
 	return err
+}
+
+// swap writes cols of bean if the row still matches old, and reports whether it did.
+func (s storage) swap(bean any, old builder.Cond, cols ...string) (bool, error) {
+	var n int64
+	err := retryWrite(func() (err error) {
+		n, err = s.engine.Where(old).Cols(cols...).Update(bean)
+		return wrapUpdate(n, err)
+	})
+	return n == 1, err
 }
 
 // isErrDatabaseLocked reports whether err is a lock conflict that a retry resolves: SQLite

@@ -15,12 +15,14 @@
 package datastore
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	"xorm.io/builder"
 	"xorm.io/xorm"
+	"xorm.io/xorm/schemas"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
@@ -97,6 +99,24 @@ func (s storage) UpdateRepo(repo *model.Repo) error {
 	return retryWrite(func() error {
 		return wrapUpdate(s.engine.ID(repo.ID).AllCols().Update(repo))
 	})
+}
+
+func (s storage) RepoSwapSecrets(repo *model.Repo, oldWebhookSecret string, oldCloneSecret *model.CloneSecret, oldKeyID string) (bool, error) {
+	var oldClone builder.Cond = builder.IsNull{"clone_secret"}
+	if oldCloneSecret != nil {
+		// xorm stores the json column as encoding/json output
+		cloneSecret, err := json.Marshal(oldCloneSecret)
+		if err != nil {
+			return false, err
+		}
+		oldClone = builder.Eq{"clone_secret": string(cloneSecret)}
+		if s.engine.Dialect().URI().DBType == schemas.POSTGRES {
+			// postgres has no = for json, its text is the stored text
+			oldClone = builder.Expr("clone_secret::text = ?", string(cloneSecret))
+		}
+	}
+	old := builder.Eq{"id": repo.ID, "hash": oldWebhookSecret, "encryption_key_id": oldKeyID}
+	return s.swap(repo, builder.And(old, oldClone), "hash", "clone_secret", "encryption_key_id")
 }
 
 func (s storage) DeleteRepo(repo *model.Repo) error {

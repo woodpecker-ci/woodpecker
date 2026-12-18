@@ -55,6 +55,11 @@ func (s storage) RegistryUpdate(registry *model.Registry) error {
 	})
 }
 
+func (s storage) RegistrySwapPassword(registry *model.Registry, oldPassword, oldKeyID string) (bool, error) {
+	return s.swap(registry, builder.Eq{"id": registry.ID, "password": oldPassword, "encryption_key_id": oldKeyID},
+		"password", "encryption_key_id")
+}
+
 func (s storage) RegistryDelete(registry *model.Registry) error {
 	return retryWrite(func() error {
 		return wrapDelete(s.engine.ID(registry.ID).Delete(new(model.Registry)))
