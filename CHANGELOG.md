@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-15
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-18
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -65,6 +65,7 @@
 
 ### 📦️ Dependency
 
+- Update golang-packages [[#7756](https://github.com/woodpecker-ci/woodpecker/pull/7756)]
 - Update golang-packages [[#7748](https://github.com/woodpecker-ci/woodpecker/pull/7748)]
 - Lock file maintenance [[#7744](https://github.com/woodpecker-ci/woodpecker/pull/7744)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.64.1 [[#7740](https://github.com/woodpecker-ci/woodpecker/pull/7740)]
