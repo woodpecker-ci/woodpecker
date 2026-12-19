@@ -69,6 +69,7 @@
 
 ### 📦️ Dependency
 
+- Update web npm deps non-major to v3.5.48 [[#7770](https://github.com/woodpecker-ci/woodpecker/pull/7770)]
 - Update web npm deps non-major [[#7767](https://github.com/woodpecker-ci/woodpecker/pull/7767)]
 - Update pre-commit non-major [[#7768](https://github.com/woodpecker-ci/woodpecker/pull/7768)]
 - Update dependency anchore/syft to v1.58.0 [[#7766](https://github.com/woodpecker-ci/woodpecker/pull/7766)]
