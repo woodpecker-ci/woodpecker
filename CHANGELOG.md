@@ -46,6 +46,7 @@
 
 ### 📚 Documentation
 
+- Update dependency @vue/compiler-sfc to v3.5.48 [[#7769](https://github.com/woodpecker-ci/woodpecker/pull/7769)]
 - Update docs npm deps non-major [[#7765](https://github.com/woodpecker-ci/woodpecker/pull/7765)]
 - Add woodpecker-clean to awesome list [[#7745](https://github.com/woodpecker-ci/woodpecker/pull/7745)]
 - Document initial Woodpecker admins in the Compose quickstart [[#7662](https://github.com/woodpecker-ci/woodpecker/pull/7662)]
