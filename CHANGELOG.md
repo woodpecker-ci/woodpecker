@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-18
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-19
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -46,6 +46,7 @@
 
 ### 📚 Documentation
 
+- Update docs npm deps non-major [[#7765](https://github.com/woodpecker-ci/woodpecker/pull/7765)]
 - Add woodpecker-clean to awesome list [[#7745](https://github.com/woodpecker-ci/woodpecker/pull/7745)]
 - Document initial Woodpecker admins in the Compose quickstart [[#7662](https://github.com/woodpecker-ci/woodpecker/pull/7662)]
 - Follow the maintained LintLang plugin documentation [[#7739](https://github.com/woodpecker-ci/woodpecker/pull/7739)]
@@ -67,6 +68,7 @@
 
 ### 📦️ Dependency
 
+- Update dependency anchore/syft to v1.58.0 [[#7766](https://github.com/woodpecker-ci/woodpecker/pull/7766)]
 - Update golang-packages [[#7756](https://github.com/woodpecker-ci/woodpecker/pull/7756)]
 - Update golang-packages [[#7748](https://github.com/woodpecker-ci/woodpecker/pull/7748)]
 - Lock file maintenance [[#7744](https://github.com/woodpecker-ci/woodpecker/pull/7744)]
