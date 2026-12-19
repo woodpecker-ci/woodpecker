@@ -100,6 +100,7 @@ func Create(ctx context.Context, _store store.Store, repo *model.Repo, pipeline 
 		if err != nil {
 			msg := fmt.Sprintf("failed to find or persist pipeline config for %s", repo.FullName)
 			log.Error().Err(err).Msg(msg)
+			failCreation(ctx, _forge, _store, pipeline, repo, repoUser, err)
 			return nil, errors.New(msg)
 		}
 		configs = append(configs, config)
@@ -108,6 +109,7 @@ func Create(ctx context.Context, _store store.Store, repo *model.Repo, pipeline 
 	if err := linkPipelineConfigs(_store, configs, pipeline.ID); err != nil {
 		msg := fmt.Sprintf("failed to find or persist pipeline config for %s", repo.FullName)
 		log.Error().Err(err).Msg(msg)
+		failCreation(ctx, _forge, _store, pipeline, repo, repoUser, err)
 		return nil, errors.New(msg)
 	}
 
@@ -118,6 +120,7 @@ func Create(ctx context.Context, _store store.Store, repo *model.Repo, pipeline 
 		return pipeline, updatePipelineWithErr(ctx, _forge, _store, pipeline, repo, repoUser, parseErr)
 	}
 	if err != nil {
+		failCreation(ctx, _forge, _store, pipeline, repo, repoUser, err)
 		return nil, fmt.Errorf("createPipelineItems failed: %w", err)
 	}
 
@@ -137,17 +140,29 @@ func Create(ctx context.Context, _store store.Store, repo *model.Repo, pipeline 
 	}
 
 	if err := updatePipelinePending(ctx, _forge, _store, pipeline, repo, repoUser); err != nil {
+		failCreation(ctx, _forge, _store, pipeline, repo, repoUser, err)
 		return nil, err
 	}
 
-	pipeline, err = start(ctx, _forge, _store, pipeline, repoUser, repo, pipelineItems)
+	startedPipeline, err := start(ctx, _forge, _store, pipeline, repoUser, repo, pipelineItems)
 	if err != nil {
 		msg := fmt.Sprintf("failed to start pipeline for %s", repo.FullName)
 		log.Error().Err(err).Msg(msg)
+		failCreation(ctx, _forge, _store, pipeline, repo, repoUser, err)
 		return nil, errors.New(msg)
 	}
 
-	return pipeline, nil
+	return startedPipeline, nil
+}
+
+// failCreation marks a pipeline that is already stored, but could not be started, as errored. Without it
+// the pipeline stays in created (or pending) with no task in the queue, where nothing picks it up again.
+// It is best effort: the caller returns the error that made the creation fail.
+func failCreation(ctx context.Context, _forge forge.Forge, _store store.Store, pipeline *model.Pipeline, repo *model.Repo, repoUser *model.User, cause error) {
+	if err := updatePipelineWithErr(ctx, _forge, _store, pipeline, repo, repoUser, cause); err != nil {
+		log.Error().Err(err).Str("repo", repo.FullName).Int64("pipeline-id", pipeline.ID).
+			Msg("failed to mark the pipeline as errored after its creation failed")
+	}
 }
 
 func updatePipelineWithErr(ctx context.Context, _forge forge.Forge, _store store.Store, pipeline *model.Pipeline, repo *model.Repo, repoUser *model.User, err error) error {
