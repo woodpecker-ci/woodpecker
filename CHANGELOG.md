@@ -69,6 +69,7 @@
 
 ### 📦️ Dependency
 
+- Update dependency vue-router to v5.7.6 [[#7773](https://github.com/woodpecker-ci/woodpecker/pull/7773)]
 - Update web npm deps non-major to v3.5.48 [[#7770](https://github.com/woodpecker-ci/woodpecker/pull/7770)]
 - Update web npm deps non-major [[#7767](https://github.com/woodpecker-ci/woodpecker/pull/7767)]
 - Update pre-commit non-major [[#7768](https://github.com/woodpecker-ci/woodpecker/pull/7768)]
