@@ -29,12 +29,12 @@ import (
 
 func TestCronCommandsSendID(t *testing.T) {
 	tests := []struct {
-		command    *cli.Command
-		wantMethod string
+		command     *cli.Command
+		wantMethods []string
 	}{
-		{command: cronShowCmd, wantMethod: http.MethodGet},
-		{command: cronUpdateCmd, wantMethod: http.MethodPatch},
-		{command: cronDeleteCmd, wantMethod: http.MethodDelete},
+		{command: cronShowCmd, wantMethods: []string{http.MethodGet}},
+		{command: cronUpdateCmd, wantMethods: []string{http.MethodGet, http.MethodPatch}},
+		{command: cronDeleteCmd, wantMethods: []string{http.MethodDelete}},
 	}
 
 	for _, tt := range tests {
@@ -57,7 +57,13 @@ func TestCronCommandsSendID(t *testing.T) {
 			})
 
 			require.NoError(t, err)
-			assert.Equal(t, []string{tt.wantMethod + " /api/repos/1/cron/7"}, requests)
+
+			expectedRequests := make([]string, 0, len(tt.wantMethods))
+			for _, m := range tt.wantMethods {
+				expectedRequests = append(expectedRequests, m+" /api/repos/1/cron/7")
+			}
+
+			assert.Equal(t, expectedRequests, requests)
 		})
 	}
 }
