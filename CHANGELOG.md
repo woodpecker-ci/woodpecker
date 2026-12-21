@@ -1,10 +1,10 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-20
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-21
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arnfred, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @waterWang, @xixi-box, @xoxys, @yashsaxena
+@6543, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arnfred, @israrali-dev, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @waterWang, @xixi-box, @xoxys, @yashsaxena
 
 ### 🔒 Security
 
@@ -46,6 +46,7 @@
 
 ### 📚 Documentation
 
+- docs: fix two typos [[#7778](https://github.com/woodpecker-ci/woodpecker/pull/7778)]
 - Update dependency @vue/compiler-sfc to v3.5.48 [[#7769](https://github.com/woodpecker-ci/woodpecker/pull/7769)]
 - Update docs npm deps non-major [[#7765](https://github.com/woodpecker-ci/woodpecker/pull/7765)]
 - Add woodpecker-clean to awesome list [[#7745](https://github.com/woodpecker-ci/woodpecker/pull/7745)]
