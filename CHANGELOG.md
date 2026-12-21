@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arnfred, @israrali-dev, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @waterWang, @xixi-box, @xoxys, @yashsaxena
+@6543, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arnfred, @israrali-dev, @lightminds-re, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @waterWang, @xixi-box, @xoxys, @yashsaxena, @zerafachris
 
 ### 🔒 Security
 
@@ -31,6 +31,8 @@
 
 ### 🐛 Bug Fixes
 
+- fix: widen pipelines.errors column [[#7772](https://github.com/woodpecker-ci/woodpecker/pull/7772)]
+- Fix false permission sync warning on long open repo pages [[#7779](https://github.com/woodpecker-ci/woodpecker/pull/7779)]
 - Allow resetting the branch of a cron to the default branch [[#7758](https://github.com/woodpecker-ci/woodpecker/pull/7758)]
 - Fix cron id being ignored in the cli [[#7757](https://github.com/woodpecker-ci/woodpecker/pull/7757)]
 - Fix logo being cut off on the left side [[#7747](https://github.com/woodpecker-ci/woodpecker/pull/7747)]
