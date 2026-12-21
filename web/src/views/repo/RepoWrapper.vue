@@ -103,6 +103,7 @@ const { updateLastAccess } = useRepos();
 
 const repo = repoStore.getRepo(repositoryId);
 const repoPermissions = ref<RepoPermissions>();
+const permsFetchedAt = ref(0);
 const pipelines = pipelineStore.getRepoPipelines(repositoryId);
 provide('repo', repo as Ref<Repo>); // can't be undefined because of v-if in template
 provide('repo-permissions', repoPermissions as Ref<RepoPermissions>); // can't be undefined because of v-if in template
@@ -117,6 +118,7 @@ const forgeIcon = computed<IconNames>(() => {
 
 async function loadRepo() {
   repoPermissions.value = await apiClient.getRepoPermissions(repositoryId.value);
+  permsFetchedAt.value = Date.now() / 1000;
   if (!repoPermissions.value.pull) {
     notifications.notify({ type: 'error', title: i18n.t('repo.not_allowed') });
     // no access and not authenticated, redirect to login
@@ -146,12 +148,12 @@ watch([repositoryId], () => {
 });
 
 // the server re-syncs permissions older than the interval with the forge on every request,
-// so a still-outdated timestamp means the sync failed
+// so a timestamp already outdated when fetched means the sync failed
 const permSyncFailed = computed(() => {
   if (!user || user.admin || !repo.value || !repoPermissions.value || user.forge_id !== repo.value.forge_id) {
     return false;
   }
-  return repoPermissions.value.synced + config.permSyncInterval < Date.now() / 1000;
+  return repoPermissions.value.synced + config.permSyncInterval < permsFetchedAt.value;
 });
 
 const badgeUrl = computed(() => repo.value && `${config.rootPath}/api/badges/${repo.value.id}/status.svg`);
