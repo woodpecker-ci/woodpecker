@@ -46,11 +46,19 @@ func TestParseBackendOptions(t *testing.T) {
 			step: &backend_types.Step{
 				BackendOptions: map[string]any{
 					"kubernetes": map[string]any{
-						"nodeSelector":       map[string]string{"storage": "ssd"},
-						"serviceAccountName": "wp-svc-acc",
-						"workspaceVolume":    false,
-						"labels":             map[string]string{"app": "test"},
-						"annotations":        map[string]string{"apps.kubernetes.io/pod-index": "0"},
+						"nodeSelector":                 map[string]string{"storage": "ssd"},
+						"serviceAccountName":           "wp-svc-acc",
+						"automountServiceAccountToken": false,
+						"workspaceVolume":              false,
+						"workspaceMounts": []map[string]any{
+							{
+								"mountPath": "/cache/go",
+								"subPath":   "cache/go",
+								"readOnly":  true,
+							},
+						},
+						"labels":      map[string]string{"app": "test"},
+						"annotations": map[string]string{"apps.kubernetes.io/pod-index": "0"},
 						"tolerations": []map[string]any{
 							{"key": "net-port", "value": "100Mbit", "effect": TaintEffectNoSchedule},
 						},
@@ -114,13 +122,21 @@ func TestParseBackendOptions(t *testing.T) {
 			want: func() BackendOptions {
 				fsGroupChangePolicy := kube_core_v1.PodFSGroupChangePolicy("OnRootMismatch")
 				return BackendOptions{
-					NodeSelector:       map[string]string{"storage": "ssd"},
-					ServiceAccountName: "wp-svc-acc",
-					WorkspaceVolume:    newBool(false),
-					HostUsers:          newBool(false),
-					Labels:             map[string]string{"app": "test"},
-					Annotations:        map[string]string{"apps.kubernetes.io/pod-index": "0"},
-					Tolerations:        []Toleration{{Key: "net-port", Value: "100Mbit", Effect: TaintEffectNoSchedule}},
+					NodeSelector:                 map[string]string{"storage": "ssd"},
+					ServiceAccountName:           "wp-svc-acc",
+					AutomountServiceAccountToken: newBool(false),
+					WorkspaceVolume:              newBool(false),
+					WorkspaceMounts: []WorkspaceMount{
+						{
+							MountPath: "/cache/go",
+							SubPath:   "cache/go",
+							ReadOnly:  true,
+						},
+					},
+					HostUsers:   newBool(false),
+					Labels:      map[string]string{"app": "test"},
+					Annotations: map[string]string{"apps.kubernetes.io/pod-index": "0"},
+					Tolerations: []Toleration{{Key: "net-port", Value: "100Mbit", Effect: TaintEffectNoSchedule}},
 					Affinity: &kube_core_v1.Affinity{
 						PodAffinity: &kube_core_v1.PodAffinity{
 							RequiredDuringSchedulingIgnoredDuringExecution: []kube_core_v1.PodAffinityTerm{
