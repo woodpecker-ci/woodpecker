@@ -297,6 +297,31 @@ func TestRunStep(t *testing.T) {
 		assert.Equal(t, 0, state.ExitCode)
 	})
 
+	t.Run("cmd wrapper receives the agent path", func(t *testing.T) {
+		agentPath, err := os.Executable()
+		require.NoError(t, err)
+		wrapper := filepath.Join(t.TempDir(), "cmd-wrapper")
+		script := "#!" + shBinary + "\n" + `test "$WOODPECKER_AGENT_PATH" = "$EXPECTED_AGENT_PATH"`
+		require.NoError(t, os.WriteFile(wrapper, []byte(script), 0o700))
+		t.Setenv("WOODPECKER_SHELL_PATH_cmd", wrapper)
+
+		step := &types.Step{
+			UUID:     "step-cmd",
+			Type:     types.StepTypeCommands,
+			Image:    "cmd.exe",
+			Commands: []string{"echo hello"},
+			Environment: map[string]string{
+				"WOODPECKER_AGENT_PATH": "ignored",
+				"EXPECTED_AGENT_PATH":   agentPath,
+			},
+		}
+
+		require.NoError(t, backend.StartStep(ctx, step, taskUUID))
+		state, err := backend.WaitStep(ctx, step, taskUUID)
+		require.NoError(t, err)
+		assert.Equal(t, 0, state.ExitCode)
+	})
+
 	t.Run("command should fail", func(t *testing.T) {
 		step := &types.Step{
 			UUID:     "step-fail",

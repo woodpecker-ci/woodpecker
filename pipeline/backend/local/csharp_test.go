@@ -199,7 +199,7 @@ System.Console.WriteLine(@"C:\temp\file.txt");
 		t.Run(shell, func(t *testing.T) {
 			for _, tt := range tests {
 				t.Run(tt.name, func(t *testing.T) {
-					args, err := e.genCmdByShell(shell, shell, tt.commands, t.TempDir())
+					args, err := e.genCmdByShell(shell, shell, tt.commands, t.TempDir(), new([]string))
 					require.NoError(t, err)
 					require.Len(t, args, 1)
 					assert.True(t, strings.HasSuffix(args[0], ".csx"))
@@ -227,7 +227,7 @@ func TestCSharpRun(t *testing.T) {
 				"",
 				`System.Console.WriteLine("first");`,
 				`System.Console.WriteLine("second");`,
-			}, t.TempDir())
+			}, t.TempDir(), new([]string))
 			require.NoError(t, err)
 
 			out, err := exec.Command(shellPath, args...).CombinedOutput()
