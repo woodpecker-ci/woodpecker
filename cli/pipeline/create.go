@@ -44,6 +44,10 @@ var pipelineCreateCmd = &cli.Command{
 			Name:  "sha",
 			Usage: "commit SHA to create pipeline from",
 		},
+		&cli.StringFlag{
+			Name:  "workflow",
+			Usage: "only run this workflow and the workflows it hard depends on",
+		},
 		&cli.StringSliceFlag{
 			Name:  "var",
 			Usage: "key=value",
@@ -91,9 +95,10 @@ func pipelineCreate(ctx context.Context, c *cli.Command) error {
 
 func pipelineCreateOptions(c *cli.Command) (*woodpecker.PipelineOptions, error) {
 	options := &woodpecker.PipelineOptions{
-		Branch: c.String("branch"),
-		Tag:    c.String("tag"),
-		SHA:    c.String("sha"),
+		Branch:   c.String("branch"),
+		Tag:      c.String("tag"),
+		SHA:      c.String("sha"),
+		Workflow: c.String("workflow"),
 	}
 
 	set := 0

@@ -35,6 +35,12 @@
       </InputField>
       <span class="text-wp-text-alt-100 mb-2 text-sm">{{ $t('repo.manual_pipeline.event_note') }}</span>
 
+      <InputField v-slot="{ id }" :label="$t('repo.manual_pipeline.workflow.title')">
+        <span class="text-wp-text-alt-100 mb-2 text-sm">{{ $t('repo.manual_pipeline.workflow.desc') }}</span>
+        <SelectField :id="id" v-model="workflow" :options="workflows" />
+        <Warning v-if="workflowsWarning" class="mt-2 text-sm" :text="workflowsWarning" />
+      </InputField>
+
       <InputField v-slot="{ id }" :label="$t('repo.manual_pipeline.variables.title')">
         <span class="text-wp-text-alt-100 mb-2 text-sm">{{ $t('repo.manual_pipeline.variables.desc') }}</span>
         <KeyValueEditor
@@ -57,16 +63,19 @@
 
 <script lang="ts" setup>
 import { useNotification } from '@kyvg/vue3-notification';
-import { computed, onMounted, ref } from 'vue';
+import { promiseTimeout } from '@vueuse/core';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 import Button from '~/components/atomic/Button.vue';
 import Icon from '~/components/atomic/Icon.vue';
+import Warning from '~/components/atomic/Warning.vue';
 import ComboboxField from '~/components/form/ComboboxField.vue';
 import InputField from '~/components/form/InputField.vue';
 import KeyValueEditor from '~/components/form/KeyValueEditor.vue';
 import RadioField from '~/components/form/RadioField.vue';
+import SelectField from '~/components/form/SelectField.vue';
 import TextField from '~/components/form/TextField.vue';
 import Panel from '~/components/layout/Panel.vue';
 import useApiClient from '~/compositions/useApiClient';
@@ -74,6 +83,8 @@ import { requiredInject } from '~/compositions/useInjectProvide';
 import { usePaginate } from '~/compositions/usePaginate';
 import { useWPTitle } from '~/compositions/useWPTitle';
 import type { SelectOption } from '~/components/form/form.types';
+import type { ManualPipelineSource } from '~/lib/api';
+import type { WorkflowInfo } from '~/lib/api/types';
 
 defineProps<{
   open: boolean;
@@ -100,6 +111,9 @@ const tag = ref('');
 const sha = ref('');
 const branches = ref<SelectOption[]>([]);
 const tags = ref<SelectOption[]>([]);
+const workflow = ref('');
+const workflows = ref<SelectOption[]>([]);
+const workflowsWarning = ref<string>();
 const variables = ref<Record<string, string>>({});
 const isVariablesValid = ref(true);
 
@@ -109,36 +123,32 @@ const sourceOptions = computed(() => [
   { text: i18n.t('repo.manual_pipeline.source_commit'), value: 'commit' },
 ]);
 
-const isFormValid = computed(() => {
-  if (!isVariablesValid.value) {
-    return false;
-  }
-
+const source = computed<ManualPipelineSource | undefined>(() => {
   if (mode.value === 'branch') {
-    return branch.value !== '';
+    return branch.value !== '' ? { branch: branch.value } : undefined;
   }
   if (mode.value === 'tag') {
-    return tag.value !== '';
+    return tag.value !== '' ? { tag: tag.value } : undefined;
   }
-  return /^[0-9a-f]{7,40}$/i.test(sha.value);
+  const commit = sha.value.trim();
+  return /^[0-9a-f]{7,40}$/i.test(commit) ? { sha: commit } : undefined;
 });
 
-const pipelineOptions = computed(() => {
-  const base = { message: message.value, variables: variables.value };
-  if (mode.value === 'branch') {
-    return { ...base, branch: branch.value };
-  }
-  if (mode.value === 'tag') {
-    return { ...base, tag: tag.value };
-  }
-  return { ...base, sha: sha.value.trim() };
-});
+const isFormValid = computed(() => source.value !== undefined && isVariablesValid.value);
+
+const pipelineOptions = computed(() => ({
+  ...source.value,
+  message: message.value,
+  variables: variables.value,
+  workflow: workflow.value,
+}));
 
 const loading = ref(true);
 onMounted(async () => {
   if (!repoPermissions.value.push) {
     notifications.notify({ type: 'error', title: i18n.t('repo.settings.not_allowed') });
     await router.replace({ name: 'home' });
+    return;
   }
 
   const branchData = await usePaginate((page) => apiClient.getRepoBranches(repo.value.id, { page }));
@@ -165,6 +175,54 @@ onMounted(async () => {
   tags.value = tagData.map((value) => ({ text: value, value }));
   loading.value = false;
 });
+
+// a commit SHA is typed, wait for the end of the input before the config is fetched
+const COMMIT_INPUT_DELAY = 300;
+
+watch(
+  source,
+  async (newSource, _, onCleanup) => {
+    const allWorkflows = { text: i18n.t('repo.manual_pipeline.workflow.all'), value: '' };
+    workflow.value = '';
+    workflows.value = [allWorkflows];
+    workflowsWarning.value = undefined;
+    if (newSource === undefined || !repoPermissions.value.push) {
+      return;
+    }
+
+    let stale = false;
+    onCleanup(() => {
+      stale = true;
+    });
+
+    if ('sha' in newSource) {
+      await promiseTimeout(COMMIT_INPUT_DELAY);
+      if (stale) {
+        return;
+      }
+    }
+
+    let data: WorkflowInfo[] | undefined;
+    try {
+      data = await apiClient.getRepoWorkflows(repo.value.id, newSource);
+    } catch (error) {
+      console.error('Failed to fetch repo workflows', error);
+    }
+
+    if (stale) {
+      return;
+    }
+    if (data === undefined) {
+      workflowsWarning.value = i18n.t('repo.manual_pipeline.workflow.load_error');
+      return;
+    }
+    workflows.value = [allWorkflows, ...data.map((e) => ({ text: e.name, value: e.name }))];
+    if (data.length === 0) {
+      workflowsWarning.value = i18n.t('repo.manual_pipeline.no_manual_workflows');
+    }
+  },
+  { immediate: true },
+);
 
 async function triggerManualPipeline() {
   loading.value = true;

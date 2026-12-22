@@ -122,6 +122,8 @@ steps:
           runAsUser: 0
 ```
 
+You can use [WOODPECKER_BACKEND_K8S_USER_NAMESPACES](#backend_k8s_user_namespaces) to run all pods in a dedicated user namespace by default.
+
 :::note
 User namespaces require Kubernetes v1.25+ with the `UserNamespacesSupport` feature gate enabled, and a compatible container runtime (e.g. CRI-O, containerd v2.0+).
 :::
@@ -468,7 +470,7 @@ If running the agent within Kubernetes, this will already be set and you don't h
 ### Headless services
 
 For each workflow run a [headless services](https://kubernetes.io/docs/concepts/services-networking/service/#headless-services) is created,
-and all steps asigned the subdomain that matches the headless service, so any step can reach other steps via DNS by using the step name as hostname.
+and all steps assigned the subdomain that matches the headless service, so any step can reach other steps via DNS by using the step name as hostname.
 
 Using the headless services, the step pod is connected to directly, so any port on the other step pods can be reached.
 
@@ -640,6 +642,24 @@ Determines if containers must be required to run as non-root users.
 
 ---
 
+### BACKEND_K8S_USER_NAMESPACES
+
+- Name: `WOODPECKER_BACKEND_K8S_USER_NAMESPACES`
+- Default: `false`
+
+Default to running containers in a dedicated user namespace (i.e. `hostUsers: false`) where `root` is mapped to a `non-root` user on the host.
+
+---
+
+### BACKEND_K8S_USER_NAMESPACES_OVERRIDE_SECCTX_NONROOT <!-- cspell:ignore SECCTX -->
+
+- Name: `WOODPECKER_BACKEND_K8S_USER_NAMESPACES_OVERRIDE_SECCTX_NONROOT`
+- Default: `false`
+
+Allow containers running in a custom user namespace to override `BACKEND_K8S_SECCTX_NONROOT` and run as `root`.
+
+---
+
 ### BACKEND_K8S_PULL_SECRET_NAMES
 
 - Name: `WOODPECKER_BACKEND_K8S_PULL_SECRET_NAMES`
@@ -682,3 +702,21 @@ Determines if the Pod `serviceAccountName` can be defined from a step's backend 
 - Default: `false`
 
 Determines if the Pod `runtimeClassName` can be defined from a step's backend options. Disabled by default, as it would otherwise allow any user with push access to run pods under an arbitrary runtime class.
+
+---
+
+### BACKEND_K8S_ALLOW_NATIVE_SECRETS
+
+- Name: `WOODPECKER_BACKEND_K8S_ALLOW_NATIVE_SECRETS`
+- Default: `false`
+
+Determines if steps can reference existing Kubernetes secrets with the `secrets` field of their backend options. Disabled by default, as it would otherwise let any pipeline use any secret in the namespace the pods run in.
+
+---
+
+### BACKEND_K8S_STOP_TIMEOUT
+
+- Name: `WOODPECKER_BACKEND_K8S_STOP_TIMEOUT`
+- Default: `20`
+
+Seconds Woodpecker waits for pods to stop gracefully before it kills them.

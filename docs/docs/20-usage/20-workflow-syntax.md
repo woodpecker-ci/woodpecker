@@ -266,7 +266,7 @@ when:
 The branch matching is done using [doublestar](https://github.com/bmatcuk/doublestar/#usage), note that a pattern starting with `*` should be put between quotes and a literal `/` needs to be escaped. A few examples:
 
 - `*\\/*` to match patterns with exactly 1 `/`
-- `*\\/**` to match patters with at least 1 `/`
+- `*\\/**` to match patterns with at least 1 `/`
 - `*` to match patterns without `/`
 - `**` to match everything
 
@@ -520,6 +520,16 @@ steps:
   ...
 ```
 
+As soon as one step uses `depends_on`, the steps of the workflow are grouped into stages.
+Steps without dependencies (including `depends_on: []`) form the first stage of steps.
+Every other step goes into the stage right after the latest stage that holds one of its dependencies.
+The stages run one after another: a stage only starts once all steps of the previous stage have finished (detached steps and services only need to have started).
+So a slow step also delays the steps of the next stage, even if they don't depend on it.
+
+If a step fails (with the default `failure: fail`), the other steps of its stage still finish, but all steps in later stages are skipped, even if they don't depend on the failed step.
+Only steps that are set to run on failure (see [`status`](#status)) still run.
+To keep the later stages running, set [`failure: ignore`](#failure) on the step that may fail.
+The step still shows as failed, but it no longer fails the workflow.
 :::
 
 :::warning
@@ -645,7 +655,7 @@ Workflow labels with an empty value are ignored.
 By default, each workflow has at least the label `repo=your-user/your-repo-name`. If you have set the [platform attribute](#platform) for your workflow, it will also have a label such as `platform=your-os/your-arch`.
 
 :::warning
-Labels with the `woodpecker-ci.org` prefix are managed by Woodpecker and can not be set as part of the pipeline definition.
+Labels with the `woodpecker-ci.org` prefix are managed by Woodpecker and cannot be set as part of the pipeline definition.
 :::
 
 You can add additional labels as a key value map:
@@ -689,7 +699,10 @@ For more details and examples check the [Advanced usage docs](./90-advanced-usag
 
 ## `clone`
 
-Woodpecker automatically configures a default clone step if it is not explicitly defined. If you are using the `local` backend, the [plugin-git](https://github.com/woodpecker-ci/plugin-git) binary must be in your `$PATH` for the default clone step to work. If this is not the case, you can still write a manual clone step.
+Woodpecker automatically configures a default clone step if it is not explicitly defined.
+If you are using the `local` backend, the [plugin-git](https://github.com/woodpecker-ci/plugin-git) binary from your `$PATH` is used for the default clone step.
+If it is not in your `$PATH`, the agent downloads the release set by [`WOODPECKER_BACKEND_LOCAL_PLUGIN_GIT_VERSION`](../30-administration/10-configuration/11-backends/30-local.md#backend_local_plugin_git_version).
+You can also write a manual clone step.
 
 You can manually configure the clone step in your workflow to customize it:
 
@@ -806,6 +819,10 @@ depends_on:
     optional: true
 ```
 
+## `concurrency`
+
+By default, workflows run in parallel. See the [Concurrency section](./25-workflows.md#concurrency) for instructions on how to limit parallel execution of workflows.
+
 ## Advanced network options for steps
 
 :::warning
@@ -830,7 +847,7 @@ steps:
 Woodpecker gives the ability to configure privileged mode in the YAML. You can use this parameter to launch containers with escalated capabilities.
 
 :::info
-Privileged mode is only available to trusted repositories and for security reasons should only be used in private environments. See [project settings](./75-project-settings.md#trusted) to enable trusted mode.
+Privileged mode is only available to trusted repositories and for security reasons should only be used in private environments. See [project settings](./75-project-settings.md#trusted) to enable trusted mode. Also see [security boundaries](./17-security-boundaries.md#trusted-repositories).
 :::
 
 ```diff

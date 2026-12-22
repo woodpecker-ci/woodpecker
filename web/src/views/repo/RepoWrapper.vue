@@ -14,7 +14,12 @@
       <a v-if="badgeUrl" :href="badgeUrl" target="_blank">
         <img :src="badgeUrl" />
       </a>
-      <IconButton :href="repo.forge_url" :title="$t('repo.open_in_forge')" :icon="forgeIcon" class="forge h-8 w-8" />
+      <IconButton
+        :href="httpUrl(repo.forge_url)"
+        :title="$t('repo.open_in_forge')"
+        :icon="forgeIcon"
+        class="forge h-8 w-8"
+      />
       <IconButton
         v-if="repoPermissions.admin"
         :to="{ name: 'repo-settings' }"
@@ -48,6 +53,7 @@
       :title="$t('repo.pull_requests')"
     />
 
+    <Warning v-if="permSyncFailed" class="mb-4 text-sm" :text="$t('repo.perm_sync_failed')" />
     <router-view />
   </Scaffold>
   <router-view v-else-if="repo && repoPermissions" />
@@ -62,6 +68,7 @@ import { useRoute, useRouter } from 'vue-router';
 import Button from '~/components/atomic/Button.vue';
 import type { IconNames } from '~/components/atomic/Icon.vue';
 import IconButton from '~/components/atomic/IconButton.vue';
+import Warning from '~/components/atomic/Warning.vue';
 import Scaffold from '~/components/layout/scaffold/Scaffold.vue';
 import Tab from '~/components/layout/scaffold/Tab.vue';
 import useApiClient from '~/compositions/useApiClient';
@@ -72,6 +79,7 @@ import { provide } from '~/compositions/useInjectProvide';
 import useNotifications from '~/compositions/useNotifications';
 import useRepos from '~/compositions/useRepos';
 import type { Forge, Repo, RepoPermissions } from '~/lib/api/types';
+import { httpUrl } from '~/lib/utils';
 import { usePipelineStore } from '~/store/pipelines';
 import { useRepoStore } from '~/store/repos';
 
@@ -85,7 +93,7 @@ const repoStore = useRepoStore();
 const pipelineStore = usePipelineStore();
 const apiClient = useApiClient();
 const notifications = useNotifications();
-const { isAuthenticated } = useAuthentication();
+const { isAuthenticated, user } = useAuthentication();
 const route = useRoute();
 const router = useRouter();
 const i18n = useI18n();
@@ -95,6 +103,7 @@ const { updateLastAccess } = useRepos();
 
 const repo = repoStore.getRepo(repositoryId);
 const repoPermissions = ref<RepoPermissions>();
+const permsFetchedAt = ref(0);
 const pipelines = pipelineStore.getRepoPipelines(repositoryId);
 provide('repo', repo as Ref<Repo>); // can't be undefined because of v-if in template
 provide('repo-permissions', repoPermissions as Ref<RepoPermissions>); // can't be undefined because of v-if in template
@@ -109,6 +118,7 @@ const forgeIcon = computed<IconNames>(() => {
 
 async function loadRepo() {
   repoPermissions.value = await apiClient.getRepoPermissions(repositoryId.value);
+  permsFetchedAt.value = Date.now() / 1000;
   if (!repoPermissions.value.pull) {
     notifications.notify({ type: 'error', title: i18n.t('repo.not_allowed') });
     // no access and not authenticated, redirect to login
@@ -135,6 +145,15 @@ onMounted(() => {
 
 watch([repositoryId], () => {
   loadRepo();
+});
+
+// the server re-syncs permissions older than the interval with the forge on every request,
+// so a timestamp already outdated when fetched means the sync failed
+const permSyncFailed = computed(() => {
+  if (!user || user.admin || !repo.value || !repoPermissions.value || user.forge_id !== repo.value.forge_id) {
+    return false;
+  }
+  return repoPermissions.value.synced + config.permSyncInterval < permsFetchedAt.value;
 });
 
 const badgeUrl = computed(() => repo.value && `${config.rootPath}/api/badges/${repo.value.id}/status.svg`);

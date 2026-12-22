@@ -60,6 +60,12 @@
         "title": "Message",
         "desc": "This message is added to the pipeline's message as additional information."
       },
+      "workflow": {
+        "title": "Workflow",
+        "desc": "Run only the selected workflow and its hard dependencies.",
+        "all": "All workflows",
+        "load_error": "Could not load the workflows of the selected source. Check that it exists and its pipeline config is valid."
+      },
       "show_pipelines": "Show pipelines",
       "no_manual_workflows": "No matching workflows found. Make sure at least one workflow runs on the manual event.",
       "trigger_error": "Could not trigger the manual pipeline."
@@ -84,6 +90,7 @@
     "refresh": "Refresh repository list",
     "user_none": "This organization/user has no projects yet",
     "not_allowed": "You are not allowed to access this repository",
+    "perm_sync_failed": "Your permissions for this repository could not be synced with the forge. Your access is temporarily degraded to read-only.",
     "enable": {
       "enable": "Enable",
       "enabled": "Already enabled",
@@ -109,6 +116,10 @@
       "internal": {
         "internal": "Internal",
         "desc": "Only authenticated users of the Woodpecker instance can see this project."
+      },
+      "sync": {
+        "sync": "Sync visibility with forge",
+        "desc": "The visibility follows the repository on the forge."
       }
     },
     "settings": {
@@ -130,7 +141,7 @@
         },
         "allow_deploy": {
           "allow": "Allow Deployments",
-          "desc": "Allow deployments for successful pipelines. All users with push permissions can trigger these, so use with caution."
+          "desc": "Deployments can be triggered by webhooks or any user with push permission, use with caution."
         },
         "netrc_only_trusted": {
           "netrc_only_trusted": "Custom trusted clone plugins",
@@ -240,6 +251,19 @@
       "no_logs": "No logs",
       "pipeline": "Pipeline #{pipelineId}",
       "log_title": "Step Logs",
+      "agent": {
+        "title": "Workflow agent",
+        "workflow": "Workflow",
+        "agent": "Agent",
+        "platform": "Platform",
+        "backend": "Backend",
+        "labels": "Labels",
+        "no_labels": "This agent has no custom labels",
+        "not_assigned": "No agent has been assigned to this workflow yet",
+        "loading": "Loading agent information…",
+        "unavailable": "No agent information is available for this workflow",
+        "no_permission": "You are not allowed to view the agent of this workflow"
+      },
       "log_delete_confirm": "Do you really want to delete the step logs?",
       "log_delete_error": "An error occurred when deleting the step logs",
       "actions": {
@@ -327,7 +351,12 @@
         "desc": "Organization registry credentials can be added to use private images for all pipelines of an organization."
       },
       "agents": {
-        "desc": "Agents registered for this organization."
+        "desc": "Agents registered for this organization.",
+        "require_org_agents": {
+          "require": "Run pipelines only on organization agents",
+          "desc": "Workflows of this organization's repositories are only picked up by agents registered for this organization, not by server-wide agents.",
+          "saved": "Organization settings saved"
+        }
       }
     }
   },
@@ -439,7 +468,11 @@
         "admin": {
           "admin": "Admin",
           "placeholder": "User is an admin",
-          "admin_warning": "This user has admin permissions because of your environment configuration. If you revoke the permission here, the user will regain them when they sign in next time."
+          "admin_warning": "This user is listed in WOODPECKER_ADMIN environment configuration. Revoking admin here lasts until the next server restart. To revoke it for good, also remove the user from your environment variables.",
+          "admin_env": "Admin (env)",
+          "admin_env_desc": "Admin because the user is listed in WOODPECKER_ADMIN.",
+          "admin_revoked": "Admin temporarily revoked",
+          "admin_revoked_desc": "The user is listed in WOODPECKER_ADMIN environment configuration, but admin was revoked here. They are admin again at their first sign in after the next server restart, unless they are removed from WOODPECKER_ADMIN."
         },
         "delete_user": "Delete user",
         "edit_user": "Edit user",
@@ -506,7 +539,12 @@
         "swagger_ui": "Swagger UI"
       },
       "agents": {
-        "desc": "Agents registered to your account repos."
+        "desc": "Agents registered to your account repos.",
+        "require_user_agents": {
+          "require": "Run pipelines only on your agents",
+          "desc": "Workflows of your personal repositories are only picked up by agents registered to your account, not by server-wide agents.",
+          "saved": "User settings saved"
+        }
       }
     }
   },
@@ -616,6 +654,8 @@
   "forgejo": "Forgejo",
   "addon": "Addon",
   "forge_type": "Forge type",
+  "forge_name": "Display name",
+  "forge_name_placeholder": "Optional label shown on the login page",
   "oauth_client_id": "OAuth Client ID",
   "oauth_client_secret": "OAuth Client Secret",
   "oauth_host": "OAuth host",

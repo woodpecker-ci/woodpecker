@@ -125,7 +125,7 @@ func run(ctx context.Context, c *cli.Command) error {
 	// wait for all services until one do stops with an error
 	serviceWaitingGroup := errgroup.Group{}
 
-	log.Info().Msgf("starting Woodpecker server with version '%s'", version.String())
+	log.Info().Str("instance_id", server.Config.Server.InstanceID).Msgf("starting Woodpecker server with version '%s'", version.String())
 
 	metric.StartMetricsCollector(ctx, c, _store)
 
@@ -163,14 +163,14 @@ func run(ctx context.Context, c *cli.Command) error {
 	} else {
 		origin, _ := url.Parse(proxyWebUI)
 
-		director := func(req *http.Request) {
-			req.Header.Add("X-Forwarded-Host", req.Host)
-			req.Header.Add("X-Origin-Host", origin.Host)
-			req.URL.Scheme = origin.Scheme
-			req.URL.Host = origin.Host
+		director := func(req *httputil.ProxyRequest) {
+			req.Out.Header.Add("X-Forwarded-Host", req.Out.Host)
+			req.Out.Header.Add("X-Origin-Host", origin.Host)
+			req.Out.URL.Scheme = origin.Scheme
+			req.Out.URL.Host = origin.Host
 		}
 
-		proxy := &httputil.ReverseProxy{Director: director}
+		proxy := &httputil.ReverseProxy{Rewrite: director}
 		webUIServe = proxy.ServeHTTP
 	}
 

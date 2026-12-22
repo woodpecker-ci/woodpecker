@@ -17,9 +17,7 @@ package common
 import (
 	"context"
 	"errors"
-	"net"
 	"net/url"
-	"strings"
 
 	"github.com/rs/zerolog/log"
 
@@ -27,22 +25,26 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
 )
 
+// HostFromURL returns the host of a configured forge url, including the port if one
+// is set. An url that cannot be parsed yields no host.
+func HostFromURL(rawURL string) string {
+	u, _ := url.Parse(rawURL)
+	if u != nil {
+		return u.Host
+	}
+
+	return ""
+}
+
 func ExtractHostFromCloneURL(cloneURL string) (string, error) {
 	u, err := url.Parse(cloneURL)
 	if err != nil {
 		return "", err
 	}
 
-	if !strings.Contains(u.Host, ":") {
-		return u.Host, nil
-	}
-
-	host, _, err := net.SplitHostPort(u.Host)
-	if err != nil {
-		return "", err
-	}
-
-	return host, nil
+	// Hostname strips the port and the brackets of IPv6 literals,
+	// e.g. "[fd00::1]:3000" and "[fd00::1]" both become "fd00::1".
+	return u.Hostname(), nil
 }
 
 func UserToken(ctx context.Context, r *model.Repo, u *model.User) string {

@@ -118,6 +118,7 @@
     "Laszlo",
     "laszlocph",
     "letsencrypt",
+    "lipgloss",
     "loadbalancer",
     "logfile",
     "loglevel",
@@ -199,6 +200,7 @@
     "sslmode",
     "stepbuilder",
     "stretchr",
+    "Strs",
     "structs",
     "sublicensable",
     "swaggo",
@@ -257,7 +259,8 @@
     "Yuno",
     "zerolog",
     "zerologger",
-    "zoneinfo"
+    "zoneinfo",
+    "kubelet"
   ],
   "ignorePaths": [
     ".cspell.json",

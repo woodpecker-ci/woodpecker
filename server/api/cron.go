@@ -120,7 +120,8 @@ func PostCron(c *gin.Context) {
 		return
 	}
 
-	in := new(model.Cron)
+	// Enabled is preset so a body without it creates an enabled cron.
+	in := &model.Cron{Enabled: true}
 	if err := c.Bind(in); err != nil {
 		c.String(http.StatusBadRequest, "Error parsing request. %s", err)
 		return
@@ -211,15 +212,17 @@ func PatchCron(c *gin.Context) {
 		return
 	}
 	if in.Branch != nil {
-		if branch := strings.TrimSpace(*in.Branch); branch != "" {
+		branch := strings.TrimSpace(*in.Branch)
+		if branch != "" {
 			// check if branch exists on forge
 			_, err := _forge.BranchHead(c, user, repo, branch)
 			if err != nil {
 				c.String(http.StatusBadRequest, "Error inserting cron. branch not resolved: %s", err)
 				return
 			}
-			cron.Branch = branch
 		}
+		// an empty branch makes the cron use the default branch of the repo
+		cron.Branch = branch
 	}
 	if in.Timezone != nil {
 		if tz := strings.TrimSpace(*in.Timezone); tz != "" {

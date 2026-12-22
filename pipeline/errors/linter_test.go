@@ -105,8 +105,8 @@ func TestGetPipelineErrors(t *testing.T) {
 		},
 	}
 
-	for _, test := range tests {
-		assert.Equalf(t, pipeline_errors.GetPipelineErrors(test.err), test.expected, test.title)
+	for _, tt := range tests {
+		assert.Equalf(t, pipeline_errors.GetPipelineErrors(tt.err), tt.expected, tt.title)
 	}
 }
 
@@ -164,7 +164,27 @@ func TestHasBlockingErrors(t *testing.T) {
 		},
 	}
 
-	for _, test := range tests {
-		assert.Equal(t, test.expected, pipeline_errors.HasBlockingErrors(test.err))
+	for _, tt := range tests {
+		assert.Equal(t, tt.expected, pipeline_errors.HasBlockingErrors(tt.err))
+	}
+}
+
+func TestGetFile(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		data any
+		file string
+	}{
+		{data: &pipeline_errors.LinterErrorData{File: "linter"}, file: "linter"},
+		// the linter stores these two as values
+		{data: pipeline_errors.DeprecationErrorData{File: "deprecation"}, file: "deprecation"},
+		{data: pipeline_errors.BadHabitErrorData{File: "bad-habit"}, file: "bad-habit"},
+		{data: &pipeline_errors.CompilerErrorData{File: "compiler"}, file: "compiler"},
+		{data: nil, file: ""},
+	}
+
+	for _, tt := range tests {
+		assert.Equal(t, tt.file, pipeline_errors.GetFile(&pipeline_errors.PipelineError{Data: tt.data}))
 	}
 }

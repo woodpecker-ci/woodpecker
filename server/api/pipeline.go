@@ -17,6 +17,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,6 +32,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server"
+	"go.woodpecker-ci.org/woodpecker/v3/server/forge"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/pipeline"
 	"go.woodpecker-ci.org/woodpecker/v3/server/pipeline/metadata"
@@ -48,7 +50,7 @@ import (
 //	@Tags		Pipelines
 //	@Param		Authorization	header	string			true	"Insert your personal access token"	default(Bearer <personal access token>)
 //	@Param		repo_id			path	int				true	"the repository id"
-//	@Param		options			body	PipelineOptions	true	"the options for the pipeline to run"
+//	@Param		pipelineOptions	body	PipelineOptions	true	"the options for the pipeline to run"
 func CreatePipeline(c *gin.Context) {
 	_store := store.FromContext(c)
 	repo := session.Repo(c)
@@ -74,21 +76,7 @@ func CreatePipeline(c *gin.Context) {
 
 	user := session.User(c)
 
-	var (
-		lastCommit *model.Commit
-		label      string
-	)
-	switch {
-	case opts.Branch != "":
-		lastCommit, err = _forge.BranchHead(c, user, repo, opts.Branch)
-		label = opts.Branch
-	case opts.Tag != "":
-		lastCommit, err = _forge.TagHead(c, user, repo, opts.Tag)
-		label = opts.Tag
-	default:
-		lastCommit, err = _forge.Commit(c, user, repo, opts.SHA)
-		label = opts.SHA
-	}
+	lastCommit, label, err := resolveManualCommit(c, _forge, user, repo, &opts)
 	if err != nil {
 		c.String(http.StatusBadRequest, "could not resolve ref: %s", err)
 		return
@@ -109,6 +97,21 @@ func CreatePipeline(c *gin.Context) {
 	}
 }
 
+// resolveManualCommit returns the commit of the branch, tag or SHA set in the options and the name to show for it.
+func resolveManualCommit(ctx context.Context, _forge forge.Forge, user *model.User, repo *model.Repo, opts *model.PipelineOptions) (commit *model.Commit, label string, err error) {
+	switch {
+	case opts.Branch != "":
+		commit, err = _forge.BranchHead(ctx, user, repo, opts.Branch)
+		return commit, opts.Branch, err
+	case opts.Tag != "":
+		commit, err = _forge.TagHead(ctx, user, repo, opts.Tag)
+		return commit, opts.Tag, err
+	default:
+		commit, err = _forge.Commit(ctx, user, repo, opts.SHA)
+		return commit, opts.SHA, err
+	}
+}
+
 func createTmpPipeline(event model.WebhookEvent, commit *model.Commit, user *model.User, opts *model.PipelineOptions, label string) *model.Pipeline {
 	pl := &model.Pipeline{
 		Event:     event,
@@ -119,6 +122,7 @@ func createTmpPipeline(event model.WebhookEvent, commit *model.Commit, user *mod
 		Message: "MANUAL PIPELINE @ " + label,
 
 		AdditionalVariables: opts.Variables,
+		SelectedWorkflow:    opts.Workflow,
 
 		Author: user.Login,
 		Email:  user.Email,
@@ -141,6 +145,54 @@ func createTmpPipeline(event model.WebhookEvent, commit *model.Commit, user *mod
 	}
 
 	return pl
+}
+
+// GetRepoWorkflows
+//
+//	@Summary		List workflows a manual pipeline would run
+//	@Description	Fetches the pipeline config of the branch head, tag or commit and lists the workflows that run on the manual event.
+//	@Router			/repos/{repo_id}/workflows [get]
+//	@Produce		json
+//	@Success		200	{array}	WorkflowInfo
+//	@Tags			Pipelines
+//	@Param			Authorization	header	string	true	"Insert your personal access token"	default(Bearer <personal access token>)
+//	@Param			repo_id			path	int		true	"the repository id"
+//	@Param			branch			query	string	false	"the branch to load the config from, defaults to the default branch if no tag or sha is set"
+//	@Param			tag				query	string	false	"the tag to load the config from"
+//	@Param			sha				query	string	false	"the commit SHA to load the config from"
+func GetRepoWorkflows(c *gin.Context) {
+	_store := store.FromContext(c)
+	repo := session.Repo(c)
+	_forge, err := server.Config.Services.Manager.ForgeFromRepo(repo)
+	if err != nil {
+		log.Error().Err(err).Msg("Cannot get forge from repo")
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
+
+	user := session.User(c)
+	opts := model.PipelineOptions{Branch: c.Query("branch"), Tag: c.Query("tag"), SHA: c.Query("sha")}
+	if opts.Branch == "" && opts.Tag == "" && opts.SHA == "" {
+		opts.Branch = repo.Branch
+	}
+	if err := opts.Validate(); err != nil {
+		c.String(http.StatusBadRequest, err.Error())
+		return
+	}
+
+	lastCommit, label, err := resolveManualCommit(c, _forge, user, repo, &opts)
+	if err != nil {
+		_ = c.AbortWithError(http.StatusInternalServerError, fmt.Errorf("could not resolve ref: %w", err))
+		return
+	}
+
+	workflows, err := pipeline.ListWorkflows(c, _forge, _store, repo, createTmpPipeline(model.EventManual, lastCommit, user, &opts, label))
+	if err != nil {
+		handlePipelineErr(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, workflows)
 }
 
 // GetPipelines
@@ -241,13 +293,36 @@ func DeletePipeline(c *gin.Context) {
 		return
 	}
 
-	err := store.FromContext(c).DeletePipeline(pl)
+	_store := store.FromContext(c)
+
+	if err := deleteStoredLogs(c, _store, pl.ID); err != nil {
+		c.String(http.StatusInternalServerError, "Error deleting pipeline logs. %s", err)
+		return
+	}
+
+	err := _store.DeletePipeline(pl)
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Error deleting pipeline. %s", err)
 		return
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+// deleteStoredLogs deletes the logs of every step of a pipeline from the log store.
+// Deleting steps from the database only removes logs kept in the database,
+// so logs kept by other log stores would stay behind.
+func deleteStoredLogs(ctx context.Context, _store store.Store, pipelineID int64) error {
+	steps, err := _store.StepList(pipelineID)
+	if err != nil {
+		return err
+	}
+
+	var errs error
+	for _, step := range steps {
+		errs = errors.Join(errs, server.Config.Services.LogStore.LogDelete(ctx, step))
+	}
+	return errs
 }
 
 // GetPipeline
@@ -319,7 +394,7 @@ func GetPipelineLastByBranch(c *gin.Context) {
 func GetStepLogs(c *gin.Context) {
 	step := session.Step(c)
 
-	logs, err := server.Config.Services.LogStore.LogFind(step)
+	logs, err := server.Config.Services.LogStore.LogFind(c, step)
 	if err != nil {
 		handleDBError(c, err)
 		return
@@ -342,7 +417,7 @@ func GetStepLogs(c *gin.Context) {
 func DownloadStepLogs(c *gin.Context) {
 	step := session.Step(c)
 
-	logs, err := server.Config.Services.LogStore.LogFind(step)
+	logs, err := server.Config.Services.LogStore.LogFind(c, step)
 	if err != nil {
 		handleDBError(c, err)
 		return
@@ -393,7 +468,6 @@ func sanitizeDownloadFilename(filename string) string {
 //	@Param		pipeline_number	path	int		true	"the number of the pipeline"
 //	@Param		step_id			path	int		true	"the step id"
 func DeleteStepLogs(c *gin.Context) {
-	_store := store.FromContext(c)
 	_step := session.Step(c)
 
 	switch _step.State {
@@ -402,7 +476,7 @@ func DeleteStepLogs(c *gin.Context) {
 		return
 	}
 
-	err := _store.LogDelete(_step)
+	err := server.Config.Services.LogStore.LogDelete(c, _step)
 	if err != nil {
 		handleDBError(c, err)
 		return
@@ -595,9 +669,6 @@ func PostPipeline(c *gin.Context) {
 
 	// make Deploy overridable
 
-	// make Deploy task overridable
-	pl.DeployTask = c.DefaultQuery("deploy_task", pl.DeployTask)
-
 	// make Event overridable to deploy
 	// TODO: refactor to use own proper API for deploy
 	if event, ok := c.GetQuery("event"); ok {
@@ -607,30 +678,47 @@ func PostPipeline(c *gin.Context) {
 			return
 		}
 
-		if !repo.AllowDeploy {
-			_ = c.AbortWithError(http.StatusForbidden, fmt.Errorf("repo does not allow deployments"))
+		// The deployment is attributed to whoever triggered it, not the original pipeline's author.
+		deployer := session.User(c)
+		if deployer == nil {
+			_ = c.AbortWithError(http.StatusUnauthorized, fmt.Errorf("user not found in session"))
 			return
 		}
+		pl.Author = deployer.Login
+		pl.Avatar = deployer.Avatar
+		pl.Email = deployer.Email
+		pl.Sender = deployer.Login
 
 		pl.DeployTo = c.DefaultQuery("deploy_to", pl.DeployTo)
+		pl.DeployTask = c.DefaultQuery("deploy_task", pl.DeployTask)
+		// a workflow picked for the manual run must not narrow the deployment
+		pl.SelectedWorkflow = ""
+	}
+
+	if pl.Event == model.EventDeploy && !repo.AllowDeploy {
+		_ = c.AbortWithError(http.StatusForbidden, fmt.Errorf("repo does not allow deployments"))
+		return
+	}
+
+	if pl.AdditionalVariables == nil {
+		pl.AdditionalVariables = make(map[string]string)
 	}
 
 	// Read query string parameters into pipelineParams, exclude reserved params
-	envs := map[string]string{}
 	for key, val := range c.Request.URL.Query() {
 		switch key {
 		// Skip some options of the endpoint
-		case "fork", "event", "deploy_to":
+		case "fork", "event", "deploy_to", "deploy_task":
 			continue
 		default:
 			// We only accept string literals, because pipeline parameters will be
 			// injected as environment variables
 			// TODO: sanitize the value
-			envs[key] = val[0]
+			pl.AdditionalVariables[key] = val[0]
 		}
 	}
 
-	newPipeline, err := pipeline.Restart(c, _store, pl, user, repo, envs)
+	newPipeline, err := pipeline.Restart(c, _store, pl, user, repo)
 	if err != nil {
 		handlePipelineErr(c, err)
 	} else {
@@ -664,7 +752,7 @@ func DeletePipelineLogs(c *gin.Context) {
 	}
 
 	for _, step := range steps {
-		if lErr := server.Config.Services.LogStore.LogDelete(step); err != nil {
+		if lErr := server.Config.Services.LogStore.LogDelete(c, step); lErr != nil {
 			err = errors.Join(err, lErr)
 		}
 	}

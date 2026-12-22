@@ -15,10 +15,29 @@
         devShells.default =
           with pkgs;
           let
-            go = go_1_26;
+            go = go_1_27;
+
+            # rebuild Go based tools with the go version above
+            buildGoModule = pkgs.buildGoModule.override { inherit go; };
+            withGo =
+              pkg:
+              let
+                # keep upstream Go toolchain for these
+                skip = [
+                  "trivy"
+                  "syft"
+                ];
+                builderArgs = lib.filterAttrs (name: _: lib.hasPrefix "buildGo" name) (
+                  if pkg ? override then lib.functionArgs pkg.override else { }
+                );
+              in
+              if lib.elem (lib.getName pkg) skip || builderArgs == { } then
+                pkg
+              else
+                pkg.override (lib.mapAttrs (_: _: buildGoModule) builderArgs);
           in
           pkgs.mkShell {
-            buildInputs = [
+            buildInputs = map withGo [
               # generic
               gnumake
               gnutar
@@ -34,7 +53,6 @@
 
               # backend
               go
-              glibc.static
               gofumpt
               golangci-lint
               go-mockery
@@ -48,11 +66,23 @@
 
               # docs
               graphviz
+
+              # security / sbom
+              trivy
+              syft
+              jq
+
+              # test env tools
+              bash
+              nushell
+              powershell
             ];
             CFLAGS = "-I${pkgs.glibc.dev}/include";
             LDFLAGS = "-L${pkgs.glibc}/lib";
             GO = "${go}/bin/go";
             GOROOT = "${go}/share/go";
+            STATIC_BUILD = "false";
+            pnpm_config_pm_on_fail = "ignore";
           };
       }
     );

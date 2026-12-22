@@ -58,8 +58,11 @@ import Error from '~/components/atomic/Error.vue';
 import Icon from '~/components/atomic/Icon.vue';
 import useApiClient from '~/compositions/useApiClient';
 import useAuthentication from '~/compositions/useAuthentication';
+import useUserConfig from '~/compositions/useUserConfig';
 import { useWPTitle } from '~/compositions/useWPTitle';
+import { forgeDisplayName } from '~/lib/forgeDisplayName';
 import type { Forge } from '~/lib/api/types';
+import { httpUrl } from '~/lib/utils';
 
 const route = useRoute();
 const { authenticate } = useAuthentication();
@@ -79,7 +82,14 @@ const authErrorMessages = {
 
 const errorMessage = ref<string>();
 const errorDescription = ref<string>(route.query.error_description as string);
-const errorUri = ref<string>(route.query.error_uri as string);
+const errorUri = computed(() => httpUrl(route.query.error_uri as string | undefined));
+
+// open the page from `?url=` (set by RepoWrapper) after the login, but only
+// app-relative paths so the parameter can't send users to another site
+const returnUrl = route.query.url;
+if (typeof returnUrl === 'string' && /^\/(?![/\\])/.test(returnUrl)) {
+  useUserConfig().setUserConfig('redirectUrl', returnUrl);
+}
 
 onMounted(async () => {
   forges.value = (await apiClient.getForges()) ?? [];
@@ -96,18 +106,16 @@ const failedForgeFavicons = ref(new Set<number>()); // Track which favicons fail
 
 const forgesWithNameAndFavicon = computed(() =>
   forges.value.map((forge) => {
-    let name = forge.type.charAt(0).toUpperCase() + forge.type.slice(1);
     let favicon: null | string = null;
 
-    if (forge.url || forge.oauth_host) {
-      const url = new URL(forge.oauth_host || forge.url);
-      name = url.hostname;
+    if ((forge.url !== undefined && forge.url !== '') || (forge.oauth_host !== undefined && forge.oauth_host !== '')) {
+      const url = new URL(forge.oauth_host ?? forge.url);
       favicon = `${url.origin}/favicon.ico`;
     }
 
     return {
       ...forge,
-      name,
+      name: forgeDisplayName(forge),
       favicon,
     };
   }),

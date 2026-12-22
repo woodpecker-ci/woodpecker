@@ -206,6 +206,36 @@ func TestPostCron(t *testing.T) {
 		assert.Positive(t, got.NextExec)
 	})
 
+	t.Run("missing enabled defaults to true", func(t *testing.T) {
+		cronForgeManager(t)
+		tc := newTestContext(t, s)
+		withUser(user)(tc)
+		withRepo(repo, &model.Perm{})(tc)
+		withRequest(http.MethodPost, map[string]any{"name": "no-enabled", "schedule": "@every 1h"})(tc)
+
+		PostCron(tc.Ctx)
+
+		require.Equal(t, http.StatusOK, tc.Recorder.Code)
+		var got model.Cron
+		tc.decodeJSON(t, &got)
+		assert.True(t, got.Enabled)
+	})
+
+	t.Run("explicit enabled false is kept", func(t *testing.T) {
+		cronForgeManager(t)
+		tc := newTestContext(t, s)
+		withUser(user)(tc)
+		withRepo(repo, &model.Perm{})(tc)
+		withRequest(http.MethodPost, map[string]any{"name": "disabled", "schedule": "@every 1h", "enabled": false})(tc)
+
+		PostCron(tc.Ctx)
+
+		require.Equal(t, http.StatusOK, tc.Recorder.Code)
+		var got model.Cron
+		tc.decodeJSON(t, &got)
+		assert.False(t, got.Enabled)
+	})
+
 	t.Run("validation fails on empty name", func(t *testing.T) {
 		cronForgeManager(t)
 		tc := newTestContext(t, s)
@@ -384,5 +414,43 @@ func TestPatchCron(t *testing.T) {
 		var got model.Cron
 		tc.decodeJSON(t, &got)
 		assert.Equal(t, "develop", got.Branch)
+	})
+
+	t.Run("empty branch resets to the default branch", func(t *testing.T) {
+		cron := seedCron(t, s, repo.ID, "brreset")
+		cronForgeManager(t)
+
+		branch := ""
+		tc := newTestContext(t, s)
+		withUser(user)(tc)
+		withRepo(repo, &model.Perm{})(tc)
+		withParam("cron", strItoa(cron.ID))(tc)
+		withRequest(http.MethodPatch, &model.CronPatch{Branch: &branch})(tc)
+
+		PatchCron(tc.Ctx)
+
+		require.Equal(t, http.StatusOK, tc.Recorder.Code)
+		stored, err := s.CronFind(repo, cron.ID)
+		require.NoError(t, err)
+		assert.Empty(t, stored.Branch)
+	})
+
+	t.Run("omitted branch is kept", func(t *testing.T) {
+		cron := seedCron(t, s, repo.ID, "brkeep")
+		cronForgeManager(t)
+
+		name := "brkept"
+		tc := newTestContext(t, s)
+		withUser(user)(tc)
+		withRepo(repo, &model.Perm{})(tc)
+		withParam("cron", strItoa(cron.ID))(tc)
+		withRequest(http.MethodPatch, &model.CronPatch{Name: &name})(tc)
+
+		PatchCron(tc.Ctx)
+
+		require.Equal(t, http.StatusOK, tc.Recorder.Code)
+		stored, err := s.CronFind(repo, cron.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "main", stored.Branch)
 	})
 }

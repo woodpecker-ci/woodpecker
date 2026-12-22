@@ -41,7 +41,11 @@ const (
 	defaultFSGroup       int64 = 1000
 	defaultClusterDomain       = "cluster.local"
 	// Because of https://docs.redhat.com/en/documentation/openshift_container_platform/4.10/html/nodes/working-with-clusters
-	initContainerMemLimit = "12Mi"
+	initContainerCPURequest              = "5m"
+	initContainerCPULimit                = "100m"
+	initContainerMemLimit                = "12Mi"
+	initContainerEphemeralStorageRequest = "16Mi"
+	initContainerEphemeralStorageLimit   = "64Mi"
 )
 
 func mkPod(step *types.Step, config *config, podName, goos string, options BackendOptions, taskUUID string) (*kube_core_v1.Pod, error) {
@@ -182,6 +186,13 @@ func podSpec(step *types.Step, config *config, options BackendOptions, nsp nativ
 		return kube_core_v1.PodSpec{}, err
 	}
 
+	hostUsers := options.HostUsers
+	// if the step hasn't explicitly requested to use or not use the host user
+	// namespace, default to the config
+	if hostUsers == nil && config.EnableUserNamespaces {
+		hostUsers = newBool(false)
+	}
+
 	spec := kube_core_v1.PodSpec{
 		RestartPolicy:     kube_core_v1.RestartPolicyNever,
 		PriorityClassName: config.PriorityClassName,
@@ -192,8 +203,8 @@ func podSpec(step *types.Step, config *config, options BackendOptions, nsp nativ
 		NodeSelector:      nodeSelector(options.NodeSelector, config.PodNodeSelector, config.PodNodeSelectorAllowFromStep, step.Environment["CI_SYSTEM_PLATFORM"]),
 		Tolerations:       tolerations(options.Tolerations),
 		Affinity:          affinity(options.Affinity, config.PodAffinity, config.PodAffinityAllowFromStep),
-		SecurityContext:   podSecurityContext(options.SecurityContext, config.SecurityContext, step.Privileged, options.HostUsers),
-		HostUsers:         options.HostUsers,
+		SecurityContext:   podSecurityContext(options.SecurityContext, config.SecurityContext, step.Privileged, hostUsers),
+		HostUsers:         hostUsers,
 	}
 
 	// Only allow the step to set the service account name if explicitly enabled by the admin.
@@ -329,7 +340,7 @@ func podInitContainer(config *config, podSpec *kube_core_v1.PodSpec, container *
 	return &kube_core_v1.Container{
 		Name:            "init-" + container.Name,
 		Image:           config.PermissionInitImage,
-		ImagePullPolicy: kube_core_v1.PullAlways,
+		ImagePullPolicy: kube_core_v1.PullIfNotPresent,
 		Args:            []string{"mkdir", "-p", container.WorkingDir},
 		SecurityContext: &kube_core_v1.SecurityContext{
 			Capabilities: &kube_core_v1.Capabilities{
@@ -339,12 +350,14 @@ func podInitContainer(config *config, podSpec *kube_core_v1.PodSpec, container *
 		},
 		Resources: kube_core_v1.ResourceRequirements{
 			Requests: kube_core_v1.ResourceList{
-				kube_core_v1.ResourceCPU:    resource.MustParse("5m"),
-				kube_core_v1.ResourceMemory: resource.MustParse(initContainerMemLimit),
+				kube_core_v1.ResourceCPU:              resource.MustParse(initContainerCPURequest),
+				kube_core_v1.ResourceMemory:           resource.MustParse(initContainerMemLimit),
+				kube_core_v1.ResourceEphemeralStorage: resource.MustParse(initContainerEphemeralStorageRequest),
 			},
 			Limits: kube_core_v1.ResourceList{
-				kube_core_v1.ResourceCPU:    resource.MustParse("5m"),
-				kube_core_v1.ResourceMemory: resource.MustParse(initContainerMemLimit),
+				kube_core_v1.ResourceCPU:              resource.MustParse(initContainerCPULimit),
+				kube_core_v1.ResourceMemory:           resource.MustParse(initContainerMemLimit),
+				kube_core_v1.ResourceEphemeralStorage: resource.MustParse(initContainerEphemeralStorageLimit),
 			},
 		},
 		VolumeMounts: volumeMounts,
@@ -358,10 +371,8 @@ func mapToEnvVarsFromStepSecrets(secs []string, stepSecretName string) []kube_co
 			Name: key,
 			ValueFrom: &kube_core_v1.EnvVarSource{
 				SecretKeyRef: &kube_core_v1.SecretKeySelector{
-					LocalObjectReference: kube_core_v1.LocalObjectReference{
-						Name: stepSecretName,
-					},
-					Key: key,
+					Name: stepSecretName,
+					Key:  key,
 				},
 			},
 		})
@@ -370,7 +381,7 @@ func mapToEnvVarsFromStepSecrets(secs []string, stepSecretName string) []kube_co
 }
 
 func filterSecrets(environment, secrets map[string]string) (map[string]string, []string) {
-	ev := map[string]string{}
+	ev := make(map[string]string)
 	var secs []string
 
 	for k, v := range environment {
@@ -424,10 +435,8 @@ func pvcVolume(name string) kube_core_v1.Volume {
 		ReadOnly:  false,
 	}
 	return kube_core_v1.Volume{
-		Name: name,
-		VolumeSource: kube_core_v1.VolumeSource{
-			PersistentVolumeClaim: &pvcSource,
-		},
+		Name:                  name,
+		PersistentVolumeClaim: &pvcSource,
 	}
 }
 
@@ -597,7 +606,8 @@ func podSecurityContext(sc *SecurityContext, secCtxConf SecurityContextConfig, s
 
 	// With user namespaces (hostUsers=false), UID 0 inside the container maps
 	// to a non-root UID on the host, so requesting root is safe.
-	allowRoot := stepPrivileged || (hostUsers != nil && !*hostUsers)
+	usingUserns := (hostUsers != nil && !*hostUsers)
+	allowRoot := stepPrivileged || usingUserns
 
 	if secCtxConf.RunAsNonRoot {
 		nonRoot = newBool(true)
@@ -627,8 +637,9 @@ func podSecurityContext(sc *SecurityContext, secCtxConf SecurityContextConfig, s
 			fsGroup = sc.FSGroup
 		}
 
-		// only allow to set nonRoot if it's not set globally already
-		if nonRoot == nil && sc.RunAsNonRoot != nil {
+		// only allow to set nonRoot if it's not set globally already or using user namespaces
+		// and override is allowed
+		if (nonRoot == nil || (usingUserns && secCtxConf.OverrideNonRootInUserNamespaces)) && sc.RunAsNonRoot != nil {
 			nonRoot = sc.RunAsNonRoot
 		}
 
