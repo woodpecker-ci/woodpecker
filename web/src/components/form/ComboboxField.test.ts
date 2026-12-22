@@ -17,6 +17,7 @@ describe('combobox field', () => {
         options,
       },
       global: {
+        stubs: { teleport: true },
         mocks: {
           $t: (key: string) => key,
         },
@@ -39,6 +40,7 @@ describe('combobox field', () => {
         options,
       },
       global: {
+        stubs: { teleport: true },
         mocks: {
           $t: (key: string) => key,
         },
@@ -59,6 +61,7 @@ describe('combobox field', () => {
         options,
       },
       global: {
+        stubs: { teleport: true },
         mocks: {
           $t: (key: string) => key,
         },
@@ -79,6 +82,7 @@ describe('combobox field', () => {
         options,
       },
       global: {
+        stubs: { teleport: true },
         mocks: {
           $t: (key: string) => key,
         },
@@ -100,6 +104,7 @@ describe('combobox field', () => {
         options,
       },
       global: {
+        stubs: { teleport: true },
         mocks: {
           $t: (key: string) => key,
         },
@@ -107,5 +112,28 @@ describe('combobox field', () => {
     });
 
     expect(wrapper.get('button').text()).toContain('default');
+  });
+
+  it('renders the options outside of the field so that a surrounding panel does not clip them', async () => {
+    const wrapper = mount(ComboboxField, {
+      props: {
+        modelValue: 'main',
+        options,
+      },
+      global: {
+        mocks: {
+          $t: (key: string) => key,
+        },
+      },
+      attachTo: document.body,
+    });
+
+    await wrapper.get('button').trigger('click');
+
+    const listbox = document.body.querySelector('[role="listbox"]');
+    expect(listbox?.querySelectorAll('[role="option"]')).toHaveLength(3);
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+
+    wrapper.unmount();
   });
 });
