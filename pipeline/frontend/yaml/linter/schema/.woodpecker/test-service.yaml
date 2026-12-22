@@ -21,3 +21,14 @@ services:
     directory: /tmp/
     ports:
       - '6379'
+
+  container-options:
+    image: mysql
+    devices:
+      - /dev/kvm:/dev/kvm
+    extra_hosts:
+      - example.com:10.0.0.1
+    network_mode: bridge
+    tmpfs:
+      - /cache
+      - /tmp:size=64m

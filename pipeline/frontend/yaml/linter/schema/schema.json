@@ -402,6 +402,18 @@
         "backend_options": {
           "$ref": "#/definitions/step_backend_options"
         },
+        "devices": {
+          "$ref": "#/definitions/step_devices"
+        },
+        "extra_hosts": {
+          "$ref": "#/definitions/step_extra_hosts"
+        },
+        "network_mode": {
+          "$ref": "#/definitions/step_network_mode"
+        },
+        "tmpfs": {
+          "$ref": "#/definitions/step_tmpfs"
+        },
         "entrypoint": {
           "$ref": "#/definitions/step_entrypoint"
         },
@@ -459,6 +471,18 @@
         },
         "backend_options": {
           "$ref": "#/definitions/step_backend_options"
+        },
+        "devices": {
+          "$ref": "#/definitions/step_devices"
+        },
+        "extra_hosts": {
+          "$ref": "#/definitions/step_extra_hosts"
+        },
+        "network_mode": {
+          "$ref": "#/definitions/step_network_mode"
+        },
+        "tmpfs": {
+          "$ref": "#/definitions/step_tmpfs"
         }
       }
     },
@@ -700,6 +724,34 @@
     },
     "step_volumes": {
       "description": "Mount files or folders from the host machine into your step container. Read more: https://woodpecker-ci.org/docs/usage/volumes",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minLength": 1
+    },
+    "step_devices": {
+      "description": "Expose host devices to the container. Only allowed if 'Trusted Volumes' option is enabled in repo settings by an admin.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minLength": 1
+    },
+    "step_extra_hosts": {
+      "description": "Add additional hostname to IP mappings (`host:ip`) to the container. Only allowed if 'Trusted Network' option is enabled in repo settings by an admin.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minLength": 1
+    },
+    "step_network_mode": {
+      "description": "Set the network mode of the container. Modes other than `none` are only allowed if 'Trusted Network' option is enabled in repo settings by an admin.",
+      "type": "string"
+    },
+    "step_tmpfs": {
+      "description": "Mount temporary file systems (`path` or `path:options`) into the container. Only allowed if 'Trusted Volumes' option is enabled in repo settings by an admin.",
       "type": "array",
       "items": {
         "type": "string"
@@ -1048,6 +1100,18 @@
         },
         "backend_options": {
           "$ref": "#/definitions/step_backend_options"
+        },
+        "devices": {
+          "$ref": "#/definitions/step_devices"
+        },
+        "extra_hosts": {
+          "$ref": "#/definitions/step_extra_hosts"
+        },
+        "network_mode": {
+          "$ref": "#/definitions/step_network_mode"
+        },
+        "tmpfs": {
+          "$ref": "#/definitions/step_tmpfs"
         },
         "ports": {
           "description": "expose ports to which other steps can connect to",

@@ -48,3 +48,16 @@ steps:
       - docker build --rm -t octocat/hello-world .
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+
+  container-options:
+    image: alpine
+    commands:
+      - echo test
+    devices:
+      - /dev/kvm:/dev/kvm
+    extra_hosts:
+      - example.com:10.0.0.1
+    network_mode: bridge
+    tmpfs:
+      - /cache
+      - /tmp:size=64m
