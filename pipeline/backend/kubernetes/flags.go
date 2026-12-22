@@ -174,4 +174,16 @@ var Flags = []cli.Flag{
 		Usage:   "image used by the workspace permission init container",
 		Value:   "busybox:stable-musl",
 	},
+	&cli.FloatFlag{
+		Sources: cli.EnvVars("WOODPECKER_BACKEND_K8S_QPS"),
+		Name:    "backend-k8s-qps",
+		Usage:   "maximum queries per second to the Kubernetes API server (0 uses client-go default)",
+		Value:   0,
+	},
+	&cli.IntFlag{
+		Sources: cli.EnvVars("WOODPECKER_BACKEND_K8S_BURST"),
+		Name:    "backend-k8s-burst",
+		Usage:   "maximum burst of requests to the Kubernetes API server before client-side throttling applies (0 uses client-go default)",
+		Value:   0,
+	},
 }

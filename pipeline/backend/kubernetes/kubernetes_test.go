@@ -17,6 +17,9 @@ package kubernetes
 import (
 	"context"
 	"fmt"
+	"math"
+	"os"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"testing"
@@ -30,7 +33,9 @@ import (
 	kube_meta_v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kube_runtime "k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/watch"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
+	"k8s.io/client-go/rest"
 	kube_testing "k8s.io/client-go/testing"
 
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/backend/types"
@@ -707,4 +712,281 @@ func TestDestroyWorkflowDeletesRemainingServicesOnPartialFailure(t *testing.T) {
 
 	_, err = client.CoreV1().Pods(namespace).Get(t.Context(), psqlPodName, kube_meta_v1.GetOptions{})
 	assert.NoError(t, err, "psql pod should still exist since its delete was rejected")
+}
+
+func unsetRateLimitEnv(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{"WOODPECKER_BACKEND_K8S_QPS", "WOODPECKER_BACKEND_K8S_BURST"} {
+		t.Setenv(name, "")
+		require.NoError(t, os.Unsetenv(name))
+	}
+}
+
+func TestConfigFromCliContextRateLimit(t *testing.T) {
+	unsetRateLimitEnv(t)
+
+	tests := []struct {
+		name      string
+		args      []string
+		wantQPS   float32
+		wantBurst int
+		wantErr   string
+	}{
+		{
+			name:      "defaults leave qps and burst unset",
+			args:      []string{"agent"},
+			wantQPS:   0,
+			wantBurst: 0,
+		},
+		{
+			name:      "valid qps and burst",
+			args:      []string{"agent", "--backend-k8s-qps=25", "--backend-k8s-burst=50"},
+			wantQPS:   25,
+			wantBurst: 50,
+		},
+		{
+			name:      "fractional qps with burst",
+			args:      []string{"agent", "--backend-k8s-qps=2.5", "--backend-k8s-burst=3"},
+			wantQPS:   2.5,
+			wantBurst: 3,
+		},
+		{
+			name:      "qps only above default burst",
+			args:      []string{"agent", "--backend-k8s-qps=25"},
+			wantQPS:   25,
+			wantBurst: 0,
+		},
+		{
+			name:      "burst only below default qps",
+			args:      []string{"agent", "--backend-k8s-burst=4"},
+			wantQPS:   0,
+			wantBurst: 4,
+		},
+		{
+			name:    "negative qps",
+			args:    []string{"agent", "--backend-k8s-qps=-1", "--backend-k8s-burst=10"},
+			wantErr: "backend-k8s-qps must be non-negative",
+		},
+		{
+			name:    "negative burst",
+			args:    []string{"agent", "--backend-k8s-qps=10", "--backend-k8s-burst=-5"},
+			wantErr: "backend-k8s-burst must be non-negative",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got *config
+			var gotErr error
+			cmd := &cli.Command{
+				Name:  "agent",
+				Flags: Flags,
+				Action: func(ctx context.Context, c *cli.Command) error {
+					ctx = context.WithValue(ctx, types.CliCommand, c)
+					got, gotErr = configFromCliContext(ctx)
+					return nil
+				},
+			}
+			require.NoError(t, cmd.Run(t.Context(), tt.args))
+			if tt.wantErr != "" {
+				require.Error(t, gotErr)
+				assert.ErrorContains(t, gotErr, tt.wantErr)
+				assert.Nil(t, got)
+				return
+			}
+			require.NoError(t, gotErr)
+			require.NotNil(t, got)
+			assert.Equal(t, tt.wantQPS, got.ClientQPS)
+			assert.Equal(t, tt.wantBurst, got.ClientBurst)
+		})
+	}
+}
+
+func TestValidateClientRateLimit(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		qps       float64
+		burst     int
+		wantQPS   float32
+		wantBurst int
+		wantErr   string
+	}{
+		{
+			name:      "both zero",
+			qps:       0,
+			burst:     0,
+			wantQPS:   0,
+			wantBurst: 0,
+		},
+		{
+			name:      "negative zero normalized to positive zero",
+			qps:       math.Copysign(0, -1),
+			burst:     0,
+			wantQPS:   0,
+			wantBurst: 0,
+		},
+		{
+			name:      "max float32 accepted",
+			qps:       math.MaxFloat32,
+			burst:     10,
+			wantQPS:   math.MaxFloat32,
+			wantBurst: 10,
+		},
+		{
+			name:      "smallest nonzero float32 accepted",
+			qps:       math.SmallestNonzeroFloat32,
+			burst:     1,
+			wantQPS:   math.SmallestNonzeroFloat32,
+			wantBurst: 1,
+		},
+		{
+			name:    "NaN rejected",
+			qps:     math.NaN(),
+			burst:   10,
+			wantErr: "finite",
+		},
+		{
+			name:    "positive infinity rejected",
+			qps:     math.Inf(1),
+			burst:   10,
+			wantErr: "finite",
+		},
+		{
+			name:    "negative infinity rejected",
+			qps:     math.Inf(-1),
+			burst:   10,
+			wantErr: "finite",
+		},
+		{
+			name:    "negative qps rejected",
+			qps:     -0.1,
+			burst:   10,
+			wantErr: "non-negative",
+		},
+		{
+			name:    "negative burst rejected",
+			qps:     10,
+			burst:   -1,
+			wantErr: "non-negative",
+		},
+		{
+			name:    "exceeds float32 range",
+			qps:     math.MaxFloat64,
+			burst:   10,
+			wantErr: "float32 range",
+		},
+		{
+			name:    "underflows float32 to zero",
+			qps:     1e-50,
+			burst:   1,
+			wantErr: "too small",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			gotQPS, gotBurst, err := validateClientRateLimit(tt.qps, tt.burst)
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantQPS, gotQPS)
+			assert.False(t, math.Signbit(float64(gotQPS)))
+			assert.Equal(t, tt.wantBurst, gotBurst)
+		})
+	}
+}
+
+func TestLoadRateLimit(t *testing.T) {
+	unsetRateLimitEnv(t)
+	t.Setenv("KUBERNETES_SERVICE_HOST", "")
+	t.Setenv("KUBERNETES_SERVICE_PORT", "")
+
+	kubeconfig := `apiVersion: v1
+kind: Config
+clusters:
+- name: test
+  cluster:
+    server: https://127.0.0.1:6443
+contexts:
+- name: test
+  context:
+    cluster: test
+    user: test
+current-context: test
+users:
+- name: test
+  user:
+    token: test-token
+`
+	kubeconfigPath := filepath.Join(t.TempDir(), "kubeconfig")
+	require.NoError(t, os.WriteFile(kubeconfigPath, []byte(kubeconfig), 0o600))
+	t.Setenv("KUBECONFIG", kubeconfigPath)
+
+	tests := []struct {
+		name    string
+		args    []string
+		wantQPS float32
+		wantErr string
+	}{
+		{
+			name:    "defaults use client-go default QPS",
+			args:    []string{"agent"},
+			wantQPS: rest.DefaultQPS,
+		},
+		{
+			name:    "qps only succeeds with default burst",
+			args:    []string{"agent", "--backend-k8s-qps=25"},
+			wantQPS: 25,
+		},
+		{
+			name:    "burst only succeeds with default qps",
+			args:    []string{"agent", "--backend-k8s-burst=20"},
+			wantQPS: rest.DefaultQPS,
+		},
+		{
+			name:    "both qps and burst succeed",
+			args:    []string{"agent", "--backend-k8s-qps=25", "--backend-k8s-burst=50"},
+			wantQPS: 25,
+		},
+		{
+			name:    "invalid qps fails Load",
+			args:    []string{"agent", "--backend-k8s-qps=-1"},
+			wantErr: "backend-k8s-qps must be non-negative",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			engine := &kube{}
+			var loadErr error
+			cmd := &cli.Command{
+				Name:  "agent",
+				Flags: Flags,
+				Action: func(ctx context.Context, c *cli.Command) error {
+					ctx = context.WithValue(ctx, types.CliCommand, c)
+					_, loadErr = engine.Load(ctx)
+					return nil
+				},
+			}
+			require.NoError(t, cmd.Run(t.Context(), tt.args))
+			if tt.wantErr != "" {
+				require.Error(t, loadErr)
+				assert.ErrorContains(t, loadErr, tt.wantErr)
+				assert.Nil(t, engine.client)
+				return
+			}
+			require.NoError(t, loadErr)
+			cs, ok := engine.client.(*kubernetes.Clientset)
+			require.True(t, ok)
+			rl := cs.CoreV1().RESTClient().GetRateLimiter()
+			require.NotNil(t, rl)
+			assert.Equal(t, tt.wantQPS, rl.QPS())
+		})
+	}
 }
