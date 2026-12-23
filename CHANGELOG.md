@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-22
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-23
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -70,6 +70,7 @@
 
 ### 📦️ Dependency
 
+- Update golang-packages [[#7788](https://github.com/woodpecker-ci/woodpecker/pull/7788)]
 - Update golang-packages [[#7774](https://github.com/woodpecker-ci/woodpecker/pull/7774)]
 - Update dependency vue-router to v5.7.6 [[#7773](https://github.com/woodpecker-ci/woodpecker/pull/7773)]
 - Update web npm deps non-major to v3.5.48 [[#7770](https://github.com/woodpecker-ci/woodpecker/pull/7770)]
