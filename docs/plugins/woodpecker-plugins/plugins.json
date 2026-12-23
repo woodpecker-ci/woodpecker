@@ -404,6 +404,11 @@
       "name": "LintLang",
       "docs": "https://raw.githubusercontent.com/hermes-labs-ai/lintlang/main/integrations/woodpecker/docs.md",
       "verified": false
+    },
+    {
+      "name": "cPanel Deploy",
+      "docs": "https://raw.githubusercontent.com/arabyhost/cpanel-deploy/main/docs.md",
+      "verified": false
     }
   ]
 }
