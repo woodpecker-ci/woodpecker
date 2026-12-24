@@ -28,6 +28,13 @@ import (
 	store_types "go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
 
+const (
+	// Key used by `docker login` to store the credentials of Docker Hub.
+	dockerHubConfigKey     = "https://index.docker.io/v1/"
+	dockerHubHostname      = "docker.io"
+	dockerHubIndexHostname = "index.docker.io"
+)
+
 type filesystem struct {
 	path string
 }
@@ -72,6 +79,16 @@ func parseDockerConfig(path string) ([]*model.Registry, error) {
 			ac.ServerAddress = addr
 			configFile.AuthConfigs[addr] = ac
 		}
+	}
+
+	// Images are matched by hostname, so the key of Docker Hub would never match.
+	// Entries that already use a hostname of Docker Hub have priority.
+	hubAuth := configFile.AuthConfigs[dockerHubConfigKey]
+	_, hasHub := configFile.AuthConfigs[dockerHubHostname]
+	_, hasHubIndex := configFile.AuthConfigs[dockerHubIndexHostname]
+	if hubAuth.Username != "" && hubAuth.Password != "" && !hasHub && !hasHubIndex {
+		delete(configFile.AuthConfigs, dockerHubConfigKey)
+		configFile.AuthConfigs[dockerHubHostname] = hubAuth
 	}
 
 	var registries []*model.Registry

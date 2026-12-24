@@ -68,6 +68,36 @@ func TestFilesystem(t *testing.T) {
 		assert.ErrorIs(t, err, types.ErrRecordNotExist)
 	})
 
+	t.Run("docker hub credentials saved by docker login use the hostname", func(t *testing.T) {
+		fs := NewFilesystem(writeDockerConfig(t, `{"auths":{"https://index.docker.io/v1/":{"auth":"`+auth("user:pw")+`"}}}`))
+
+		regs, err := fs.GlobalRegistryList(all)
+		require.NoError(t, err)
+		assert.Equal(t, []*model.Registry{{Address: "docker.io", Username: "user", Password: "pw", ReadOnly: true}}, regs)
+	})
+
+	for _, hostname := range []string{"docker.io", "index.docker.io"} {
+		t.Run("explicit "+hostname+" entry has priority over the docker login entry", func(t *testing.T) {
+			fs := NewFilesystem(writeDockerConfig(t, `{"auths":{`+
+				`"https://index.docker.io/v1/":{"auth":"`+auth("login:pw")+`"},`+
+				`"`+hostname+`":{"auth":"`+auth("explicit:pw")+`"}}}`))
+
+			regs, err := fs.GlobalRegistryList(all)
+			require.NoError(t, err)
+			assert.ElementsMatch(t, []*model.Registry{
+				{Address: "https://index.docker.io/v1/", Username: "login", Password: "pw", ReadOnly: true},
+				{Address: hostname, Username: "explicit", Password: "pw", ReadOnly: true},
+			}, regs)
+		})
+	}
+
+	t.Run("docker login entry without credentials is not used for docker hub", func(t *testing.T) {
+		fs := NewFilesystem(writeDockerConfig(t, `{"auths":{"https://index.docker.io/v1/":{}},"credsStore":"desktop"}`))
+
+		_, err := fs.GlobalRegistryFind("docker.io")
+		assert.ErrorIs(t, err, types.ErrRecordNotExist)
+	})
+
 	t.Run("pagination", func(t *testing.T) {
 		fs := NewFilesystem(writeDockerConfig(t, `{"auths":{"a.io":{"username":"a"},"b.io":{"username":"b"},"c.io":{"username":"c"}}}`))
 
