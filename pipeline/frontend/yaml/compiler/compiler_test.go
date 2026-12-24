@@ -318,6 +318,23 @@ func TestCompilerCompile(t *testing.T) {
 			backConf:    nil,
 			expectedErr: "step 'deploy' depends on step 'build' which is filtered out by its conditions",
 		},
+		{
+			name: "workflow with all services filtered out, no clone",
+			fronConf: &yaml_types.Workflow{
+				SkipClone: true,
+				Services: yaml_types.ContainerList{ContainerList: []*yaml_types.Container{{
+					Name:  "database",
+					Image: "postgres",
+					When: constraint.When{Constraints: []constraint.Constraint{{
+						Event: yaml_base_types.StringOrSlice{"tag"},
+					}}},
+				}}},
+			},
+			backConf: &backend_types.Config{
+				Network: defaultNetwork,
+				Volume:  defaultVolume,
+			},
+		},
 	}
 
 	for _, tt := range tests {

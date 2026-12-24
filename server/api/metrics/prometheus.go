@@ -15,6 +15,7 @@
 package metrics
 
 import (
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net/http"
@@ -49,7 +50,7 @@ func PromHandler() gin.HandlerFunc {
 
 		bearer := fmt.Sprintf("Bearer %s", token)
 
-		if header != bearer {
+		if subtle.ConstantTimeCompare([]byte(header), []byte(bearer)) != 1 {
 			c.String(http.StatusForbidden, errInvalidToken.Error())
 			return
 		}

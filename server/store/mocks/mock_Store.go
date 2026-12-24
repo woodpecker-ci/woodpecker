@@ -403,6 +403,68 @@ func (_c *MockStore_AgentListForOrg_Call) RunAndReturn(run func(orgID int64, opt
 	return _c
 }
 
+// AgentSnapshotFind provides a mock function for the type MockStore
+func (_mock *MockStore) AgentSnapshotFind(n int64) (*model.AgentSnapshot, error) {
+	ret := _mock.Called(n)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AgentSnapshotFind")
+	}
+
+	var r0 *model.AgentSnapshot
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(int64) (*model.AgentSnapshot, error)); ok {
+		return returnFunc(n)
+	}
+	if returnFunc, ok := ret.Get(0).(func(int64) *model.AgentSnapshot); ok {
+		r0 = returnFunc(n)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.AgentSnapshot)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(int64) error); ok {
+		r1 = returnFunc(n)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_AgentSnapshotFind_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AgentSnapshotFind'
+type MockStore_AgentSnapshotFind_Call struct {
+	*mock.Call
+}
+
+// AgentSnapshotFind is a helper method to define mock.On call
+//   - n int64
+func (_e *MockStore_Expecter) AgentSnapshotFind(n any) *MockStore_AgentSnapshotFind_Call {
+	return &MockStore_AgentSnapshotFind_Call{Call: _e.mock.On("AgentSnapshotFind", n)}
+}
+
+func (_c *MockStore_AgentSnapshotFind_Call) Run(run func(n int64)) *MockStore_AgentSnapshotFind_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_AgentSnapshotFind_Call) Return(agentSnapshot *model.AgentSnapshot, err error) *MockStore_AgentSnapshotFind_Call {
+	_c.Call.Return(agentSnapshot, err)
+	return _c
+}
+
+func (_c *MockStore_AgentSnapshotFind_Call) RunAndReturn(run func(n int64) (*model.AgentSnapshot, error)) *MockStore_AgentSnapshotFind_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AgentUpdate provides a mock function for the type MockStore
 func (_mock *MockStore) AgentUpdate(agent *model.Agent) error {
 	ret := _mock.Called(agent)
@@ -6164,6 +6226,63 @@ func (_c *MockStore_TaskList_Call) RunAndReturn(run func() ([]*model.Task, error
 	return _c
 }
 
+// TaskSetAgent provides a mock function for the type MockStore
+func (_mock *MockStore) TaskSetAgent(id string, agentID int64) error {
+	ret := _mock.Called(id, agentID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TaskSetAgent")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(string, int64) error); ok {
+		r0 = returnFunc(id, agentID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_TaskSetAgent_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TaskSetAgent'
+type MockStore_TaskSetAgent_Call struct {
+	*mock.Call
+}
+
+// TaskSetAgent is a helper method to define mock.On call
+//   - id string
+//   - agentID int64
+func (_e *MockStore_Expecter) TaskSetAgent(id any, agentID any) *MockStore_TaskSetAgent_Call {
+	return &MockStore_TaskSetAgent_Call{Call: _e.mock.On("TaskSetAgent", id, agentID)}
+}
+
+func (_c *MockStore_TaskSetAgent_Call) Run(run func(id string, agentID int64)) *MockStore_TaskSetAgent_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_TaskSetAgent_Call) Return(err error) *MockStore_TaskSetAgent_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_TaskSetAgent_Call) RunAndReturn(run func(id string, agentID int64) error) *MockStore_TaskSetAgent_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdatePipeline provides a mock function for the type MockStore
 func (_mock *MockStore) UpdatePipeline(pipeline *model.Pipeline) error {
 	ret := _mock.Called(pipeline)
@@ -6612,6 +6731,63 @@ func (_c *MockStore_WorkflowUpdate_Call) Return(err error) *MockStore_WorkflowUp
 }
 
 func (_c *MockStore_WorkflowUpdate_Call) RunAndReturn(run func(workflow *model.Workflow) error) *MockStore_WorkflowUpdate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// WorkflowUpdateWithSnapshot provides a mock function for the type MockStore
+func (_mock *MockStore) WorkflowUpdateWithSnapshot(workflow *model.Workflow, agentSnapshot *model.AgentSnapshot) error {
+	ret := _mock.Called(workflow, agentSnapshot)
+
+	if len(ret) == 0 {
+		panic("no return value specified for WorkflowUpdateWithSnapshot")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.Workflow, *model.AgentSnapshot) error); ok {
+		r0 = returnFunc(workflow, agentSnapshot)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_WorkflowUpdateWithSnapshot_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WorkflowUpdateWithSnapshot'
+type MockStore_WorkflowUpdateWithSnapshot_Call struct {
+	*mock.Call
+}
+
+// WorkflowUpdateWithSnapshot is a helper method to define mock.On call
+//   - workflow *model.Workflow
+//   - agentSnapshot *model.AgentSnapshot
+func (_e *MockStore_Expecter) WorkflowUpdateWithSnapshot(workflow any, agentSnapshot any) *MockStore_WorkflowUpdateWithSnapshot_Call {
+	return &MockStore_WorkflowUpdateWithSnapshot_Call{Call: _e.mock.On("WorkflowUpdateWithSnapshot", workflow, agentSnapshot)}
+}
+
+func (_c *MockStore_WorkflowUpdateWithSnapshot_Call) Run(run func(workflow *model.Workflow, agentSnapshot *model.AgentSnapshot)) *MockStore_WorkflowUpdateWithSnapshot_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.Workflow
+		if args[0] != nil {
+			arg0 = args[0].(*model.Workflow)
+		}
+		var arg1 *model.AgentSnapshot
+		if args[1] != nil {
+			arg1 = args[1].(*model.AgentSnapshot)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_WorkflowUpdateWithSnapshot_Call) Return(err error) *MockStore_WorkflowUpdateWithSnapshot_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_WorkflowUpdateWithSnapshot_Call) RunAndReturn(run func(workflow *model.Workflow, agentSnapshot *model.AgentSnapshot) error) *MockStore_WorkflowUpdateWithSnapshot_Call {
 	_c.Call.Return(run)
 	return _c
 }

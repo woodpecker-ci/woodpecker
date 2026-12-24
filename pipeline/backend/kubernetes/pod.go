@@ -41,7 +41,11 @@ const (
 	defaultFSGroup       int64 = 1000
 	defaultClusterDomain       = "cluster.local"
 	// Because of https://docs.redhat.com/en/documentation/openshift_container_platform/4.10/html/nodes/working-with-clusters
-	initContainerMemLimit = "12Mi"
+	initContainerCPURequest              = "5m"
+	initContainerCPULimit                = "100m"
+	initContainerMemLimit                = "12Mi"
+	initContainerEphemeralStorageRequest = "16Mi"
+	initContainerEphemeralStorageLimit   = "64Mi"
 )
 
 func mkPod(step *types.Step, config *config, podName, goos string, options BackendOptions, taskUUID string) (*kube_core_v1.Pod, error) {
@@ -336,7 +340,7 @@ func podInitContainer(config *config, podSpec *kube_core_v1.PodSpec, container *
 	return &kube_core_v1.Container{
 		Name:            "init-" + container.Name,
 		Image:           config.PermissionInitImage,
-		ImagePullPolicy: kube_core_v1.PullAlways,
+		ImagePullPolicy: kube_core_v1.PullIfNotPresent,
 		Args:            []string{"mkdir", "-p", container.WorkingDir},
 		SecurityContext: &kube_core_v1.SecurityContext{
 			Capabilities: &kube_core_v1.Capabilities{
@@ -346,12 +350,14 @@ func podInitContainer(config *config, podSpec *kube_core_v1.PodSpec, container *
 		},
 		Resources: kube_core_v1.ResourceRequirements{
 			Requests: kube_core_v1.ResourceList{
-				kube_core_v1.ResourceCPU:    resource.MustParse("5m"),
-				kube_core_v1.ResourceMemory: resource.MustParse(initContainerMemLimit),
+				kube_core_v1.ResourceCPU:              resource.MustParse(initContainerCPURequest),
+				kube_core_v1.ResourceMemory:           resource.MustParse(initContainerMemLimit),
+				kube_core_v1.ResourceEphemeralStorage: resource.MustParse(initContainerEphemeralStorageRequest),
 			},
 			Limits: kube_core_v1.ResourceList{
-				kube_core_v1.ResourceCPU:    resource.MustParse("5m"),
-				kube_core_v1.ResourceMemory: resource.MustParse(initContainerMemLimit),
+				kube_core_v1.ResourceCPU:              resource.MustParse(initContainerCPULimit),
+				kube_core_v1.ResourceMemory:           resource.MustParse(initContainerMemLimit),
+				kube_core_v1.ResourceEphemeralStorage: resource.MustParse(initContainerEphemeralStorageLimit),
 			},
 		},
 		VolumeMounts: volumeMounts,

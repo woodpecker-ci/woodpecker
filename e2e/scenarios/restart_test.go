@@ -49,7 +49,7 @@ func TestRestartPipeline(t *testing.T) {
 	require.Len(t, originalWorkflows, 1, "original should have exactly one workflow")
 
 	// Restart it.
-	restarted, err := pipeline.Restart(t.Context(), env.Store, originalFinished, env.Fixtures.Owner, env.Fixtures.Repo, nil)
+	restarted, err := pipeline.Restart(t.Context(), env.Store, originalFinished, env.Fixtures.Owner, env.Fixtures.Repo)
 	require.NoError(t, err, "restart pipeline")
 	require.NotNil(t, restarted)
 
@@ -131,7 +131,7 @@ func TestRestartPipelineAfterSecretAdded(t *testing.T) {
 	require.NoError(t, err, "create secret")
 
 	// Restart the failed pipeline: this should now succeed.
-	restarted, err := pipeline.Restart(t.Context(), env.Store, originalResult, env.Fixtures.Owner, env.Fixtures.Repo, nil)
+	restarted, err := pipeline.Restart(t.Context(), env.Store, originalResult, env.Fixtures.Owner, env.Fixtures.Repo)
 	require.NoError(t, err, "restart should succeed now that secret exists")
 	require.NotNil(t, restarted, "restart should return a pipeline")
 

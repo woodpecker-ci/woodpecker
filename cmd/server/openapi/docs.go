@@ -3484,6 +3484,57 @@ const docTemplate = `{
                 }
             }
         },
+        "/repos/{repo_id}/pipelines/{pipeline_number}/workflows/{workflow_id}/agent": {
+            "get": {
+                "description": "Returns the snapshot of the agent taken when it got the workflow assigned, so it is also available after the agent got deleted.\nIt holds no secrets, so every logged in user who can see the pipeline may read it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Pipelines"
+                ],
+                "summary": "Get the agent a workflow got assigned to",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "default": "Bearer \u003cpersonal access token\u003e",
+                        "description": "Insert your personal access token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "the repository id",
+                        "name": "repo_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "the number of the pipeline",
+                        "name": "pipeline_number",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "the workflow id",
+                        "name": "workflow_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/AgentSnapshot"
+                        }
+                    }
+                }
+            }
+        },
         "/repos/{repo_id}/pull_requests": {
             "get": {
                 "produces": [
@@ -4820,6 +4871,33 @@ const docTemplate = `{
                 }
             }
         },
+        "AgentSnapshot": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "type": "string"
+                },
+                "custom_labels": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "description": "AgentID is the id of the agent that got the workflow assigned. It is not stored with\nthe snapshot but taken from the workflow, so agents with the same metadata share one.",
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "org_id": {
+                    "type": "integer"
+                },
+                "platform": {
+                    "type": "string"
+                }
+            }
+        },
         "CancelInfo": {
             "type": "object",
             "properties": {
@@ -5388,27 +5466,30 @@ const docTemplate = `{
                     }
                 },
                 "stats": {
-                    "type": "object",
-                    "properties": {
-                        "pending_count": {
-                            "type": "integer"
-                        },
-                        "running_count": {
-                            "type": "integer"
-                        },
-                        "waiting_on_deps_count": {
-                            "type": "integer"
-                        },
-                        "worker_count": {
-                            "type": "integer"
-                        }
-                    }
+                    "$ref": "#/definitions/QueueStats"
                 },
                 "waiting_on_deps": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/model.QueueTask"
                     }
+                }
+            }
+        },
+        "QueueStats": {
+            "type": "object",
+            "properties": {
+                "pending_count": {
+                    "type": "integer"
+                },
+                "running_count": {
+                    "type": "integer"
+                },
+                "waiting_on_deps_count": {
+                    "type": "integer"
+                },
+                "worker_count": {
+                    "type": "integer"
                 }
             }
         },
@@ -5565,6 +5646,9 @@ const docTemplate = `{
                 },
                 "visibility": {
                     "$ref": "#/definitions/RepoVisibility"
+                },
+                "visibility_sync": {
+                    "type": "boolean"
                 }
             }
         },
@@ -5687,6 +5771,9 @@ const docTemplate = `{
                 },
                 "visibility": {
                     "$ref": "#/definitions/RepoVisibility"
+                },
+                "visibility_sync": {
+                    "type": "boolean"
                 }
             }
         },
@@ -5752,6 +5839,9 @@ const docTemplate = `{
                 },
                 "visibility": {
                     "type": "string"
+                },
+                "visibility_sync": {
+                    "type": "boolean"
                 }
             }
         },

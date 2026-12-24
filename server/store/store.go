@@ -111,6 +111,9 @@ type Store interface {
 	ConfigPersist(*model.Config) (*model.Config, error)
 	PipelineConfigCreate(*model.PipelineConfig) error
 
+	// AgentSnapshots
+	AgentSnapshotFind(int64) (*model.AgentSnapshot, error)
+
 	// Secrets
 	SecretFind(*model.Repo, string) (*model.Secret, error)
 	SecretList(*model.Repo, bool, *model.ListOptionsWithAll) ([]*model.Secret, error)
@@ -152,6 +155,7 @@ type Store interface {
 	// TaskList TODO: paginate & opt filter
 	TaskList() ([]*model.Task, error)
 	TaskInsert(*model.Task) error
+	TaskSetAgent(id string, agentID int64) error
 	TaskDelete(string) error
 
 	// ServerConfig
@@ -191,6 +195,7 @@ type Store interface {
 	WorkflowLoad(int64) (*model.Workflow, error)
 	WorkflowByStep(*model.Step) (*model.Workflow, error)
 	WorkflowUpdate(*model.Workflow) error
+	WorkflowUpdateWithSnapshot(*model.Workflow, *model.AgentSnapshot) error
 
 	// Org
 	OrgCreate(*model.Org) error

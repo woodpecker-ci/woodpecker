@@ -36,6 +36,9 @@ var Config = struct {
 		LogStore   log.Service
 	}
 	Server struct {
+		// InstanceID identifies this server process among servers that share one database,
+		// for example to know which server holds a lock. It changes with each start.
+		InstanceID            string
 		JWTSecret             string
 		Key                   string
 		Cert                  string

@@ -907,6 +907,34 @@ func TestHookLoadsMetadataFromForge(t *testing.T) {
 		assert.Equal(t, "v1.0", pipeline.PullRequestMilestone)
 	})
 
+	t.Run("merge request changed files span all diff pages", func(t *testing.T) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/api/v4/projects/4", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":4}`))
+		})
+		mux.HandleFunc("/api/v4/projects/4/merge_requests/3/diffs", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("page") == "2" {
+				_, _ = w.Write([]byte(`[{"old_path":"second.go","new_path":"second.go"}]`))
+				return
+			}
+			w.Header().Set("X-Next-Page", "2")
+			_, _ = w.Write([]byte(`[{"old_path":"first.go","new_path":"first.go"}]`))
+		})
+		mux.HandleFunc("/api/v4/projects/4/milestones/6088906", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":6088906,"title":"v1.0"}`))
+		})
+		server := httptest.NewServer(mux)
+		t.Cleanup(server.Close)
+		client := load(server.URL + "?client_id=test&client_secret=test")
+
+		_, pipeline, err := client.Hook(storeContext(t), hookRequest(t, fixtures.HookPullRequestMilestoned, fixtures.ServiceHookHeaders), "")
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []string{"first.go", "second.go"}, pipeline.ChangedFiles)
+	})
+
 	t.Run("tag without message loads the tagged commit", func(t *testing.T) {
 		var payload map[string]any
 		require.NoError(t, json.Unmarshal(fixtures.HookTag, &payload))
@@ -986,6 +1014,7 @@ func TestHookLoadsMetadataFromForge(t *testing.T) {
 
 func TestOrgMembership(t *testing.T) {
 	user := &model.User{Login: "test_user", AccessToken: "token"}
+	lookalike := &model.User{Login: "lookalike", AccessToken: "lookalike-token"}
 
 	// the first page is full, so the member on the second page must be found
 	members := func(page int) string {
@@ -1000,16 +1029,38 @@ func TestOrgMembership(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v4/groups", func(w http.ResponseWriter, _ *http.Request) {
-		// the search also matches groups whose path only contains the name
-		_, _ = w.Write([]byte(`[{"id":1,"path":"group-other","full_path":"group-other"},{"id":2,"path":"group","full_path":"group"}]`))
-	})
-	mux.HandleFunc("/api/v4/groups/2/members/all", func(w http.ResponseWriter, r *http.Request) {
-		page := 1
-		if r.URL.Query().Get("page") == "2" {
-			page = 2
+	mux.HandleFunc("/api/v4/groups", func(w http.ResponseWriter, r *http.Request) {
+		// the lookalike only sees its own subgroup attacker/group
+		if r.Header.Get("Authorization") == "Bearer lookalike-token" {
+			_, _ = w.Write([]byte(`[{"id":3,"path":"group","full_path":"attacker/group"}]`))
+			return
 		}
-		_, _ = w.Write([]byte(members(page)))
+		// the search also matches groups whose path only contains the name
+		_, _ = w.Write([]byte(`[{"id":1,"path":"group-other","full_path":"group-other"},{"id":2,"path":"group","full_path":"group"},{"id":4,"path":"child","full_path":"parent/child"}]`))
+	})
+	mux.HandleFunc("/api/v4/groups/", func(w http.ResponseWriter, r *http.Request) {
+		switch strings.TrimPrefix(r.URL.EscapedPath(), "/api/v4/groups/") {
+		case "group":
+			if r.Header.Get("Authorization") == "Bearer lookalike-token" {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write([]byte(`{"id":2,"path":"group","full_path":"group"}`))
+		case "parent%2Fchild":
+			_, _ = w.Write([]byte(`{"id":4,"path":"child","full_path":"parent/child"}`))
+		case "2/members/all":
+			page := 1
+			if r.URL.Query().Get("page") == "2" {
+				page = 2
+			}
+			_, _ = w.Write([]byte(members(page)))
+		case "3/members/all":
+			_, _ = w.Write([]byte(`[{"id":5,"username":"lookalike","access_level":50}]`))
+		case "4/members/all":
+			_, _ = w.Write([]byte(`[{"id":3,"username":"test_user","access_level":50}]`))
+		default:
+			http.NotFound(w, r)
+		}
 	})
 	server := httptest.NewServer(mux)
 	defer server.Close()
@@ -1031,6 +1082,18 @@ func TestOrgMembership(t *testing.T) {
 		perm, err := client.OrgMembership(t.Context(), user, "grou")
 		require.NoError(t, err)
 		assert.Equal(t, &model.OrgPerm{}, perm)
+	})
+
+	t.Run("owner of a subgroup with the same path", func(t *testing.T) {
+		perm, err := client.OrgMembership(t.Context(), lookalike, "group")
+		require.NoError(t, err)
+		assert.Equal(t, &model.OrgPerm{}, perm)
+	})
+
+	t.Run("owner of a nested group", func(t *testing.T) {
+		perm, err := client.OrgMembership(t.Context(), user, "parent/child")
+		require.NoError(t, err)
+		assert.Equal(t, &model.OrgPerm{Member: true, Admin: true}, perm)
 	})
 }
 
@@ -1078,12 +1141,68 @@ func TestOrg(t *testing.T) {
 }
 
 func TestNetrc(t *testing.T) {
-	client := load("https://gitlab.example.com?client_id=test&client_secret=test")
-	repo := &model.Repo{Clone: "https://gitlab.example.com/group/repo.git"}
+	var deleted []string
+	createStatus := http.StatusCreated
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v4/projects/4", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"id":4,"path_with_namespace":"group/repo"}`))
+	})
+	mux.HandleFunc("POST /api/v4/projects/4/hooks", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":1}`))
+	})
+	mux.HandleFunc("GET /api/v4/projects/4/hooks", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[]`))
+	})
+	mux.HandleFunc("POST /api/v4/projects/4/deploy_tokens", func(w http.ResponseWriter, r *http.Request) {
+		var opts struct {
+			Name   string   `json:"name"`
+			Scopes []string `json:"scopes"`
+		}
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&opts))
+		assert.Equal(t, "woodpecker-clone", opts.Name)
+		assert.Equal(t, []string{"read_repository"}, opts.Scopes, "the token must only read the repository")
+		w.WriteHeader(createStatus)
+		if createStatus == http.StatusCreated {
+			_, _ = w.Write([]byte(`{"id":7,"name":"woodpecker-clone","username":"gitlab+deploy-token-7","token":"deploy-secret","scopes":["read_repository"]}`))
+		}
+	})
+	mux.HandleFunc("DELETE /api/v4/projects/4/deploy_tokens/{id}", func(w http.ResponseWriter, r *http.Request) {
+		deleted = append(deleted, r.PathValue("id"))
+		w.WriteHeader(http.StatusNoContent)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
 
-	netrc, err := client.Netrc(&model.User{AccessToken: "token"}, repo)
+	client := load(server.URL + "?client_id=test&client_secret=test")
+	user := &model.User{AccessToken: "token"}
+	repo := &model.Repo{ForgeRemoteID: "4", FullName: "group/repo", Clone: "https://gitlab.example.com/group/repo.git"}
+	link := "http://example.com/api/hook?access_token=token"
+	userNetrc := &model.Netrc{Machine: "gitlab.example.com", Login: "oauth2", Password: "token", Type: model.ForgeTypeGitlab}
+
+	// a repo without a deploy token clones with the token of the user
+	netrc, err := client.Netrc(user, repo)
 	require.NoError(t, err)
-	assert.Equal(t, &model.Netrc{Machine: "gitlab.example.com", Login: "oauth2", Password: "token", Type: model.ForgeTypeGitlab}, netrc)
+	assert.Equal(t, userNetrc, netrc)
+
+	// activation creates a deploy token that pipelines clone with instead
+	require.NoError(t, client.Activate(t.Context(), user, repo, link))
+	assert.Equal(t, &model.CloneSecret{Login: "gitlab+deploy-token-7", Token: "deploy-secret", ForgeRemoteID: "7"}, repo.CloneSecret)
+	netrc, err = client.Netrc(user, repo)
+	require.NoError(t, err)
+	assert.Equal(t, &model.Netrc{Machine: "gitlab.example.com", Login: "gitlab+deploy-token-7", Password: "deploy-secret", Type: model.ForgeTypeGitlab}, netrc)
+
+	// deactivation deletes the deploy token
+	require.NoError(t, client.Deactivate(t.Context(), user, repo, link))
+	assert.Equal(t, []string{"7"}, deleted)
+
+	// without the right to create a deploy token, activation still works and drops the old one
+	createStatus = http.StatusForbidden
+	require.NoError(t, client.Activate(t.Context(), user, repo, link))
+	assert.Nil(t, repo.CloneSecret)
+	netrc, err = client.Netrc(user, repo)
+	require.NoError(t, err)
+	assert.Equal(t, userNetrc, netrc)
 
 	// without a user only the machine is known
 	netrc, err = client.Netrc(nil, repo)
