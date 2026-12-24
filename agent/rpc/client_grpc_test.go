@@ -115,8 +115,20 @@ func TestRetryRPCUnauthenticatedRetriesUntilContextCancellation(t *testing.T) {
 type logRecorderClient struct {
 	proto.WoodpeckerClient
 
-	mu      sync.Mutex
-	batches [][]*proto.LogEntry
+	mu            sync.Mutex
+	batches       [][]*proto.LogEntry
+	entriesAtDone int
+	doneCalled    bool
+}
+
+func (l *logRecorderClient) Done(_ context.Context, _ *proto.DoneRequest, _ ...grpc.CallOption) (*proto.Empty, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.doneCalled = true
+	for _, b := range l.batches {
+		l.entriesAtDone += len(b)
+	}
+	return &proto.Empty{}, nil
 }
 
 func (l *logRecorderClient) Log(_ context.Context, in *proto.LogRequest, _ ...grpc.CallOption) (*proto.Empty, error) {
@@ -173,6 +185,39 @@ func TestProcessLogsFlushesContinuousStream(t *testing.T) {
 		cancel(nil)
 		synctest.Wait()
 	})
+}
+
+// TestDoneFlushesQueuedLogs is a regression test for the agent losing the
+// last log lines in single-workflow mode: entries enqueued just before Done
+// are still batched inside processLogs, so Done must flush them before
+// reporting the workflow as done.
+func TestDoneFlushesQueuedLogs(t *testing.T) {
+	ctx, cancel := context.WithCancelCause(t.Context())
+	defer cancel(nil)
+
+	recorder := &logRecorderClient{}
+	c := &client{
+		client:       recorder,
+		conn:         newTestConn(t),
+		logs:         make(chan *proto.LogEntry, 100),
+		flushLogsReq: make(chan chan struct{}),
+		logsDone:     make(chan struct{}),
+	}
+	defer c.conn.Close()
+	go c.processLogs(ctx)
+
+	const total = 42
+	for i := range total {
+		c.EnqueueLog(&rpc.LogEntry{StepUUID: "step", Line: i, Data: []byte("line")})
+	}
+
+	// No waiting for maxLogFlushPeriod: Done itself must deliver the burst.
+	require.NoError(t, c.Done(ctx, "1", rpc.WorkflowState{}))
+
+	recorder.mu.Lock()
+	defer recorder.mu.Unlock()
+	assert.True(t, recorder.doneCalled)
+	assert.Equal(t, total, recorder.entriesAtDone, "all queued log entries must be sent before Done is reported")
 }
 
 func newTestWindow(window time.Duration) *failureWindowBackOff {
