@@ -13,7 +13,7 @@ require (
 	github.com/6543/logfile-open v1.2.1
 	github.com/adrg/xdg v0.5.3
 	github.com/bmatcuk/doublestar/v4 v4.10.7
-	github.com/cenkalti/backoff/v7 v7.1.0
+	github.com/cenkalti/backoff/v7 v7.1.1
 	github.com/containerd/errdefs v1.0.0
 	github.com/distribution/reference v0.6.0
 	github.com/docker/cli v29.10.2+incompatible
@@ -50,11 +50,11 @@ require (
 	github.com/swaggo/swag v1.16.6
 	github.com/tink-crypto/tink-go/v2 v2.9.0
 	github.com/urfave/cli-docs/v3 v3.2.0
-	github.com/urfave/cli/v3 v3.16.2
+	github.com/urfave/cli/v3 v3.16.3
 	github.com/xeipuuv/gojsonschema v1.2.0
 	github.com/yaronf/httpsign v0.7.1
 	github.com/zalando/go-keyring v0.2.9
-	gitlab.com/gitlab-org/api/client-go/v3 v3.71.0
+	gitlab.com/gitlab-org/api/client-go/v3 v3.72.0
 	go.uber.org/multierr v1.11.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/image v0.49.0
@@ -72,7 +72,7 @@ require (
 	sigs.k8s.io/yaml v1.6.0
 	src.techknowlogick.com/xormigrate v1.8.0
 	xorm.io/builder v0.3.13
-	xorm.io/xorm v1.4.3
+	xorm.io/xorm v1.5.0
 )
 
 require (
