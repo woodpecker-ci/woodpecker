@@ -51,10 +51,7 @@ const (
 	// Controls the delay between the CI job generating a log record, and web users receiving it.
 	maxLogFlushPeriod time.Duration = time.Second
 
-	// Maximum amount of time Done waits for queued log entries to be sent
-	// before reporting the workflow as done. Bounds the delay a server that
-	// does not answer can add to workflow completion (and, in single-workflow
-	// mode, to the agent exiting).
+	// Maximum amount of time Done waits for the queued logs to be sent.
 	logFlushTimeout time.Duration = 10 * time.Second
 )
 
@@ -62,8 +59,7 @@ type client struct {
 	client proto.WoodpeckerClient
 	conn   *grpc.ClientConn
 	logs   chan *proto.LogEntry
-	// flushLogsReq asks processLogs to send everything it holds right away;
-	// the channel sent on it is closed once that flush has finished.
+	// flushLogsReq asks processLogs to send all queued logs, it closes the received channel when done.
 	flushLogsReq chan chan struct{}
 	// connectionRetryTimeout is how long an RPC may keep failing before it gives up.
 	// Zero means infinite.
@@ -355,9 +351,7 @@ func (c *client) Init(ctx context.Context, workflowID string, state rpc.Workflow
 
 // Done let agent signal to server the workflow has stopped.
 func (c *client) Done(ctx context.Context, workflowID string, state rpc.WorkflowState) error {
-	// Flush queued log entries first: in single-workflow mode the agent
-	// exits right after Done returns, so entries still held by processLogs
-	// (batched for up to maxLogFlushPeriod) would never reach the server.
+	// In single-workflow mode the agent exits right after Done, so queued logs would be lost.
 	c.flushLogs(ctx)
 
 	req := &proto.DoneRequest{
@@ -454,8 +448,6 @@ func (c *client) processLogs(ctx context.Context) {
 		bytes = 0
 	}
 
-	// drainQueued moves every entry already waiting in the channel into the
-	// current batch, sending full batches along the way.
 	drainQueued := func() {
 		for {
 			select {
@@ -482,10 +474,10 @@ func (c *client) processLogs(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case ack := <-c.flushLogsReq:
+		case flushed := <-c.flushLogsReq:
 			drainQueued()
 			send()
-			close(ack)
+			close(flushed)
 		case entry, ok := <-c.logs:
 			if !ok {
 				log.Info().Msg("log drain: channel closed")
@@ -506,32 +498,21 @@ func (c *client) processLogs(ctx context.Context) {
 	}
 }
 
-// flushLogs asks processLogs to immediately send every queued log entry and
-// waits for it, bounded by logFlushTimeout so an unresponsive server cannot
-// block the caller indefinitely.
+// flushLogs waits until all queued logs are sent, but not longer than logFlushTimeout.
 func (c *client) flushLogs(ctx context.Context) {
-	if c.flushLogsReq == nil {
-		return
-	}
+	ctx, cancel := context.WithTimeout(ctx, logFlushTimeout)
+	defer cancel()
 
-	ack := make(chan struct{})
-	timer := time.NewTimer(logFlushTimeout)
-	defer timer.Stop()
-
+	flushed := make(chan struct{})
 	select {
-	case c.flushLogsReq <- ack:
+	case c.flushLogsReq <- flushed:
 	case <-ctx.Done():
-		return
-	case <-timer.C:
-		log.Warn().Msg("log drain: flush request timed out, queued logs may be lost")
-		return
 	}
 
 	select {
-	case <-ack:
+	case <-flushed:
 	case <-ctx.Done():
-	case <-timer.C:
-		log.Warn().Msg("log drain: flush timed out, queued logs may be lost")
+		log.Warn().Msg("log drain: could not flush in time, queued logs may be lost")
 	}
 }
 

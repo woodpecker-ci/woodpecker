@@ -118,13 +118,11 @@ type logRecorderClient struct {
 	mu            sync.Mutex
 	batches       [][]*proto.LogEntry
 	entriesAtDone int
-	doneCalled    bool
 }
 
 func (l *logRecorderClient) Done(_ context.Context, _ *proto.DoneRequest, _ ...grpc.CallOption) (*proto.Empty, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.doneCalled = true
 	for _, b := range l.batches {
 		l.entriesAtDone += len(b)
 	}
@@ -187,36 +185,28 @@ func TestProcessLogsFlushesContinuousStream(t *testing.T) {
 	})
 }
 
-// TestDoneFlushesQueuedLogs is a regression test for the agent losing the
-// last log lines in single-workflow mode: entries enqueued just before Done
-// are still batched inside processLogs, so Done must flush them before
-// reporting the workflow as done.
 func TestDoneFlushesQueuedLogs(t *testing.T) {
-	ctx, cancel := context.WithCancelCause(t.Context())
-	defer cancel(nil)
+	synctest.Test(t, func(t *testing.T) {
+		recorder := &logRecorderClient{}
+		c := &client{
+			client:       recorder,
+			conn:         newTestConn(t),
+			logs:         make(chan *proto.LogEntry, 100),
+			flushLogsReq: make(chan chan struct{}),
+		}
+		defer c.conn.Close()
+		go c.processLogs(t.Context())
 
-	recorder := &logRecorderClient{}
-	c := &client{
-		client:       recorder,
-		conn:         newTestConn(t),
-		logs:         make(chan *proto.LogEntry, 100),
-		flushLogsReq: make(chan chan struct{}),
-	}
-	defer c.conn.Close()
-	go c.processLogs(ctx)
+		const total = 42
+		for i := range total {
+			c.EnqueueLog(&rpc.LogEntry{StepUUID: "step", Line: i, Data: []byte("line")})
+		}
 
-	const total = 42
-	for i := range total {
-		c.EnqueueLog(&rpc.LogEntry{StepUUID: "step", Line: i, Data: []byte("line")})
-	}
-
-	// No waiting for maxLogFlushPeriod: Done itself must deliver the burst.
-	require.NoError(t, c.Done(ctx, "1", rpc.WorkflowState{}))
-
-	recorder.mu.Lock()
-	defer recorder.mu.Unlock()
-	assert.True(t, recorder.doneCalled)
-	assert.Equal(t, total, recorder.entriesAtDone, "all queued log entries must be sent before Done is reported")
+		start := time.Now()
+		require.NoError(t, c.Done(t.Context(), "1", rpc.WorkflowState{}))
+		assert.Equal(t, total, recorder.entriesAtDone)
+		assert.Zero(t, time.Since(start), "must not wait for the next periodic flush")
+	})
 }
 
 func newTestWindow(window time.Duration) *failureWindowBackOff {
