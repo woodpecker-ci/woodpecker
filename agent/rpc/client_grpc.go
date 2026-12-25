@@ -448,21 +448,12 @@ func (c *client) processLogs(ctx context.Context) {
 		bytes = 0
 	}
 
-	drainQueued := func() {
-		for {
-			select {
-			case entry, ok := <-c.logs:
-				if !ok {
-					return
-				}
-				entries = append(entries, entry)
-				bytes += grpc_proto.Size(entry)
-				if bytes >= maxLogBatchSize {
-					send()
-				}
-			default:
-				return
-			}
+	add := func(entry *proto.LogEntry) {
+		entries = append(entries, entry)
+		bytes += grpc_proto.Size(entry)
+
+		if bytes >= maxLogBatchSize {
+			send()
 		}
 	}
 
@@ -475,7 +466,10 @@ func (c *client) processLogs(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case flushed := <-c.flushLogsReq:
-			drainQueued()
+			// Only take what is queued now, other workflows can add new logs all the time.
+			for range len(c.logs) {
+				add(<-c.logs)
+			}
 			send()
 			close(flushed)
 		case entry, ok := <-c.logs:
@@ -485,12 +479,7 @@ func (c *client) processLogs(ctx context.Context) {
 				return
 			}
 
-			entries = append(entries, entry)
-			bytes += grpc_proto.Size(entry)
-
-			if bytes >= maxLogBatchSize {
-				send()
-			}
+			add(entry)
 
 		case <-ticker.C:
 			send()

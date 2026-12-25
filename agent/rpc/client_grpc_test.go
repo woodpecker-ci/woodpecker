@@ -118,6 +118,7 @@ type logRecorderClient struct {
 	mu            sync.Mutex
 	batches       [][]*proto.LogEntry
 	entriesAtDone int
+	onLog         func(ctx context.Context) // optional, runs on each Log call
 }
 
 func (l *logRecorderClient) Done(_ context.Context, _ *proto.DoneRequest, _ ...grpc.CallOption) (*proto.Empty, error) {
@@ -129,7 +130,10 @@ func (l *logRecorderClient) Done(_ context.Context, _ *proto.DoneRequest, _ ...g
 	return &proto.Empty{}, nil
 }
 
-func (l *logRecorderClient) Log(_ context.Context, in *proto.LogRequest, _ ...grpc.CallOption) (*proto.Empty, error) {
+func (l *logRecorderClient) Log(ctx context.Context, in *proto.LogRequest, _ ...grpc.CallOption) (*proto.Empty, error) {
+	if l.onLog != nil {
+		l.onLog(ctx)
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.batches = append(l.batches, in.GetLogEntries())
@@ -206,6 +210,44 @@ func TestDoneFlushesQueuedLogs(t *testing.T) {
 		require.NoError(t, c.Done(t.Context(), "1", rpc.WorkflowState{}))
 		assert.Equal(t, total, recorder.entriesAtDone)
 		assert.Zero(t, time.Since(start), "must not wait for the next periodic flush")
+	})
+}
+
+func TestDoneIsNotBlockedByLogsOfOtherWorkflows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// a slow server, so the other workflow fills the queue again during each Log call
+		recorder := &logRecorderClient{onLog: func(context.Context) { time.Sleep(time.Millisecond) }}
+		c := &client{
+			client:       recorder,
+			conn:         newTestConn(t),
+			logs:         make(chan *proto.LogEntry, 10),
+			flushLogsReq: make(chan chan struct{}),
+		}
+		defer c.conn.Close()
+		go c.processLogs(t.Context())
+
+		done := make(chan struct{})
+		var otherWorkflow sync.WaitGroup
+		otherWorkflow.Go(func() {
+			entry := &rpc.LogEntry{StepUUID: "other", Data: make([]byte, maxLogBatchSize/2)}
+			for {
+				select {
+				case <-done:
+					return
+				default:
+					c.EnqueueLog(entry)
+				}
+			}
+		})
+		time.Sleep(maxLogFlushPeriod)
+
+		start := time.Now()
+		require.NoError(t, c.Done(t.Context(), "1", rpc.WorkflowState{}))
+		assert.Less(t, time.Since(start), time.Second)
+
+		close(done)
+		otherWorkflow.Wait()
+		time.Sleep(time.Second) // let the last Log call finish
 	})
 }
 
