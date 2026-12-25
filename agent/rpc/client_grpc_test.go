@@ -118,12 +118,14 @@ type logRecorderClient struct {
 	mu            sync.Mutex
 	batches       [][]*proto.LogEntry
 	entriesAtDone int
+	doneCtxErr    error
 	onLog         func(ctx context.Context) // optional, runs on each Log call
 }
 
-func (l *logRecorderClient) Done(_ context.Context, _ *proto.DoneRequest, _ ...grpc.CallOption) (*proto.Empty, error) {
+func (l *logRecorderClient) Done(ctx context.Context, _ *proto.DoneRequest, _ ...grpc.CallOption) (*proto.Empty, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.doneCtxErr = ctx.Err()
 	for _, b := range l.batches {
 		l.entriesAtDone += len(b)
 	}
@@ -248,6 +250,27 @@ func TestDoneIsNotBlockedByLogsOfOtherWorkflows(t *testing.T) {
 		close(done)
 		otherWorkflow.Wait()
 		time.Sleep(time.Second) // let the last Log call finish
+	})
+}
+
+func TestDoneIsReportedWhenLogsCanNotBeSent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		recorder := &logRecorderClient{onLog: func(ctx context.Context) { <-ctx.Done() }}
+		c := &client{
+			client:       recorder,
+			conn:         newTestConn(t),
+			logs:         make(chan *proto.LogEntry, 10),
+			flushLogsReq: make(chan chan struct{}),
+		}
+		defer c.conn.Close()
+		go c.processLogs(t.Context())
+		c.EnqueueLog(&rpc.LogEntry{StepUUID: "step", Data: []byte("line")})
+
+		// like the runner does on shutdown
+		ctx, cancel := context.WithTimeout(t.Context(), logFlushTimeout/2)
+		defer cancel()
+		require.NoError(t, c.Done(ctx, "1", rpc.WorkflowState{}))
+		assert.NoError(t, recorder.doneCtxErr, "the flush must leave time to report done")
 	})
 }
 

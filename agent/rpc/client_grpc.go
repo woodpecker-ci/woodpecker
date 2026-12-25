@@ -489,7 +489,12 @@ func (c *client) processLogs(ctx context.Context) {
 
 // flushLogs waits until all queued logs are sent, but not longer than logFlushTimeout.
 func (c *client) flushLogs(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, logFlushTimeout)
+	timeout := logFlushTimeout
+	if deadline, ok := ctx.Deadline(); ok {
+		// Leave the caller time to report the workflow as done.
+		timeout = min(timeout, time.Until(deadline)/2) //nolint:mnd
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	flushed := make(chan struct{})
