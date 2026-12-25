@@ -136,6 +136,7 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 		ctx, agentConn.MainConn,
 		agent_rpc.SetConnectionRetryTimeout(c.Duration("retry-timeout")),
 		agent_rpc.SetLogEntryBufferSize(c.Int("log-entry-stream-buffer-size")),
+		agent_rpc.SetAuthRefresher(agentConn.AuthInterceptor),
 	)
 	agentConfigPersisted := atomic.Bool{}
 
@@ -249,6 +250,11 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 			err := client.ReportHealth(grpcCtx)
 			if err != nil {
 				log.Err(err).Msg("failed to report health")
+				if errors.Is(err, agent_rpc.ErrAgentDeleted) {
+					log.Error().Err(err).Msg("agent deleted or rejected by server, shutting down agent")
+					ctxCancel(err)
+					return nil
+				}
 				// Check if the error is due to context cancellation
 				if grpcCtx.Err() != nil || agentCtx.Err() != nil {
 					log.Debug().Msg("terminating health reporting due to context cancellation")
@@ -278,6 +284,11 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 
 				log.Debug().Msg("polling new workflow")
 				if err := runner.Run(agentCtx); err != nil {
+					if errors.Is(err, agent_rpc.ErrAgentDeleted) {
+						log.Error().Err(err).Msg("agent deleted or rejected by server, shutting down agent")
+						ctxCancel(err)
+						return nil
+					}
 					if errors.Is(err, agent_rpc.ErrConnectionLost) {
 						log.Error().Err(err).Msg("connection to server lost, shutting down agent")
 						ctxCancel(err)

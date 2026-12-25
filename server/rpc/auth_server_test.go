@@ -25,8 +25,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
+	"google.golang.org/grpc/status"
 
 	"go.woodpecker-ci.org/woodpecker/v3/rpc/proto"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
@@ -130,7 +132,29 @@ func TestAuth(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "agent could not auth")
+		assert.Contains(t, err.Error(), "agent authentication failed")
+		// A permanently rejected credential must surface as Unauthenticated so
+		// the agent can distinguish it from a transient server failure.
+		assert.Equal(t, codes.Unauthenticated, status.Code(err))
+	})
+
+	t.Run("agent deleted server-side returns Unauthenticated", func(t *testing.T) {
+		t.Parallel()
+
+		store := store_mocks.NewMockStore(t)
+		store.On("AgentFind", int64(42)).
+			Return(nil, types.ErrRecordNotExist).Once()
+		store.On("AgentFindByToken", "revoked-token").
+			Return(nil, types.ErrRecordNotExist).Once()
+
+		srv := newAuthServer(t, "", store)
+		_, err := srv.Auth(t.Context(), &proto.AuthRequest{
+			AgentId:    42,
+			AgentToken: "revoked-token",
+		})
+
+		require.Error(t, err)
+		assert.Equal(t, codes.Unauthenticated, status.Code(err))
 	})
 }
 

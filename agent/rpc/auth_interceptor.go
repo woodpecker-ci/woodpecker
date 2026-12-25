@@ -21,9 +21,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/status"
 )
 
 // AuthInterceptor is a client interceptor for authentication.
@@ -31,6 +29,7 @@ type AuthInterceptor struct {
 	authClient  *AuthClient
 	mu          sync.RWMutex
 	accessToken string
+	refreshMu   sync.Mutex
 }
 
 // NewAuthInterceptor returns a new auth interceptor.
@@ -47,9 +46,7 @@ func NewAuthInterceptor(ctx context.Context, authClient *AuthClient, refreshDura
 	return interceptor, nil
 }
 
-// Unary returns a client interceptor to authenticate unary RPC. If the server
-// rejects the attached token, it refreshes the token before returning the
-// error so the caller's retry policy can repeat the call.
+// Unary returns a client interceptor to authenticate unary RPC.
 func (interceptor *AuthInterceptor) Unary() grpc.UnaryClientInterceptor {
 	return func(
 		ctx context.Context,
@@ -59,15 +56,7 @@ func (interceptor *AuthInterceptor) Unary() grpc.UnaryClientInterceptor {
 		invoker grpc.UnaryInvoker,
 		opts ...grpc.CallOption,
 	) error {
-		callCtx, rejectedToken := interceptor.attachToken(ctx)
-		err := invoker(callCtx, method, req, reply, cc, opts...)
-		if status.Code(err) == codes.Unauthenticated {
-			refreshErr := interceptor.refreshTokenAfterUnauthenticated(ctx, rejectedToken)
-			if refreshErr != nil {
-				log.Warn().Err(refreshErr).Msg("could not reauthenticate after the server rejected the gRPC token")
-			}
-		}
-		return err
+		return invoker(interceptor.attachToken(ctx), method, req, reply, cc, opts...)
 	}
 }
 
@@ -81,17 +70,38 @@ func (interceptor *AuthInterceptor) Stream() grpc.StreamClientInterceptor {
 		streamer grpc.Streamer,
 		opts ...grpc.CallOption,
 	) (grpc.ClientStream, error) {
-		callCtx, _ := interceptor.attachToken(ctx)
-		return streamer(callCtx, desc, cc, method, opts...)
+		return streamer(interceptor.attachToken(ctx), desc, cc, method, opts...)
 	}
 }
 
-func (interceptor *AuthInterceptor) attachToken(ctx context.Context) (context.Context, string) {
-	interceptor.mu.RLock()
-	accessToken := interceptor.accessToken
-	interceptor.mu.RUnlock()
+func (interceptor *AuthInterceptor) attachToken(ctx context.Context) context.Context {
+	return metadata.AppendToOutgoingContext(ctx, "token", interceptor.Token())
+}
 
-	return metadata.AppendToOutgoingContext(ctx, "token", accessToken), accessToken
+func (interceptor *AuthInterceptor) Token() string {
+	interceptor.mu.RLock()
+	defer interceptor.mu.RUnlock()
+	return interceptor.accessToken
+}
+
+func (interceptor *AuthInterceptor) setToken(token string) {
+	interceptor.mu.Lock()
+	defer interceptor.mu.Unlock()
+	interceptor.accessToken = token
+}
+
+// RefreshToken re-authenticates if staleToken still matches the current token.
+// Safe to call concurrently; concurrent calls with the same stale token are
+// coalesced via refreshMu.
+func (interceptor *AuthInterceptor) RefreshToken(ctx context.Context, staleToken string) error {
+	interceptor.refreshMu.Lock()
+	defer interceptor.refreshMu.Unlock()
+
+	if staleToken != "" && interceptor.Token() != staleToken {
+		return nil
+	}
+
+	return interceptor.refreshToken(ctx)
 }
 
 func (interceptor *AuthInterceptor) scheduleRefreshToken(ctx context.Context, refreshInterval time.Duration) error {
@@ -108,7 +118,9 @@ func (interceptor *AuthInterceptor) scheduleRefreshToken(ctx context.Context, re
 			case <-ctx.Done():
 				return
 			case <-time.After(wait):
+				interceptor.refreshMu.Lock()
 				err := interceptor.refreshToken(ctx)
+				interceptor.refreshMu.Unlock()
 				if err != nil {
 					wait = time.Second
 				} else {
@@ -121,33 +133,15 @@ func (interceptor *AuthInterceptor) scheduleRefreshToken(ctx context.Context, re
 	return nil
 }
 
+// refreshToken authenticates and stores the new access token.
+// Callers must hold refreshMu (or be the constructor).
 func (interceptor *AuthInterceptor) refreshToken(ctx context.Context) error {
-	interceptor.mu.Lock()
-	defer interceptor.mu.Unlock()
-
-	return interceptor.refreshTokenLocked(ctx)
-}
-
-func (interceptor *AuthInterceptor) refreshTokenAfterUnauthenticated(ctx context.Context, rejectedToken string) error {
-	interceptor.mu.Lock()
-	defer interceptor.mu.Unlock()
-
-	// Another rejected RPC or the refresh timer may already have replaced the
-	// token while this call was in flight. Reuse that refresh when it did.
-	if interceptor.accessToken != rejectedToken {
-		return nil
-	}
-
-	return interceptor.refreshTokenLocked(ctx)
-}
-
-func (interceptor *AuthInterceptor) refreshTokenLocked(ctx context.Context) error {
 	accessToken, _, err := interceptor.authClient.Auth(ctx)
 	if err != nil {
 		return err
 	}
 
-	interceptor.accessToken = accessToken
+	interceptor.setToken(accessToken)
 	log.Trace().Msg("token refreshed")
 
 	return nil

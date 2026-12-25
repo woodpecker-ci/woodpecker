@@ -16,7 +16,7 @@ package rpc
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -50,114 +50,83 @@ func TestAuthInterceptorAttachToken(t *testing.T) {
 
 	interceptor := &AuthInterceptor{accessToken: "token"}
 	base := metadata.AppendToOutgoingContext(t.Context(), "extra", "value")
-	ctx, token := interceptor.attachToken(base)
+	ctx := interceptor.attachToken(base)
 
 	md, ok := metadata.FromOutgoingContext(ctx)
 	require.True(t, ok)
 	assert.Equal(t, []string{"token"}, md.Get("token"))
 	assert.Equal(t, []string{"value"}, md.Get("extra"))
-	assert.Equal(t, "token", token)
-}
-
-func TestAuthInterceptorRefreshesRejectedTokenForCallerRetry(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-	defer cancel()
-	wantDeadline, _ := ctx.Deadline()
-
-	var authCalls int
-	interceptor := testAuthInterceptor("old-token", func(ctx context.Context, _ *proto.AuthRequest, _ ...grpc.CallOption) (*proto.AuthResponse, error) {
-		authCalls++
-		deadline, ok := ctx.Deadline()
-		require.True(t, ok)
-		assert.Equal(t, wantDeadline, deadline)
-		return &proto.AuthResponse{AccessToken: "new-token"}, nil
-	})
-	unauthenticatedErr := status.Error(codes.Unauthenticated, "expired token")
-
-	var tokens []string
-	invoker := func(ctx context.Context, _ string, _, _ any, _ *grpc.ClientConn, _ ...grpc.CallOption) error {
-		md, ok := metadata.FromOutgoingContext(ctx)
-		require.True(t, ok)
-		tokens = append(tokens, md.Get("token")[0])
-		if len(tokens) == 1 {
-			return unauthenticatedErr
-		}
-		return nil
-	}
-
-	_, err := retryRPC(ctx, &client{connectionRetryTimeout: time.Second}, "test", func() (struct{}, error) {
-		err := interceptor.Unary()(ctx, "/proto.Woodpecker/Next", nil, nil, nil, invoker)
-		return struct{}{}, classifyRPCErr(ctx, err)
-	})
-
-	require.NoError(t, err)
-	assert.Equal(t, 1, authCalls)
-	assert.Equal(t, []string{"old-token", "new-token"}, tokens)
 }
 
 func TestAuthInterceptorPreservesErrors(t *testing.T) {
-	t.Run("non-authentication error", func(t *testing.T) {
-		var authCalls int
-		interceptor := testAuthInterceptor("token", func(context.Context, *proto.AuthRequest, ...grpc.CallOption) (*proto.AuthResponse, error) {
-			authCalls++
-			return &proto.AuthResponse{AccessToken: "new-token"}, nil
-		})
-		permissionErr := status.Error(codes.PermissionDenied, "denied")
-
-		err := interceptor.Unary()(
-			t.Context(), "/proto.Woodpecker/Next", nil, nil, nil,
-			func(context.Context, string, any, any, *grpc.ClientConn, ...grpc.CallOption) error {
-				return permissionErr
-			},
-		)
-
-		assert.Equal(t, permissionErr, err)
-		assert.Zero(t, authCalls)
-	})
-
-	t.Run("failed reauthentication", func(t *testing.T) {
-		authErr := errors.New("authentication unavailable")
-		interceptor := testAuthInterceptor("old-token", func(context.Context, *proto.AuthRequest, ...grpc.CallOption) (*proto.AuthResponse, error) {
-			return nil, authErr
-		})
-		unauthenticatedErr := status.Error(codes.Unauthenticated, "expired token")
-
-		err := interceptor.Unary()(
-			t.Context(), "/proto.Woodpecker/Next", nil, nil, nil,
-			func(context.Context, string, any, any, *grpc.ClientConn, ...grpc.CallOption) error {
-				return unauthenticatedErr
-			},
-		)
-
-		assert.Equal(t, unauthenticatedErr, err)
-	})
-}
-
-func TestAuthInterceptorCoalescesConcurrentRefresh(t *testing.T) {
-	var authCalls atomic.Int32
-	interceptor := testAuthInterceptor("old-token", func(context.Context, *proto.AuthRequest, ...grpc.CallOption) (*proto.AuthResponse, error) {
-		authCalls.Add(1)
+	interceptor := testAuthInterceptor("token", func(context.Context, *proto.AuthRequest, ...grpc.CallOption) (*proto.AuthResponse, error) {
 		return &proto.AuthResponse{AccessToken: "new-token"}, nil
 	})
+	permissionErr := status.Error(codes.PermissionDenied, "denied")
 
-	const callers = 2
-	start := make(chan struct{})
-	errs := make(chan error, callers)
+	err := interceptor.Unary()(
+		t.Context(), "/proto.Woodpecker/Next", nil, nil, nil,
+		func(context.Context, string, any, any, *grpc.ClientConn, ...grpc.CallOption) error {
+			return permissionErr
+		},
+	)
+
+	assert.Equal(t, permissionErr, err)
+}
+
+// TestAuthInterceptorTokenConcurrency exercises Token()/setToken under the race detector.
+func TestAuthInterceptorTokenConcurrency(t *testing.T) {
+	interceptor := &AuthInterceptor{accessToken: "initial"}
+
 	var wg sync.WaitGroup
-	for range callers {
+	var writes int64
+
+	for range 8 {
 		wg.Go(func() {
-			<-start
-			errs <- interceptor.refreshTokenAfterUnauthenticated(t.Context(), "old-token")
+			for i := range 1000 {
+				interceptor.setToken(fmt.Sprintf("token-%d", i))
+				atomic.AddInt64(&writes, 1)
+			}
 		})
 	}
-	close(start)
-	wg.Wait()
-	close(errs)
-
-	for err := range errs {
-		require.NoError(t, err)
+	for range 8 {
+		wg.Go(func() {
+			for range 1000 {
+				_ = interceptor.Token()
+				_ = interceptor.attachToken(t.Context())
+			}
+		})
 	}
-	_, token := interceptor.attachToken(t.Context())
-	assert.Equal(t, "new-token", token)
-	assert.Equal(t, int32(1), authCalls.Load())
+
+	wg.Wait()
+	assert.Equal(t, int64(8000), writes)
+	assert.NotEmpty(t, interceptor.Token())
+}
+
+// TestRefreshTokenDedup proves concurrent RefreshToken calls with the same
+// stale token collapse into a single re-authentication.
+func TestRefreshTokenDedup(t *testing.T) {
+	ts := startTestServer(t)
+	ctx := t.Context()
+
+	authConn := ts.dial(t)
+	defer authConn.Close()
+
+	authClient := NewAuthGrpcClient(authConn, "agent-secret", 42)
+	interceptor, err := NewAuthInterceptor(ctx, authClient, time.Hour)
+	require.NoError(t, err)
+
+	stale := interceptor.Token()
+	require.Equal(t, 1, ts.auth.authCalls())
+
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Go(func() {
+			assert.NoError(t, interceptor.RefreshToken(ctx, stale))
+		})
+	}
+	wg.Wait()
+
+	assert.Equal(t, 2, ts.auth.authCalls(), "concurrent stale refreshes should collapse into one re-auth")
+	assert.NotEqual(t, stale, interceptor.Token())
 }

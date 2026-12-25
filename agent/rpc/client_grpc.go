@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -36,6 +37,7 @@ import (
 
 var (
 	ErrConnectionLost = errors.New("connection to server lost")
+	ErrAgentDeleted   = errors.New("agent deleted or rejected by server")
 	errNotConnected   = errors.New("grpc: not connected")
 )
 
@@ -50,12 +52,21 @@ const (
 	// Maximum amount of time between sending consecutive batched log messages.
 	// Controls the delay between the CI job generating a log record, and web users receiving it.
 	maxLogFlushPeriod time.Duration = time.Second
+
+	// Caps re-auths that succeed without resolving the rejection.
+	maxAuthRefreshes int = 2
 )
+
+type tokenRefresher interface {
+	Token() string
+	RefreshToken(ctx context.Context, staleToken string) error
+}
 
 type client struct {
 	client proto.WoodpeckerClient
 	conn   *grpc.ClientConn
 	logs   chan *proto.LogEntry
+	auth   tokenRefresher
 	// connectionRetryTimeout is how long an RPC may keep failing before it gives up.
 	// Zero means infinite.
 	connectionRetryTimeout time.Duration
@@ -89,6 +100,12 @@ func SetConnectionRetryTimeout(d time.Duration) ClientOption {
 	}
 	return func(c *client) {
 		c.connectionRetryTimeout = d
+	}
+}
+
+func SetAuthRefresher(a tokenRefresher) ClientOption {
+	return func(c *client) {
+		c.auth = a
 	}
 }
 
@@ -191,6 +208,8 @@ func (c *client) retryOpts(op string, b backoff.BackOff) []backoff.RetryOption {
 //   - returning backoff.Permanent(err) for unrecoverable gRPC codes
 //   - returning the raw error for retryable codes (Aborted/DataLoss/...)
 func retryRPC[T any](ctx context.Context, c *client, opName string, op backoff.Operation[T]) (T, error) {
+	op = withAuthRefresh(ctx, c, opName, op)
+
 	b := newFailureWindowBackOff(c.connectionRetryTimeout)
 	attempt := func() (T, error) {
 		started := time.Now()
@@ -232,6 +251,49 @@ func retryRPC[T any](ctx context.Context, c *client, opName string, op backoff.O
 	return zero, err
 }
 
+// withAuthRefresh re-auths and retries on codes.Unauthenticated. Transient
+// failures use the retry timeout, while permanent rejections surface ErrAgentDeleted.
+func withAuthRefresh[T any](ctx context.Context, c *client, opName string, op backoff.Operation[T]) backoff.Operation[T] {
+	if c.auth == nil {
+		return func() (T, error) {
+			res, err := op()
+			if err != nil && status.Code(err) == codes.Unauthenticated {
+				return res, backoff.Permanent(err)
+			}
+			return res, err
+		}
+	}
+
+	refreshes := 0
+	return func() (T, error) {
+		staleToken := c.auth.Token()
+
+		res, err := op()
+		if err == nil || status.Code(err) != codes.Unauthenticated {
+			return res, err
+		}
+
+		if refreshes >= maxAuthRefreshes {
+			log.Error().Msgf("grpc: %s(): access token still rejected after %d re-authentications, giving up", opName, refreshes)
+			return res, backoff.Permanent(err)
+		}
+
+		log.Warn().Msgf("grpc: %s(): access token rejected by server, re-authenticating", opName)
+		if refreshErr := c.auth.RefreshToken(ctx, staleToken); refreshErr != nil {
+			switch status.Code(refreshErr) {
+			case codes.Unauthenticated, codes.PermissionDenied, codes.NotFound:
+				log.Error().Err(refreshErr).Msgf("grpc: %s(): re-authentication rejected by server", opName)
+				return res, backoff.Permanent(fmt.Errorf("%w: %w", ErrAgentDeleted, refreshErr))
+			}
+			log.Error().Err(refreshErr).Msgf("grpc: %s(): re-authentication failed", opName)
+			return res, err
+		}
+
+		refreshes++
+		return res, err
+	}
+}
+
 // classifyRPCErr inspects a gRPC error and returns either the same error (for
 // retryable codes) or a backoff.Permanent wrapping it (for fatal codes). It is
 // the single source of truth for which gRPC codes are worth retrying.
@@ -248,10 +310,11 @@ func classifyRPCErr(ctx context.Context, err error) error {
 			return backoff.Permanent(ctx.Err())
 		}
 		return backoff.Permanent(err)
+	case codes.Unauthenticated:
+		return err
 	case codes.Aborted,
 		codes.DataLoss,
 		codes.DeadlineExceeded,
-		codes.Unauthenticated,
 		codes.Unavailable:
 		return err
 	default:
