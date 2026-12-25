@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arnfred, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @waterWang, @xoxys, @yashsaxena, @zerafachris
+@6543, @Ishaan3H, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arnfred, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @waterWang, @xoxys, @yashsaxena, @zerafachris
 
 ### 🔒 Security
 
@@ -31,6 +31,7 @@
 
 ### 🐛 Bug Fixes
 
+- Allow 64 values per matrix axis in the schema [[#7800](https://github.com/woodpecker-ci/woodpecker/pull/7800)]
 - fix: widen pipelines.errors column [[#7772](https://github.com/woodpecker-ci/woodpecker/pull/7772)]
 - Fix false permission sync warning on long open repo pages [[#7779](https://github.com/woodpecker-ci/woodpecker/pull/7779)]
 - Allow resetting the branch of a cron to the default branch [[#7758](https://github.com/woodpecker-ci/woodpecker/pull/7758)]
