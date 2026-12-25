@@ -132,8 +132,12 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 		}
 	}
 
+	// Steps can still print while they are stopped, so keep sending logs until all runners returned.
+	logCtx, logCtxCancel := context.WithCancelCause(context.WithoutCancel(ctx))
+	defer logCtxCancel(nil)
+
 	client := agent_rpc.NewGrpcClient(
-		ctx, agentConn.MainConn,
+		logCtx, agentConn.MainConn,
 		agent_rpc.SetConnectionRetryTimeout(c.Duration("retry-timeout")),
 		agent_rpc.SetLogEntryBufferSize(c.Int("log-entry-stream-buffer-size")),
 	)

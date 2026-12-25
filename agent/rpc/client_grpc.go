@@ -65,9 +65,6 @@ type client struct {
 	// flushLogsReq asks processLogs to send everything it holds right away;
 	// the channel sent on it is closed once that flush has finished.
 	flushLogsReq chan chan struct{}
-	// logsDone is closed when processLogs returns, so flushLogs does not
-	// wait for a flush nobody will perform.
-	logsDone chan struct{}
 	// connectionRetryTimeout is how long an RPC may keep failing before it gives up.
 	// Zero means infinite.
 	connectionRetryTimeout time.Duration
@@ -77,6 +74,7 @@ type client struct {
 }
 
 // NewGrpcClient returns a new grpc Client.
+// It sends logs until ctx is done, so ctx has to outlive all workflows.
 func NewGrpcClient(ctx context.Context, conn *grpc.ClientConn, opts ...ClientOption) rpc.Peer {
 	client := new(client)
 	client.client = proto.NewWoodpeckerClient(conn)
@@ -89,7 +87,6 @@ func NewGrpcClient(ctx context.Context, conn *grpc.ClientConn, opts ...ClientOpt
 
 	client.logs = make(chan *proto.LogEntry, client.logEntryBufferSize) // max memory use: buffer count * 1 MiB
 	client.flushLogsReq = make(chan chan struct{})
-	client.logsDone = make(chan struct{})
 
 	go client.processLogs(ctx)
 	return client
@@ -435,14 +432,10 @@ func (c *client) EnqueueLog(logEntry *rpc.LogEntry) {
 }
 
 func (c *client) processLogs(ctx context.Context) {
-	if c.logsDone != nil {
-		defer close(c.logsDone)
-	}
-
 	var entries []*proto.LogEntry
 	var bytes int
 
-	send := func(sendCtx context.Context) {
+	send := func() {
 		if len(entries) == 0 {
 			return
 		}
@@ -452,7 +445,7 @@ func (c *client) processLogs(ctx context.Context) {
 			Int("bytes", bytes).
 			Msg("log drain: sending queued logs")
 
-		if err := c.sendLogs(sendCtx, entries); err != nil {
+		if err := c.sendLogs(ctx, entries); err != nil {
 			log.Error().Err(err).Msg("log drain: could not send logs to server")
 		}
 
@@ -463,7 +456,7 @@ func (c *client) processLogs(ctx context.Context) {
 
 	// drainQueued moves every entry already waiting in the channel into the
 	// current batch, sending full batches along the way.
-	drainQueued := func(sendCtx context.Context) {
+	drainQueued := func() {
 		for {
 			select {
 			case entry, ok := <-c.logs:
@@ -473,7 +466,7 @@ func (c *client) processLogs(ctx context.Context) {
 				entries = append(entries, entry)
 				bytes += grpc_proto.Size(entry)
 				if bytes >= maxLogBatchSize {
-					send(sendCtx)
+					send()
 				}
 			default:
 				return
@@ -488,21 +481,15 @@ func (c *client) processLogs(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
-			// Best effort: still try to deliver what is queued, with a
-			// detached but bounded context, instead of dropping it.
-			flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), logFlushTimeout)
-			drainQueued(flushCtx)
-			send(flushCtx)
-			cancel()
 			return
 		case ack := <-c.flushLogsReq:
-			drainQueued(ctx)
-			send(ctx)
+			drainQueued()
+			send()
 			close(ack)
 		case entry, ok := <-c.logs:
 			if !ok {
 				log.Info().Msg("log drain: channel closed")
-				send(ctx)
+				send()
 				return
 			}
 
@@ -510,11 +497,11 @@ func (c *client) processLogs(ctx context.Context) {
 			bytes += grpc_proto.Size(entry)
 
 			if bytes >= maxLogBatchSize {
-				send(ctx)
+				send()
 			}
 
 		case <-ticker.C:
-			send(ctx)
+			send()
 		}
 	}
 }
@@ -533,8 +520,6 @@ func (c *client) flushLogs(ctx context.Context) {
 
 	select {
 	case c.flushLogsReq <- ack:
-	case <-c.logsDone:
-		return
 	case <-ctx.Done():
 		return
 	case <-timer.C:
@@ -544,7 +529,6 @@ func (c *client) flushLogs(ctx context.Context) {
 
 	select {
 	case <-ack:
-	case <-c.logsDone:
 	case <-ctx.Done():
 	case <-timer.C:
 		log.Warn().Msg("log drain: flush timed out, queued logs may be lost")

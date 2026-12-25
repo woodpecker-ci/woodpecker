@@ -201,7 +201,6 @@ func TestDoneFlushesQueuedLogs(t *testing.T) {
 		conn:         newTestConn(t),
 		logs:         make(chan *proto.LogEntry, 100),
 		flushLogsReq: make(chan chan struct{}),
-		logsDone:     make(chan struct{}),
 	}
 	defer c.conn.Close()
 	go c.processLogs(ctx)
