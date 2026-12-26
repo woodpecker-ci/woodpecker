@@ -1503,6 +1503,36 @@ func TestFifoWorkerManagement(t *testing.T) {
 	})
 }
 
+func TestFifoPollCanceledDuringAssignment(t *testing.T) {
+	ctx, _, q := setupTestQueue(t)
+	pollCtx, cancelPoll := context.WithCancel(ctx)
+	defer cancelPoll()
+
+	require.NoError(t, q.PushAtOnce(ctx, []*model.Task{genDummyTask()}))
+
+	// The filter runs while the queue is locked. Canceling here makes Poll wait
+	// for the lock while the task is assigned to its worker.
+	got, err := q.Poll(pollCtx, 1, func(*model.Task) (bool, int) {
+		cancelPoll()
+		time.Sleep(20 * time.Millisecond)
+		return true, 1
+	})
+	assert.ErrorIs(t, err, context.Canceled)
+	assert.Nil(t, got)
+
+	info := q.Info(ctx)
+	assert.Len(t, info.Pending, 1)
+	assert.Empty(t, info.Running)
+
+	// another agent gets the task without waiting for the lease to expire
+	retryCtx, cancelRetry := context.WithTimeout(ctx, 2*time.Second)
+	defer cancelRetry()
+	got, err = q.Poll(retryCtx, 2, filterFnTrue)
+	require.NoError(t, err)
+	assert.Equal(t, "1", got.ID)
+	assert.Equal(t, int64(2), got.AgentID)
+}
+
 func TestFifoLabelBasedScoring(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(t.Context())
 	defer cancel(nil)
