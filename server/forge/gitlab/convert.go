@@ -221,7 +221,7 @@ func convertMergeRequestHook(hook *gitlab.MergeEvent, req *http.Request) (mergeI
 	pipeline.Commit = lastCommit.ID
 
 	pipeline.Ref = fmt.Sprintf(mergeRefs, obj.IID)
-	pipeline.Branch = obj.SourceBranch
+	pipeline.Branch = obj.TargetBranch
 	pipeline.Refspec = fmt.Sprintf("%s:%s", obj.SourceBranch, obj.TargetBranch)
 
 	author := lastCommit.Author
