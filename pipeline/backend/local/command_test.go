@@ -15,7 +15,6 @@
 package local
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
@@ -69,19 +68,23 @@ func TestGenCmdByShell(t *testing.T) {
 	e := local{tempDir: tmpDir}
 
 	t.Run("error cases", func(t *testing.T) {
-		args, err := e.genCmdByShell("", "", []string{"echo hi"}, t.TempDir())
+		args, err := e.genCmdByShell("", "", []string{"echo hi"}, t.TempDir(), new([]string))
 		assert.Nil(t, args)
 		assert.ErrorIs(t, err, ErrNoShellSet)
 
-		args, err = e.genCmdByShell("sh", "sh", []string{}, t.TempDir())
+		args, err = e.genCmdByShell("sh", "sh", []string{}, t.TempDir(), new([]string))
 		assert.Nil(t, args)
 		assert.ErrorIs(t, err, ErrNoCmdSet)
 	})
 
 	t.Run("windows shells", func(t *testing.T) {
 		t.Run("cmd", func(t *testing.T) {
-			args, err := e.genCmdByShell("cmd", "cmd.exe", []string{"echo hi", "call build.bat"}, t.TempDir())
+			env := []string{"TEST_VAR=value"}
+			args, err := e.genCmdByShell("cmd", "cmd.exe", []string{"echo hi", "call build.bat"}, t.TempDir(), &env)
 			require.NoError(t, err)
+			agentPath, err := os.Executable()
+			require.NoError(t, err)
+			assert.Equal(t, []string{"TEST_VAR=value", "WOODPECKER_AGENT_PATH=" + agentPath}, env)
 			require.Len(t, args, 3)
 			assert.Equal(t, "/D", args[0])
 			assert.Equal(t, "/C", args[1])
@@ -90,22 +93,20 @@ func TestGenCmdByShell(t *testing.T) {
 			// Verify the temp file was created and contains expected content
 			content, err := os.ReadFile(args[2])
 			require.NoError(t, err)
-			agentPath, err := os.Executable()
-			require.NoError(t, err)
-			assert.EqualValues(t, fmt.Sprintf(`@echo off
+			assert.EqualValues(t, `@echo off
 
-%s decode-base64 4pa2ICBlY2hvIGhpCg==
+"%WOODPECKER_AGENT_PATH%" decode-base64 4pa2ICBlY2hvIGhpCg==
 echo hi
-if not %%ERRORLEVEL%% == 0 exit %%ERRORLEVEL%%
+if not %ERRORLEVEL% == 0 exit %ERRORLEVEL%
 
-%s decode-base64 4pa2ICBjYWxsIGJ1aWxkLmJhdAo=
+"%WOODPECKER_AGENT_PATH%" decode-base64 4pa2ICBjYWxsIGJ1aWxkLmJhdAo=
 call build.bat
-if not %%ERRORLEVEL%% == 0 exit %%ERRORLEVEL%%
-`, agentPath, agentPath), string(content))
+if not %ERRORLEVEL% == 0 exit %ERRORLEVEL%
+`, string(content))
 		})
 
 		t.Run("powershell", func(t *testing.T) {
-			args, err := e.genCmdByShell("powershell", "powershell", []string{"Write-Host 'test'", "Write-Output 'test'", "echo test"}, t.TempDir())
+			args, err := e.genCmdByShell("powershell", "powershell", []string{"Write-Host 'test'", "Write-Output 'test'", "echo test"}, t.TempDir(), new([]string))
 			require.NoError(t, err)
 			require.Len(t, args, 4)
 			assert.EqualValues(t, []string{"-noprofile", "-noninteractive", "-c"}, []string{args[0], args[1], args[2]})
@@ -118,7 +119,7 @@ Write-Host '▶  echo test'
 echo test
 `, args[3])
 
-			args, err = e.genCmdByShell("pwsh", "pwsh", []string{"Get-Process"}, t.TempDir())
+			args, err = e.genCmdByShell("pwsh", "pwsh", []string{"Get-Process"}, t.TempDir(), new([]string))
 			require.NoError(t, err)
 			assert.Len(t, args, 4)
 			assert.Equal(t, "-noprofile", args[0])
@@ -126,7 +127,7 @@ echo test
 	})
 
 	t.Run("unix shells", func(t *testing.T) {
-		args, err := e.genCmdByShell("sh", "sh", []string{"echo hello", "pwd"}, t.TempDir())
+		args, err := e.genCmdByShell("sh", "sh", []string{"echo hello", "pwd"}, t.TempDir(), new([]string))
 		require.NoError(t, err)
 		assert.Len(t, args, 3)
 		assert.Equal(t, "-e", args[0])
@@ -134,20 +135,20 @@ echo test
 		assert.Contains(t, args[2], "echo hello")
 		assert.Contains(t, args[2], "pwd")
 
-		args, err = e.genCmdByShell("bash", "bash", []string{"ls -la"}, t.TempDir())
+		args, err = e.genCmdByShell("bash", "bash", []string{"ls -la"}, t.TempDir(), new([]string))
 		require.NoError(t, err)
 		assert.Len(t, args, 3)
 		assert.Equal(t, "-e", args[0])
 		assert.Equal(t, "-c", args[1])
 
-		args, err = e.genCmdByShell("zsh", "zsh", []string{"echo test"}, t.TempDir())
+		args, err = e.genCmdByShell("zsh", "zsh", []string{"echo test"}, t.TempDir(), new([]string))
 		require.NoError(t, err)
 		assert.Len(t, args, 3)
 		assert.Equal(t, "-e", args[0])
 	})
 
 	t.Run("fish shell", func(t *testing.T) {
-		args, err := e.genCmdByShell("fish", "fish", []string{"echo test", "ls"}, t.TempDir())
+		args, err := e.genCmdByShell("fish", "fish", []string{"echo test", "ls"}, t.TempDir(), new([]string))
 		require.NoError(t, err)
 		assert.Len(t, args, 2)
 		assert.Equal(t, "-c", args[0])
@@ -160,7 +161,7 @@ echo test
 			"echo test",
 			`echo "hello"`,
 			`echo "text '# test"`,
-		}, t.TempDir())
+		}, t.TempDir(), new([]string))
 		require.NoError(t, err)
 		require.Len(t, args, 2)
 		assert.Equal(t, "--commands", args[0])
@@ -174,24 +175,22 @@ echo "text '# test"
 	})
 
 	t.Run("command escaping", func(t *testing.T) {
-		args, err := e.genCmdByShell("cmd", "cmd", []string{"echo 'test with | pipe'", "echo 'test & ampersand'\n\necho new line"}, t.TempDir())
+		args, err := e.genCmdByShell("cmd", "cmd", []string{"echo 'test with | pipe'", "echo 'test & ampersand'\n\necho new line"}, t.TempDir(), new([]string))
 		require.NoError(t, err)
 		content, err := os.ReadFile(args[2])
 		require.NoError(t, err)
-		agentPath, err := os.Executable()
-		require.NoError(t, err)
-		assert.EqualValues(t, fmt.Sprintf(`@echo off
+		assert.EqualValues(t, `@echo off
 
-%s decode-base64 4pa2ICBlY2hvICd0ZXN0IHdpdGggfCBwaXBlJwo=
+"%WOODPECKER_AGENT_PATH%" decode-base64 4pa2ICBlY2hvICd0ZXN0IHdpdGggfCBwaXBlJwo=
 echo 'test with | pipe'
-if not %%ERRORLEVEL%% == 0 exit %%ERRORLEVEL%%
+if not %ERRORLEVEL% == 0 exit %ERRORLEVEL%
 
-%s decode-base64 4pa2ICBlY2hvICd0ZXN0ICYgYW1wZXJzYW5kJwoKZWNobyBuZXcgbGluZQo=
+"%WOODPECKER_AGENT_PATH%" decode-base64 4pa2ICBlY2hvICd0ZXN0ICYgYW1wZXJzYW5kJwoKZWNobyBuZXcgbGluZQo=
 echo 'test & ampersand'
 
 echo new line
-if not %%ERRORLEVEL%% == 0 exit %%ERRORLEVEL%%
-`, agentPath, agentPath), string(content))
+if not %ERRORLEVEL% == 0 exit %ERRORLEVEL%
+`, string(content))
 	})
 
 	t.Run("custom shell path", func(t *testing.T) {
@@ -199,7 +198,7 @@ if not %%ERRORLEVEL%% == 0 exit %%ERRORLEVEL%%
 			t.Skip("requires a POSIX shell")
 		}
 
-		args, err := e.genCmdByShell("custom-sh", "sh", []string{"echo test"}, t.TempDir())
+		args, err := e.genCmdByShell("custom-sh", "sh", []string{"echo test"}, t.TempDir(), new([]string))
 		require.NoError(t, err)
 		assert.Len(t, args, 3)
 		assert.Equal(t, "-e", args[0])
@@ -208,8 +207,10 @@ if not %%ERRORLEVEL%% == 0 exit %%ERRORLEVEL%%
 	})
 
 	t.Run("shell path does not determine shell type", func(t *testing.T) {
-		args, err := e.genCmdByShell("bash", "bash.exe", []string{"echo test"}, t.TempDir())
+		env := []string{"TEST_VAR=value"}
+		args, err := e.genCmdByShell("bash", "cmd.exe", []string{"echo test"}, t.TempDir(), &env)
 		require.NoError(t, err)
+		assert.Equal(t, []string{"TEST_VAR=value"}, env)
 		assert.Len(t, args, 3)
 		assert.Equal(t, "-e", args[0])
 	})
@@ -231,7 +232,7 @@ func TestNushellRun(t *testing.T) {
 		`print 'C:\Users\test'`,
 		"print `back tick`",
 		`print "end'"`,
-	}, t.TempDir())
+	}, t.TempDir(), new([]string))
 	require.NoError(t, err)
 
 	out, err := exec.Command(nuPath, args...).CombinedOutput()
@@ -271,7 +272,7 @@ func TestPowerShellRun(t *testing.T) {
 		"Write-Host \"back`ttick\"",
 		`Write-Output 'C:\Users\test'`,
 		`Write-Host "end'"`,
-	}, t.TempDir())
+	}, t.TempDir(), new([]string))
 	require.NoError(t, err)
 
 	out, err := exec.Command(pwshPath, args...).CombinedOutput()

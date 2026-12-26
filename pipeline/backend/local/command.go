@@ -52,7 +52,7 @@ func (e *local) execCommands(ctx context.Context, step *types.Step, state *workf
 
 	// Prepare commands
 	// TODO: support `entrypoint` from pipeline config
-	args, err := e.genCmdByShell(shellName, shellPath, step.Commands, state.baseDir)
+	args, err := e.genCmdByShell(shellName, shellPath, step.Commands, state.baseDir, &env)
 	if err != nil {
 		return fmt.Errorf("could not convert commands into args: %w", err)
 	}
@@ -100,7 +100,10 @@ func quoteNushell(value string) string {
 	}
 }
 
-func (e *local) genCmdByShell(shellName, shellPath string, cmdList []string, baseDir string) (args []string, err error) {
+// genCmdByShell builds the shell arguments and appends any environment variables required by the script.
+func (e *local) genCmdByShell(
+	shellName, shellPath string, cmdList []string, baseDir string, env *[]string,
+) (args []string, err error) {
 	if len(cmdList) == 0 {
 		return nil, ErrNoCmdSet
 	}
@@ -123,10 +126,6 @@ func (e *local) genCmdByShell(shellName, shellPath string, cmdList []string, bas
 	case "":
 		return nil, ErrNoShellSet
 	case "cmd":
-		agentPath, err := os.Executable()
-		if err != nil {
-			return nil, err
-		}
 		var script strings.Builder
 		script.WriteString("@echo off\n")
 		for _, cmd := range cmdList {
@@ -135,7 +134,7 @@ func (e *local) genCmdByShell(shellName, shellPath string, cmdList []string, bas
 			encodedCmd := base64.StdEncoding.EncodeToString([]byte(common.CommandMarker + cmd + "\n"))
 
 			script.WriteString("\n")
-			script.WriteString(agentPath + " decode-base64 " + encodedCmd + "\n")
+			script.WriteString(`"%WOODPECKER_AGENT_PATH%" decode-base64 ` + encodedCmd + "\n")
 			script.WriteString(cmd + "\n")
 			script.WriteString("if not %ERRORLEVEL% == 0 exit %ERRORLEVEL%\n")
 		}
@@ -147,6 +146,11 @@ func (e *local) genCmdByShell(shellName, shellPath string, cmdList []string, bas
 		if _, err := cmd.WriteString(script.String()); err != nil {
 			return nil, err
 		}
+		agentPath, err := os.Executable()
+		if err != nil {
+			return nil, err
+		}
+		*env = append(*env, "WOODPECKER_AGENT_PATH="+agentPath)
 		return []string{"/D", "/C", cmd.Name()}, nil
 	case "fish":
 		var script strings.Builder

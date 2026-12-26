@@ -77,6 +77,12 @@ cross-platform, and `csharp` is provided by Mono.
 
 ### Command output
 
+For `cmd` steps, the local backend sets `WOODPECKER_AGENT_PATH` to the path of
+the running Woodpecker executable. The generated batch file invokes
+`"%WOODPECKER_AGENT_PATH%" decode-base64` to print command markers.
+A shell wrapper that runs the batch file on another machine can set this
+variable to the executable's path on that machine before running the file.
+
 Like other supported shells, C# script runners emit command markers to
 associate script output with individual entries in `commands`.
 
