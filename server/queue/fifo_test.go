@@ -816,6 +816,20 @@ func TestFifoAssignToWorker(t *testing.T) {
 			agent:   2,
 		},
 		{
+			name:    "zero score match is assigned",
+			pending: []*model.Task{{ID: "free"}},
+			workers: map[int64]func(*model.Task) (bool, int){1: only("free", 0)},
+			task:    "free",
+			agent:   1,
+		},
+		{
+			name:    "positive score beats zero score",
+			pending: []*model.Task{{ID: "free"}},
+			workers: map[int64]func(*model.Task) (bool, int){1: only("free", 0), 2: only("free", 5)},
+			task:    "free",
+			agent:   2,
+		},
+		{
 			name:    "blocked task is skipped for the next one",
 			pending: []*model.Task{group("blocked", 2), {ID: "free"}},
 			running: []*model.Task{group("active", 1)},

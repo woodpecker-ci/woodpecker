@@ -383,7 +383,7 @@ func (q *fifo) assignToWorker(concurrency *concurrencyIndex) (*list.Element, *wo
 
 		for worker := range q.workers {
 			matched, score := worker.filter(task)
-			if matched && score > bestScore {
+			if matched && (bestWorker == nil || score > bestScore) {
 				bestWorker = worker
 				bestScore = score
 			}
