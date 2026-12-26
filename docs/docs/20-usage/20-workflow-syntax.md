@@ -373,8 +373,9 @@ If there's no matching filter at all or all matching filters don't have set `sta
 
 #### `platform`
 
-:::note
-This condition should be used in conjunction with a [matrix](./30-matrix-workflows.md#example-matrix-pipeline-using-multiple-platforms) workflow as a regular workflow will only be executed by a single agent which only has one arch.
+:::warning
+The server evaluates this condition before an agent is assigned, so the platform is not known yet and a step limited to specific platforms is currently always skipped.
+Use a matrix workflow with a `platform` variable and filter the step by [`matrix`](#matrix) instead, as shown in [this example](./30-matrix-workflows.md#example-matrix-pipeline-using-multiple-platforms).
 :::
 
 Execute a step for a specific platform:
