@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @Ishaan3H, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
+@6543, @Ishaan3H, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rob-unirateapi, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
 
 ### 🔒 Security
 
@@ -49,6 +49,7 @@
 
 ### 📚 Documentation
 
+- docs: add UniRate Exchange Rates plugin [[#7781](https://github.com/woodpecker-ci/woodpecker/pull/7781)]
 - Add cPanel Deploy plugin [[#7790](https://github.com/woodpecker-ci/woodpecker/pull/7790)]
 - docs: add the WhatsApp Notify plugin [[#7806](https://github.com/woodpecker-ci/woodpecker/pull/7806)]
 - Update pnpm to v12.31.0 [[#7807](https://github.com/woodpecker-ci/woodpecker/pull/7807)]
