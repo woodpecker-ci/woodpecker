@@ -409,6 +409,11 @@
       "name": "FileFerry",
       "docs": "https://raw.githubusercontent.com/mikando/drone-fileferry/main/docs.md",
       "verified": false
+    },
+    {
+      "name": "WhatsApp Notify",
+      "docs": "https://raw.githubusercontent.com/arabybot/ci-whatsapp/main/docs.md",
+      "verified": false
     }
   ]
 }
