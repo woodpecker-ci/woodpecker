@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-25
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-26
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -72,6 +72,8 @@
 
 ### 📦️ Dependency
 
+- Update web npm deps non-major [[#7803](https://github.com/woodpecker-ci/woodpecker/pull/7803)]
+- Update golang-packages [[#7802](https://github.com/woodpecker-ci/woodpecker/pull/7802)]
 - Update golang-packages [[#7798](https://github.com/woodpecker-ci/woodpecker/pull/7798)]
 - Update golang-packages [[#7788](https://github.com/woodpecker-ci/woodpecker/pull/7788)]
 - Update golang-packages [[#7774](https://github.com/woodpecker-ci/woodpecker/pull/7774)]
