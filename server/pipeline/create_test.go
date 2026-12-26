@@ -47,11 +47,12 @@ func TestConfigPersistedBeforeParsing(t *testing.T) {
 		{Name: ".woodpecker.yaml", Data: []byte("steps:\n  test:\n    image: alpine")},
 	}
 
-	persistedConfig := &model.Config{ID: 1, RepoID: 10, Name: "woodpecker"}
+	persistedConfig := &model.Config{ID: 1, RepoID: 10, Name: "woodpecker", Filename: ".woodpecker.yaml"}
 	mockStore.On("ConfigPersist", &model.Config{
-		RepoID: int64(10),
-		Name:   "woodpecker",
-		Data:   forgeYamls[0].Data,
+		RepoID:   int64(10),
+		Name:     "woodpecker",
+		Filename: ".woodpecker.yaml",
+		Data:     forgeYamls[0].Data,
 	}).Return(persistedConfig, nil)
 
 	mockStore.On("PipelineConfigCreate", &model.PipelineConfig{
