@@ -69,6 +69,46 @@ func BenchmarkFilterWaiting(b *testing.B) {
 	}
 }
 
+// BenchmarkFilterWaitingRelease measures a tick that releases a burst of
+// waiting tasks into a backlog, spread over all of it.
+func BenchmarkFilterWaitingRelease(b *testing.B) {
+	for _, size := range []struct{ pending, released int }{{2000, 300}, {10000, 1000}} {
+		b.Run(fmt.Sprintf("%d+%d", size.pending, size.released), func(b *testing.B) {
+			q := &fifo{pending: list.New(), waitingOnDeps: list.New(), running: make(map[string]*entry)}
+			backlog := make([]*model.Task, size.pending)
+			for i := range backlog {
+				backlog[i] = &model.Task{ID: fmt.Sprintf("pending-%d", i), Name: "test", Created: int64(i)}
+			}
+			released := make([]*model.Task, size.released)
+			for i := range released {
+				// 7919 is coprime to the backlog sizes, so the released tasks
+				// have distinct creation times in no particular order.
+				released[i] = &model.Task{
+					ID: fmt.Sprintf("released-%d", i), Name: "release",
+					Created: int64((i * 7919) % size.pending), Dependencies: []string{"finished"},
+				}
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				b.StopTimer()
+				q.pending.Init()
+				q.waitingOnDeps.Init()
+				for _, task := range backlog {
+					q.pending.PushBack(task)
+				}
+				for _, task := range released {
+					q.waitingOnDeps.PushBack(task)
+				}
+				b.StartTimer()
+				q.filterWaiting()
+			}
+			if q.pending.Len() != size.pending+size.released || q.waitingOnDeps.Len() != 0 {
+				b.Fatal("all waiting tasks must be released")
+			}
+		})
+	}
+}
+
 // BenchmarkAssignToWorker measures one scheduling attempt, including index
 // construction, on backlogs blocked by labels, reservations, or running slots.
 func BenchmarkAssignToWorker(b *testing.B) {

@@ -19,6 +19,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -779,6 +781,182 @@ func TestFifoFilterWaiting(t *testing.T) {
 				assert.Equal(t, tt.blocked, ids(q.waitingOnDeps))
 			}
 		})
+	}
+}
+
+func taskIDs(tasks *list.List) []string {
+	var ids []string
+	for element := tasks.Front(); element != nil; element = element.Next() {
+		task, _ := element.Value.(*model.Task)
+		ids = append(ids, task.ID)
+	}
+	return ids
+}
+
+func TestFifoReleaseOrder(t *testing.T) {
+	task := func(id string, created int64, deps ...string) *model.Task {
+		return &model.Task{ID: id, Name: id, Created: created, Dependencies: deps}
+	}
+	tests := []struct {
+		name    string
+		pending []*model.Task
+		waiting []*model.Task
+		ready   []string
+	}{
+		{
+			name:    "released task goes ahead of later pipelines",
+			pending: []*model.Task{task("b-lint", 200), task("b-test", 200)},
+			waiting: []*model.Task{task("a-release", 100, "a-build")},
+			ready:   []string{"a-release", "b-lint", "b-test"},
+		},
+		{
+			name:    "released task stays behind earlier pipelines",
+			pending: []*model.Task{task("a-test", 100), task("c-test", 300)},
+			waiting: []*model.Task{task("b-release", 200, "b-build")},
+			ready:   []string{"a-test", "b-release", "c-test"},
+		},
+		{
+			name:    "equal creation sorts by name",
+			pending: []*model.Task{task("m", 100)},
+			waiting: []*model.Task{task("z", 100, "done"), task("a", 100, "done")},
+			ready:   []string{"a", "m", "z"},
+		},
+		{
+			name:    "equal keys go behind those pending in release order",
+			pending: []*model.Task{{ID: "pending", Name: "deploy", Created: 100}},
+			waiting: []*model.Task{
+				{ID: "released-1", Name: "deploy", Created: 100, Dependencies: []string{"done"}},
+				{ID: "released-2", Name: "deploy", Created: 100, Dependencies: []string{"done"}},
+			},
+			ready: []string{"pending", "released-1", "released-2"},
+		},
+		{
+			name: "pending keeps its order and a released task goes before the first later task",
+			// a pipeline approved late joins the tail with its old creation time
+			pending: []*model.Task{task("new", 300), task("approved-late", 100)},
+			waiting: []*model.Task{task("released", 200, "done")},
+			ready:   []string{"released", "new", "approved-late"},
+		},
+		{
+			name:    "releases of several pipelines merge into the backlog",
+			pending: []*model.Task{task("p1", 100), task("p3", 300), task("p5", 500)},
+			waiting: []*model.Task{task("r4", 400, "done"), task("r2", 200, "done"), task("r6", 600, "done")},
+			ready:   []string{"p1", "r2", "p3", "r4", "p5", "r6"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			q := &fifo{
+				pending:       list.New(),
+				waitingOnDeps: list.New(),
+				running:       make(map[string]*entry),
+			}
+			for _, task := range tt.pending {
+				q.pending.PushBack(task)
+			}
+			for _, task := range tt.waiting {
+				q.waitingOnDeps.PushBack(task)
+			}
+			for range 2 {
+				q.filterWaiting()
+				assert.Equal(t, tt.ready, taskIDs(q.pending))
+				assert.Zero(t, q.waitingOnDeps.Len())
+			}
+		})
+	}
+}
+
+// TestFifoInsertOrdered checks the single pass of insertOrdered against
+// inserting the tasks one by one, each before the first pending task that
+// sorts after it, on random queues.
+func TestFifoInsertOrdered(t *testing.T) {
+	random := rand.New(rand.NewPCG(7, 15))
+	randomTasks := func(prefix string, n int) []*model.Task {
+		tasks := make([]*model.Task, n)
+		for i := range tasks {
+			tasks[i] = &model.Task{
+				ID:      fmt.Sprintf("%s-%d", prefix, i),
+				Name:    string(rune('a' + random.IntN(3))),
+				Created: random.Int64N(5),
+			}
+		}
+		return tasks
+	}
+	for round := range 2000 {
+		pending, inserted := randomTasks("pending", random.IntN(12)), randomTasks("inserted", random.IntN(8))
+		q := &fifo{pending: list.New()}
+		want := list.New()
+		for _, task := range pending {
+			q.pending.PushBack(task)
+			want.PushBack(task)
+		}
+		for _, task := range inserted {
+			element := want.Front()
+			for element != nil {
+				if other, _ := element.Value.(*model.Task); taskOrderLess(task, other) {
+					break
+				}
+				element = element.Next()
+			}
+			if element == nil {
+				want.PushBack(task)
+			} else {
+				want.InsertBefore(task, element)
+			}
+		}
+		q.insertOrdered(slices.Clone(inserted))
+		require.Equal(t, taskIDs(want), taskIDs(q.pending), "round %d", round)
+	}
+}
+
+// TestFifoReleasedTaskRunsBeforeLaterPipelines replays the starved release:
+// a pipeline's last stage is released after a newer pipeline was queued.
+func TestFifoReleasedTaskRunsBeforeLaterPipelines(t *testing.T) {
+	ctx, _, q := setupTestQueue(t)
+
+	build := &model.Task{ID: "a-build", Name: "build", PipelineID: 1, Created: 100}
+	release := &model.Task{
+		ID: "a-release", Name: "release", PipelineID: 1, Created: 100,
+		Dependencies: []string{"a-build"}, DepStatus: make(map[string]model.StatusValue),
+	}
+	require.NoError(t, q.PushAtOnce(ctx, []*model.Task{build, release}))
+	waitForProcess()
+	got, err := q.Poll(ctx, 1, filterFnTrue)
+	require.NoError(t, err)
+	require.Equal(t, "a-build", got.ID)
+
+	require.NoError(t, q.PushAtOnce(ctx, []*model.Task{
+		{ID: "b-test", Name: "test", PipelineID: 2, Created: 200},
+		{ID: "b-lint", Name: "lint", PipelineID: 2, Created: 200},
+	}))
+	waitForProcess()
+	require.NoError(t, q.Done(ctx, "a-build", model.StatusSuccess))
+	waitForProcess()
+
+	for _, want := range []string{"a-release", "b-test", "b-lint"} {
+		got, err := q.Poll(ctx, 2, filterFnTrue)
+		require.NoError(t, err)
+		assert.Equal(t, want, got.ID)
+	}
+}
+
+// TestFifoPushedTasksStayFIFO checks that new pipelines run in the order they
+// were queued, whatever their creation time, as before.
+func TestFifoPushedTasksStayFIFO(t *testing.T) {
+	ctx, _, q := setupTestQueue(t)
+	for _, task := range []*model.Task{
+		{ID: "second", Name: "second", Created: 200},
+		// a pipeline approved late, with its old creation time
+		{ID: "approved-late", Name: "approved-late", Created: 100},
+		{ID: "third", Name: "third", Created: 300},
+	} {
+		require.NoError(t, q.PushAtOnce(ctx, []*model.Task{task}))
+	}
+	waitForProcess()
+	for _, want := range []string{"second", "approved-late", "third"} {
+		got, err := q.Poll(ctx, 1, filterFnTrue)
+		require.NoError(t, err)
+		assert.Equal(t, want, got.ID)
 	}
 }
 

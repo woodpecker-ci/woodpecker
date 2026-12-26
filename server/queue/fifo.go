@@ -19,6 +19,7 @@ import (
 	"container/list"
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -51,6 +52,7 @@ type fifo struct {
 	pending       *list.List
 	waitingOnDeps *list.List
 	queuedIDs     map[string]struct{} // reused by filterWaiting as scratchpad to have less gc
+	released      []*model.Task       // reused by filterWaiting as scratchpad to have less gc
 	extension     time.Duration
 	paused        bool
 }
@@ -307,12 +309,14 @@ func (q *fifo) process() {
 
 // filterWaiting moves pending tasks whose dependencies are still queued or
 // running to waitingOnDeps, and waiting tasks whose dependencies have cleared
-// back to the tail of pending. Tasks that keep their state stay where they are,
-// so a steady queue is checked without moving anything.
+// back to pending. Tasks that keep their state stay where they are, so a
+// steady queue is checked without moving anything.
 //
-// The result is ordered as if all waiting tasks were appended to pending and
-// the combined list was filtered again: newly blocked tasks go in front of the
-// tasks that are still waiting, and released tasks keep their relative order.
+// Newly blocked tasks go in front of the tasks that are still waiting, in
+// their order. Released tasks do not go to the tail of pending but in order of
+// their pipeline's creation, see insertOrdered: their pipeline is already
+// running, and at the tail they would wait for every pipeline queued since,
+// again at each stage of the pipeline.
 func (q *fifo) filterWaiting() {
 	// The index of queued IDs is only built when the first task with
 	// dependencies shows up, which is before any task moves. It also holds the
@@ -355,13 +359,47 @@ func (q *fifo) filterWaiting() {
 		element = next
 	}
 
+	released := q.released[:0]
 	for element := firstWaiting; element != nil; {
 		next := element.Next()
 		if task, _ := element.Value.(*model.Task); !blocked(task) {
 			q.waitingOnDeps.Remove(element)
-			q.pending.PushBack(task)
+			released = append(released, task)
 		}
 		element = next
+	}
+	q.insertOrdered(released)
+	clear(released)
+	q.released = released[:0]
+}
+
+// insertOrdered puts each task into pending before the first pending task that
+// sorts after it (see taskOrderLess), or at the tail. Tasks that sort equal
+// keep the order they had among each other and go after those already pending.
+//
+// Pending itself is not sorted by that order: tasks keep the order they were
+// queued in, and expired tasks return to the front. But a task that sorts
+// after another never has its place before that other's, so once the tasks
+// are sorted, a single pass over pending places them all. The pass ends once
+// all are placed, and costs a tick O(pending + tasks log tasks).
+func (q *fifo) insertOrdered(tasks []*model.Task) {
+	if len(tasks) == 0 {
+		return
+	}
+	slices.SortStableFunc(tasks, taskOrderCompare)
+	element := q.pending.Front()
+	for _, task := range tasks {
+		for element != nil {
+			if pending, _ := element.Value.(*model.Task); taskOrderLess(task, pending) {
+				break
+			}
+			element = element.Next()
+		}
+		if element == nil {
+			q.pending.PushBack(task)
+		} else {
+			q.pending.InsertBefore(task, element)
+		}
 	}
 }
 
