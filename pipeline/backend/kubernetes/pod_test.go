@@ -1728,3 +1728,468 @@ func TestNodeSelectorAllowFromStep(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "sensitive-node", pod.Spec.NodeSelector["attacker-target"])
 }
+
+func TestAutomountServiceAccountToken(t *testing.T) {
+	step := &types.Step{
+		Name:  "sa-token-test",
+		Image: "alpine",
+		UUID:  "01he8bebctabr3kgk0qj36d2me-0",
+	}
+
+	// Unset: leaves PodSpec.AutomountServiceAccountToken nil so the ServiceAccount default applies.
+	pod, err := mkPod(step, &config{Namespace: "woodpecker"}, "wp-01he8bebctabr3kgk0qj36d2me-0", "linux/amd64", BackendOptions{}, taskUUID)
+	assert.NoError(t, err)
+	assert.Nil(t, pod.Spec.AutomountServiceAccountToken)
+
+	// Explicitly false: applied on the pod spec.
+	pod, err = mkPod(step, &config{Namespace: "woodpecker"}, "wp-01he8bebctabr3kgk0qj36d2me-0", "linux/amd64", BackendOptions{
+		AutomountServiceAccountToken: newBool(false),
+	}, taskUUID)
+	assert.NoError(t, err)
+	if assert.NotNil(t, pod.Spec.AutomountServiceAccountToken) {
+		assert.False(t, *pod.Spec.AutomountServiceAccountToken)
+	}
+
+	// Explicitly true: ignored so a step cannot override automountServiceAccountToken: false on the ServiceAccount.
+	pod, err = mkPod(step, &config{Namespace: "woodpecker"}, "wp-01he8bebctabr3kgk0qj36d2me-0", "linux/amd64", BackendOptions{
+		AutomountServiceAccountToken: newBool(true),
+	}, taskUUID)
+	assert.NoError(t, err)
+	assert.Nil(t, pod.Spec.AutomountServiceAccountToken)
+
+	// Also applies to service pods.
+	svcStep := &types.Step{
+		Name:  "postgres",
+		Image: "postgres:16",
+		UUID:  "01he8bebctabr3kgk0qj36d2me-1",
+		Type:  types.StepTypeService,
+	}
+	pod, err = mkPod(svcStep, &config{Namespace: "woodpecker"}, "wp-svc-postgres", "linux/amd64", BackendOptions{
+		AutomountServiceAccountToken: newBool(false),
+	}, taskUUID)
+	assert.NoError(t, err)
+	if assert.NotNil(t, pod.Spec.AutomountServiceAccountToken) {
+		assert.False(t, *pod.Spec.AutomountServiceAccountToken)
+	}
+}
+
+func TestWorkspaceMounts(t *testing.T) {
+	step := &types.Step{
+		Name:          "build",
+		Image:         "golang:1.27",
+		UUID:          "01he8bebctabr3kgk0qj36d2me-0",
+		WorkingDir:    "/woodpecker/src",
+		WorkspaceBase: "/woodpecker",
+		Environment:   make(map[string]string),
+		Volumes:       []string{"wp-ws-123:/woodpecker", "cache:/cache"},
+	}
+
+	pod, err := mkPod(step, &config{Namespace: "woodpecker"}, "wp-01he8bebctabr3kgk0qj36d2me-0", "linux/amd64", BackendOptions{
+		WorkspaceMounts: []WorkspaceMount{
+			{
+				MountPath: "/go/pkg/mod/",
+				SubPath:   ".cache/gomod/",
+				ReadOnly:  true,
+			},
+			{
+				MountPath: "/tmp/shared",
+				SubPath:   "shared/out",
+				ReadOnly:  false,
+			},
+		},
+	}, taskUUID)
+	assert.NoError(t, err)
+	// Workspace PVC must not be duplicated in spec.Volumes.
+	assert.Len(t, pod.Spec.Volumes, 2)
+	assert.Equal(t, []kube_core_v1.VolumeMount{
+		{Name: "wp-ws-123", MountPath: "/woodpecker"},
+		{Name: "cache", MountPath: "/cache"},
+		{Name: "wp-ws-123", MountPath: "/go/pkg/mod", SubPath: ".cache/gomod", ReadOnly: true},
+		{Name: "wp-ws-123", MountPath: "/tmp/shared", SubPath: "shared/out", ReadOnly: false},
+	}, pod.Spec.Containers[0].VolumeMounts)
+}
+
+func TestWorkspaceMountsOnServiceWithWorkspaceVolumeDisabled(t *testing.T) {
+	tests := []struct {
+		name          string
+		workspaceBase string
+		wsVolume      string
+	}{
+		{
+			name:          "standard workspace volume",
+			workspaceBase: "/woodpecker",
+			wsVolume:      "wp-ws-123:/woodpecker",
+		},
+		{
+			name:          "trailing slash on volume mount",
+			workspaceBase: "/woodpecker",
+			wsVolume:      "wp-ws-123:/woodpecker/",
+		},
+		{
+			name:          "repeated separators and trailing slash on workspaceBase",
+			workspaceBase: "/woodpecker/",
+			wsVolume:      "wp-ws-123://woodpecker//",
+		},
+		{
+			name:          "read-only suffix on workspace volume",
+			workspaceBase: "/woodpecker",
+			wsVolume:      "wp-ws-123:/woodpecker/:ro",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			step := &types.Step{
+				Name:          "postgres",
+				Image:         "postgres:16",
+				UUID:          "01he8bebctabr3kgk0qj36d2me-0",
+				Type:          types.StepTypeService,
+				WorkingDir:    "/woodpecker/src",
+				WorkspaceBase: tt.workspaceBase,
+				Environment:   make(map[string]string),
+				Volumes:       []string{tt.wsVolume, "cache:/cache"},
+			}
+
+			pod, err := mkPod(step, &config{Namespace: "woodpecker"}, "wp-svc-postgres", "linux/amd64", BackendOptions{
+				WorkspaceVolume: newBool(false),
+				WorkspaceMounts: []WorkspaceMount{
+					{
+						MountPath: "/docker-entrypoint-initdb.d",
+						SubPath:   "src/ci/initdb",
+						ReadOnly:  true,
+					},
+				},
+			}, taskUUID)
+			assert.NoError(t, err)
+			// Workspace PVC is still attached to spec.Volumes to back the subPath mount,
+			// while the root workspace mount is omitted from the container.
+			assert.Len(t, pod.Spec.Volumes, 2)
+			assert.Equal(t, "cache", pod.Spec.Volumes[0].Name)
+			assert.Equal(t, "wp-ws-123", pod.Spec.Volumes[1].Name)
+			assert.Equal(t, []kube_core_v1.VolumeMount{
+				{Name: "cache", MountPath: "/cache"},
+				{Name: "wp-ws-123", MountPath: "/docker-entrypoint-initdb.d", SubPath: "src/ci/initdb", ReadOnly: true},
+			}, pod.Spec.Containers[0].VolumeMounts)
+		})
+	}
+}
+
+func TestWorkspaceMountsInitContainerSkipsReadOnly(t *testing.T) {
+	step := &types.Step{
+		Name:          "readonly-workdir",
+		Image:         "alpine",
+		UUID:          "01he8bebctabr3kgk0qj36d2me-0",
+		WorkingDir:    "/ro-cache/sub",
+		WorkspaceBase: "/woodpecker",
+		Environment:   make(map[string]string),
+		Volumes:       []string{"wp-ws-123:/woodpecker"},
+	}
+
+	pod, err := mkPod(step, &config{
+		Namespace:           "woodpecker",
+		PermissionInitImage: "busybox:stable-musl",
+	}, "wp-01he8bebctabr3kgk0qj36d2me-0", "linux/amd64", BackendOptions{
+		SecurityContext: &SecurityContext{
+			RunAsNonRoot: newBool(true),
+			RunAsUser:    newInt64(1000),
+		},
+		WorkspaceMounts: []WorkspaceMount{
+			{
+				MountPath: "/ro-cache",
+				SubPath:   "cache",
+				ReadOnly:  true,
+			},
+		},
+	}, taskUUID)
+	assert.NoError(t, err)
+	assert.Nil(t, pod.Spec.InitContainers)
+}
+
+func TestWorkspaceMountsValidation(t *testing.T) {
+	baseStep := func() *types.Step {
+		return &types.Step{
+			Name:          "build",
+			Image:         "alpine",
+			UUID:          "01he8bebctabr3kgk0qj36d2me-0",
+			WorkingDir:    "/woodpecker/src",
+			WorkspaceBase: "/woodpecker",
+			Environment:   make(map[string]string),
+			Volumes:       []string{"wp-ws-123:/woodpecker", "cache:/cache"},
+		}
+	}
+
+	tests := []struct {
+		name      string
+		step      func() *types.Step
+		cfg       *config
+		opts      BackendOptions
+		errSubstr string
+	}{
+		{
+			name: "missing workspace base",
+			step: func() *types.Step {
+				s := baseStep()
+				s.WorkspaceBase = ""
+				return s
+			},
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "requires a workspace volume",
+		},
+		{
+			name: "missing workspace volume in step volumes",
+			step: func() *types.Step {
+				s := baseStep()
+				s.Volumes = []string{"cache:/cache"}
+				return s
+			},
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "requires a workspace volume",
+		},
+		{
+			name: "empty mountPath",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "mountPath must not be empty",
+		},
+		{
+			name: "relative mountPath",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "cache/go", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "must be an absolute path",
+		},
+		{
+			name: "root mountPath",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "must not be '/'",
+		},
+		{
+			name: "mountPath with dotdot",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/../etc", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "must not contain '.' or '..'",
+		},
+		{
+			name: "mountPath with dot",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/./go", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "must not contain '.' or '..'",
+		},
+		{
+			name: "mountPath with colon",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache:ro", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "mountPath with backslash",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: `/cache\go`, SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "mountPath with nul byte",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache\x00go", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "mountPath with control character",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache\ngo", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "mountPath with DEL character",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache\x7fgo", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "mountPath with shell expansion",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/$HOME", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "mountPath with backtick",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/`id`", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "mountPath with semicolon",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache;id", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "mountPath with pipe",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache|id", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "empty subPath",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: "", ReadOnly: true}},
+			},
+			errSubstr: "subPath must not be empty",
+		},
+		{
+			name: "absolute subPath",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: "/cache/go", ReadOnly: true}},
+			},
+			errSubstr: "must be a relative path",
+		},
+		{
+			name: "subPath dot",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: ".", ReadOnly: true}},
+			},
+			errSubstr: "must not contain '.' or '..'",
+		},
+		{
+			name: "subPath dotdot",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: "..", ReadOnly: true}},
+			},
+			errSubstr: "must not contain '.' or '..'",
+		},
+		{
+			name: "subPath traversal",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: "cache/../../etc", ReadOnly: true}},
+			},
+			errSubstr: "must not contain '.' or '..'",
+		},
+		{
+			name: "subPath with backslash",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: `cache\go`, ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "subPath with nul byte",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: "cache\x00go", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "subPath with control character",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: "cache\tgo", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "subPath with shell metacharacter",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache/go", SubPath: "cache/$foo", ReadOnly: true}},
+			},
+			errSubstr: "contains invalid characters",
+		},
+		{
+			name: "conflict with workspace mountPath",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/woodpecker/", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "conflicts with an existing volume mount",
+		},
+		{
+			name: "conflict with other pvc mountPath",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/cache", SubPath: "cache/go", ReadOnly: true}},
+			},
+			errSubstr: "conflicts with an existing volume mount",
+		},
+		{
+			name: "conflict with native secret file mountPath",
+			step: baseStep,
+			cfg: &config{
+				Namespace:                  "woodpecker",
+				NativeSecretsAllowFromStep: true,
+			},
+			opts: BackendOptions{
+				Secrets: []SecretRef{
+					{
+						Name:   "my-secret",
+						Key:    "token",
+						Target: SecretTarget{File: "/etc/secret/token"},
+					},
+				},
+				WorkspaceMounts: []WorkspaceMount{{MountPath: "/etc/secret/token", SubPath: "cache/token", ReadOnly: true}},
+			},
+			errSubstr: "conflicts with an existing volume mount",
+		},
+		{
+			name: "duplicate mountPath in workspaceMounts",
+			step: baseStep,
+			opts: BackendOptions{
+				WorkspaceMounts: []WorkspaceMount{
+					{MountPath: "/go/pkg/mod", SubPath: "cache/gomod", ReadOnly: true},
+					{MountPath: "/go/pkg/mod/", SubPath: "cache/other", ReadOnly: true},
+				},
+			},
+			errSubstr: "conflicts with an existing volume mount",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := tt.cfg
+			if cfg == nil {
+				cfg = &config{Namespace: "woodpecker"}
+			}
+			_, err := mkPod(tt.step(), cfg, "wp-01he8bebctabr3kgk0qj36d2me-0", "linux/amd64", tt.opts, taskUUID)
+			assert.Error(t, err)
+			assert.ErrorContains(t, err, tt.errSubstr)
+		})
+	}
+}

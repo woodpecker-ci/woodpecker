@@ -264,3 +264,149 @@ func TestMatrixSchemaWorkflowLimit(t *testing.T) {
 		})
 	}
 }
+
+func TestKubernetesWorkspaceMountsSchema(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		config  string
+		wantErr bool
+	}{
+		{
+			name: "valid workspaceMounts and automountServiceAccountToken",
+			config: `steps:
+  test:
+    image: alpine
+    commands: [echo test]
+    backend_options:
+      kubernetes:
+        automountServiceAccountToken: false
+        workspaceMounts:
+          - mountPath: /cache/go
+            subPath: cache/go
+            readOnly: true
+`,
+		},
+		{
+			name: "missing subPath",
+			config: `steps:
+  test:
+    image: alpine
+    commands: [echo test]
+    backend_options:
+      kubernetes:
+        workspaceMounts:
+          - mountPath: /cache/go
+`,
+			wantErr: true,
+		},
+		{
+			name: "empty workspaceMounts list",
+			config: `steps:
+  test:
+    image: alpine
+    commands: [echo test]
+    backend_options:
+      kubernetes:
+        workspaceMounts: []
+`,
+			wantErr: true,
+		},
+		{
+			name: "missing mountPath",
+			config: `steps:
+  test:
+    image: alpine
+    commands: [echo test]
+    backend_options:
+      kubernetes:
+        workspaceMounts:
+          - subPath: cache/go
+`,
+			wantErr: true,
+		},
+		{
+			name: "empty mountPath",
+			config: `steps:
+  test:
+    image: alpine
+    commands: [echo test]
+    backend_options:
+      kubernetes:
+        workspaceMounts:
+          - mountPath: ""
+            subPath: cache/go
+`,
+			wantErr: true,
+		},
+		{
+			name: "empty subPath",
+			config: `steps:
+  test:
+    image: alpine
+    commands: [echo test]
+    backend_options:
+      kubernetes:
+        workspaceMounts:
+          - mountPath: /cache/go
+            subPath: ""
+`,
+			wantErr: true,
+		},
+		{
+			name: "non-bool readOnly",
+			config: `steps:
+  test:
+    image: alpine
+    commands: [echo test]
+    backend_options:
+      kubernetes:
+        workspaceMounts:
+          - mountPath: /cache/go
+            subPath: cache/go
+            readOnly: "true"
+`,
+			wantErr: true,
+		},
+		{
+			name: "non-bool automountServiceAccountToken",
+			config: `steps:
+  test:
+    image: alpine
+    commands: [echo test]
+    backend_options:
+      kubernetes:
+        automountServiceAccountToken: "false"
+`,
+			wantErr: true,
+		},
+		{
+			name: "unknown property in workspaceMounts item",
+			config: `steps:
+  test:
+    image: alpine
+    commands: [echo test]
+    backend_options:
+      kubernetes:
+        workspaceMounts:
+          - mountPath: /cache/go
+            subPath: cache/go
+            extra: true
+`,
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := schema.LintString(tt.config)
+			if tt.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+}

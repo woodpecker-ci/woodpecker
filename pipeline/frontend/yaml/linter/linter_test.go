@@ -92,6 +92,34 @@ steps:
 	}, {
 		Title: "explicitly privileged container",
 		Data:  "{steps: { build: { image: plugins/docker, privileged: true, settings: { test: 'true' } } }, when: { branch: main, event: push } }",
+	}, {
+		Title: "kubernetes workspaceMounts with trusted volumes",
+		Data: `
+when:
+  event: push
+steps:
+  - name: build
+    image: golang
+    commands:
+      - go test ./...
+    backend_options:
+      kubernetes:
+        automountServiceAccountToken: false
+        workspaceMounts:
+          - mountPath: /go/pkg/mod
+            subPath: .cache/gomod
+            readOnly: true
+services:
+  - name: postgres
+    image: postgres:16
+    backend_options:
+      kubernetes:
+        workspaceVolume: false
+        workspaceMounts:
+          - mountPath: /docker-entrypoint-initdb.d
+            subPath: ci/initdb
+            readOnly: true
+`,
 	}}
 
 	for _, testd := range testdatas {
@@ -184,6 +212,30 @@ func TestLintErrors(t *testing.T) {
 		{
 			from: "steps: { build: { image: golang, volumes: [ '/opt/data:/var/lib/mysql' ] }  }",
 			want: "Insufficient trust level to use `volumes`",
+		},
+		{
+			from: "steps: { build: { image: golang, backend_options: { kubernetes: { workspaceMounts: [ { mountPath: /go/pkg/mod, subPath: .cache/gomod, readOnly: true } ] } } } }",
+			want: "Insufficient trust level to use `backend_options.kubernetes.workspaceMounts`",
+		},
+		{
+			from: "steps: { build: { image: golang, backend_options: { kubernetes: { workspacemounts: [ { mountPath: /go/pkg/mod, subPath: .cache/gomod } ] } } } }",
+			want: "Insufficient trust level to use `backend_options.kubernetes.workspaceMounts`",
+		},
+		{
+			from: "steps: { build: { image: golang, backend_options: { kubernetes: { WORKSPACEMOUNTS: [ { mountPath: /go/pkg/mod, subPath: .cache/gomod } ] } } } }",
+			want: "Insufficient trust level to use `backend_options.kubernetes.workspaceMounts`",
+		},
+		{
+			from: "steps: { build: { image: golang, backend_options: { kubernetes: { workspaceMounts: { mountPath: /go/pkg/mod, subPath: .cache/gomod } } } } }",
+			want: "Insufficient trust level to use `backend_options.kubernetes.workspaceMounts`",
+		},
+		{
+			from: "steps: { build: { image: golang } }\nservices: { db: { image: postgres, backend_options: { kubernetes: { workspaceMounts: [ { mountPath: /init, subPath: ci/init, readOnly: true } ] } } } }",
+			want: "Insufficient trust level to use `backend_options.kubernetes.workspaceMounts`",
+		},
+		{
+			from: "clone: { git: { image: woodpeckerci/plugin-git, backend_options: { kubernetes: { workspaceMounts: [ { mountPath: /tmp/cache, subPath: cache } ] } } } }\nsteps: { build: { image: golang } }",
+			want: "Insufficient trust level to use `backend_options.kubernetes.workspaceMounts`",
 		},
 		{
 			from: "steps: { build: { image: golang, network_mode: 'container:name' }  }",
@@ -401,4 +453,113 @@ func TestLintWorkflowDependenciesDuplicateNames(t *testing.T) {
 		got = append(got, errors.GetLinterData(lerr).File+": "+lerr.Message)
 	}
 	assert.Contains(t, got, "a: Workflow dependency cycle: a -> build -> a")
+}
+
+func TestLintWorkspaceMountsTrust(t *testing.T) {
+	t.Run("untrusted allows automountServiceAccountToken without workspaceMounts", func(t *testing.T) {
+		data := "when: { event: push }\nsteps: { build: { image: golang, backend_options: { kubernetes: { automountServiceAccountToken: false } } } }\n"
+		conf, err := yaml.ParseString(data)
+		require.NoError(t, err)
+		require.NoError(t, linter.New().Lint([]*linter.WorkflowConfig{{
+			File:      "automount-only",
+			RawConfig: data,
+			Workflow:  conf,
+		}}))
+	})
+
+	t.Run("untrusted does not raise trust error for empty or null workspaceMounts", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			data string
+		}{
+			{
+				name: "empty list",
+				data: "when: { event: push }\nsteps: { build: { image: golang, backend_options: { kubernetes: { workspaceMounts: [] } } } }\n",
+			},
+			{
+				name: "null value",
+				data: "when: { event: push }\nsteps: { build: { image: golang, backend_options: { kubernetes: { workspaceMounts: null } } } }\n",
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				conf, err := yaml.ParseString(tc.data)
+				require.NoError(t, err)
+				lerr := linter.New().Lint([]*linter.WorkflowConfig{{
+					File:      tc.name,
+					RawConfig: tc.data,
+					Workflow:  conf,
+				}})
+				for _, pe := range errors.GetPipelineErrors(lerr) {
+					assert.True(t, pe.IsWarning, "expected only non-blocking schema warning, got blocking error: %v", pe)
+					assert.NotContains(t, pe.Message, "Insufficient trust level")
+				}
+			})
+		}
+	})
+
+	t.Run("trusted volumes only allows workspaceMounts", func(t *testing.T) {
+		data := `
+when:
+  event: push
+clone:
+  - name: git
+    image: woodpeckerci/plugin-git
+    backend_options:
+      kubernetes:
+        workspaceMounts:
+          - mountPath: /tmp/cache
+            subPath: .cache/git
+steps:
+  - name: build
+    image: golang
+    commands:
+      - go test ./...
+    backend_options:
+      kubernetes:
+        workspaceMounts:
+          - mountPath: /go/pkg/mod
+            subPath: .cache/gomod
+            readOnly: true
+services:
+  - name: postgres
+    image: postgres:16
+    backend_options:
+      kubernetes:
+        workspaceVolume: false
+        workspaceMounts:
+          - mountPath: /docker-entrypoint-initdb.d
+            subPath: ci/initdb
+            readOnly: true
+`
+		conf, err := yaml.ParseString(data)
+		require.NoError(t, err)
+		require.NoError(t, linter.New(linter.WithTrusted(linter.TrustedConfiguration{
+			Volumes: true,
+		})).Lint([]*linter.WorkflowConfig{{
+			File:      "volumes-only",
+			RawConfig: data,
+			Workflow:  conf,
+		}}))
+	})
+
+	t.Run("untrusted rejects map[any]any kubernetes backend options", func(t *testing.T) {
+		data := "when: { event: push }\nsteps: { build: { image: golang } }\n"
+		conf, err := yaml.ParseString(data)
+		require.NoError(t, err)
+		conf.Steps.ContainerList[0].BackendOptions = map[string]any{
+			"kubernetes": map[any]any{
+				"workspaceMounts": []any{
+					map[string]any{"mountPath": "/go/pkg/mod", "subPath": ".cache/gomod"},
+				},
+			},
+		}
+
+		lerr := linter.New().Lint([]*linter.WorkflowConfig{{
+			File:      "map-any-any",
+			RawConfig: data,
+			Workflow:  conf,
+		}})
+		require.Error(t, lerr)
+		assert.Contains(t, lerr.Error(), "Insufficient trust level to use `backend_options.kubernetes.workspaceMounts`")
+	})
 }
