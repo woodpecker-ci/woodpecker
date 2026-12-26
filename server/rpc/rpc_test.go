@@ -636,6 +636,65 @@ func TestRPCInit(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
+	t.Run("re-dispatched workflow drops the logs of the previous attempt", func(t *testing.T) {
+		mockStore := store_mocks.NewMockStore(t)
+		agent := defaultAgent()
+		repo := defaultRepo()
+		pipeline := defaultPipeline(model.StatusRunning)
+		workflow := defaultWorkflow(model.StatusRunning) // lease of the first agent expired
+		step := defaultStep(model.StatusRunning)
+
+		mockStore.On("WorkflowLoad", int64(30)).Return(workflow, nil)
+		mockStore.On("AgentFind", int64(1)).Return(agent, nil)
+		mockStore.On("GetPipeline", int64(20)).Return(pipeline, nil)
+		mockStore.On("GetRepo", int64(10)).Return(repo, nil)
+		mockStore.On("StepListFromWorkflowFind", workflow).Return([]*model.Step{step}, nil)
+		mockStore.On("GetUser", mock.Anything).Return(nil, errors.New("user not found"))
+		mockStore.On("WorkflowUpdate", mock.Anything).Return(nil)
+		mockStore.On("WorkflowGetTree", mock.Anything).Return([]*model.Workflow{workflow}, nil)
+		mockStore.On("AgentUpdate", mock.Anything).Return(nil)
+
+		mockLogStore := log_mocks.NewMockService(t)
+		mockLogStore.EXPECT().LogDelete(mock.Anything, step).Return(nil).Once()
+		origLogStore := server.Config.Services.LogStore
+		server.Config.Services.LogStore = mockLogStore
+		t.Cleanup(func() { server.Config.Services.LogStore = origLogStore })
+
+		rpcInst := newTestRPC(t, mockStore, nil)
+		ctx := context.WithValue(t.Context(), agentIDKey, int64(1))
+
+		err := rpcInst.Init(ctx, "30", rpc.WorkflowState{Started: 100})
+		assert.NoError(t, err)
+	})
+
+	t.Run("re-dispatched workflow is not initialized if old logs cannot be deleted", func(t *testing.T) {
+		mockStore := store_mocks.NewMockStore(t)
+		agent := defaultAgent()
+		repo := defaultRepo()
+		pipeline := defaultPipeline(model.StatusRunning)
+		workflow := defaultWorkflow(model.StatusRunning)
+		step := defaultStep(model.StatusRunning)
+
+		mockStore.On("WorkflowLoad", int64(30)).Return(workflow, nil)
+		mockStore.On("AgentFind", int64(1)).Return(agent, nil)
+		mockStore.On("GetPipeline", int64(20)).Return(pipeline, nil)
+		mockStore.On("GetRepo", int64(10)).Return(repo, nil)
+		mockStore.On("StepListFromWorkflowFind", workflow).Return([]*model.Step{step}, nil)
+
+		deleteErr := errors.New("delete failed")
+		mockLogStore := log_mocks.NewMockService(t)
+		mockLogStore.EXPECT().LogDelete(mock.Anything, step).Return(deleteErr).Once()
+		origLogStore := server.Config.Services.LogStore
+		server.Config.Services.LogStore = mockLogStore
+		t.Cleanup(func() { server.Config.Services.LogStore = origLogStore })
+
+		rpcInst := newTestRPC(t, mockStore, nil)
+		ctx := context.WithValue(t.Context(), agentIDKey, int64(1))
+
+		err := rpcInst.Init(ctx, "30", rpc.WorkflowState{Started: 100})
+		assert.ErrorIs(t, err, deleteErr)
+	})
+
 	t.Run("reject workflow already finished", func(t *testing.T) {
 		mockStore := store_mocks.NewMockStore(t)
 		agent := defaultAgent()
