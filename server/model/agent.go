@@ -45,6 +45,8 @@ type Agent struct {
 	OrgID int64 `json:"org_id" xorm:"INDEX 'org_id'"`
 	// Server side enforced agent filters
 	Filters map[string]string `json:"filters" xorm:"'filters' json"`
+	// Random ID of the agent process that registered last, older processes with the same agent ID are rejected
+	InstanceID string `json:"-" xorm:"VARCHAR(64) 'instance_id'"`
 } //	@name	Agent
 
 const (

@@ -26,4 +26,6 @@ var (
 	ErrAgentIllegalWorkflowAgentID = errors.New("agent is not allowed to interact with workflow where it's id is not already locked")
 
 	ErrAgentImpossibleWorkflowState = errors.New("agent reported an impossible workflow state, the agent is probably outdated and speaks an incompatible protocol")
+
+	ErrAgentInstanceReplaced = errors.New("another agent process registered later with the same agent ID, this one is not allowed to take work anymore. Give each agent its own agent config file or token")
 )
