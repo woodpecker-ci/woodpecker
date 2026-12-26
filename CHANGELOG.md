@@ -49,6 +49,7 @@
 
 ### 📚 Documentation
 
+- Update pnpm to v12.31.0 [[#7807](https://github.com/woodpecker-ci/woodpecker/pull/7807)]
 - Update docs npm deps non-major [[#7804](https://github.com/woodpecker-ci/woodpecker/pull/7804)]
 - Add FileFerry to the Woodpecker plugin index [[#7799](https://github.com/woodpecker-ci/woodpecker/pull/7799)]
 - docs: fix two typos [[#7778](https://github.com/woodpecker-ci/woodpecker/pull/7778)]
