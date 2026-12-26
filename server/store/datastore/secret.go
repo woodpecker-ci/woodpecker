@@ -55,6 +55,11 @@ func (s storage) SecretUpdate(secret *model.Secret) error {
 	})
 }
 
+func (s storage) SecretSwapValue(secret *model.Secret, oldValue, oldKeyID string) (bool, error) {
+	return s.swap(secret, builder.Eq{"id": secret.ID, "value": oldValue, "encryption_key_id": oldKeyID},
+		"value", "encryption_key_id")
+}
+
 func (s storage) SecretDelete(secret *model.Secret) error {
 	return retryWrite(func() error {
 		return wrapDelete(s.engine.ID(secret.ID).Delete(new(model.Secret)))

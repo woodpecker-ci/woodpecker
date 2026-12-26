@@ -15,6 +15,7 @@
 package encryption
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -25,7 +26,57 @@ import (
 	"github.com/tink-crypto/tink-go/v2/aead"
 	insecure_clear_text_keyset "github.com/tink-crypto/tink-go/v2/insecurecleartextkeyset"
 	"github.com/tink-crypto/tink-go/v2/keyset"
+	"github.com/tink-crypto/tink-go/v2/tink"
+	"github.com/urfave/cli/v3"
 )
+
+func loadKeyWith(t *testing.T, args ...string) (tink.AEAD, string, error) {
+	t.Helper()
+	var (
+		key   tink.AEAD
+		keyID string
+		err   error
+	)
+	cmd := &cli.Command{
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: rawKeyFlag},
+			&cli.StringFlag{Name: tinkKeysetFlag},
+		},
+		Action: func(_ context.Context, c *cli.Command) error {
+			key, keyID, err = loadKey(c)
+			return nil
+		},
+	}
+	require.NoError(t, cmd.Run(t.Context(), append([]string{"woodpecker-server"}, args...)))
+	return key, keyID, err
+}
+
+func TestLoadKey(t *testing.T) {
+	t.Run("no key configured", func(t *testing.T) {
+		key, _, err := loadKeyWith(t)
+		require.NoError(t, err)
+		assert.Nil(t, key)
+
+		// a blank WOODPECKER_ENCRYPTION_KEY is trimmed to an empty value
+		key, _, err = loadKeyWith(t, "--encryption-raw-key", "")
+		require.NoError(t, err)
+		assert.Nil(t, key)
+	})
+
+	t.Run("raw key and keyset at once", func(t *testing.T) {
+		_, _, err := loadKeyWith(t, "--encryption-raw-key", "key", "--encryption-tink-keyset", "keyset.json")
+		assert.Error(t, err)
+	})
+
+	t.Run("raw key", func(t *testing.T) {
+		key, id, err := loadKeyWith(t, "--encryption-raw-key", "key")
+		require.NoError(t, err)
+		require.NotNil(t, key)
+		_, wantID, err := rawAESKey("key")
+		require.NoError(t, err)
+		assert.Equal(t, wantID, id)
+	})
+}
 
 func TestRawAESKey(t *testing.T) {
 	t.Run("known vector", func(t *testing.T) {
