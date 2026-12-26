@@ -50,10 +50,8 @@ async function sendToken(abort = false) {
     throw new Error('Unexpected: port not found');
   }
 
-  // older CLIs only send the port
-  // TODO: remove fallback on next majour
-  const ip = (route.query.ip as string | undefined) ?? 'localhost';
-  if (ip !== 'localhost' && !loopbackIPs.includes(ip)) {
+  const ip = (route.query.ip as string | undefined) ?? '';
+  if (!loopbackIPs.includes(ip)) {
     throw new Error('Unexpected: ip is not a loopback address');
   }
 
