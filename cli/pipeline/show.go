@@ -30,7 +30,7 @@ var pipelineShowCmd = &cli.Command{
 	Usage:     "show pipeline information",
 	ArgsUsage: "<repo-id|repo-full-name> [pipeline]",
 	Action:    pipelineShow,
-	Flags:     common.OutputFlags("table"),
+	Flags:     []cli.Flag{common.OutputFlag("table"), common.NoHeadersFlag()},
 }
 
 func pipelineShow(ctx context.Context, c *cli.Command) error {
