@@ -277,6 +277,7 @@ type (
 		Branch    string            `json:"branch"`
 		Variables map[string]string `json:"variables"`
 		Workflow  string            `json:"workflow,omitempty"` // only run this workflow and its hard dependencies
+		Message   string            `json:"message,omitempty"`
 	}
 
 	// Agent is the JSON data for an agent.
