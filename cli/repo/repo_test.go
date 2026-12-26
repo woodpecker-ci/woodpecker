@@ -86,7 +86,7 @@ func TestRepoOutput(t *testing.T) {
 			command := &cli.Command{
 				Writer: io.Discard,
 				Name:   "output",
-				Flags:  common.OutputFlags("table"),
+				Flags:  []cli.Flag{common.OutputFlag("table"), common.NoHeadersFlag()},
 				Action: func(_ context.Context, c *cli.Command) error {
 					var buf bytes.Buffer
 					err := repoOutput(c, repos, &buf)
