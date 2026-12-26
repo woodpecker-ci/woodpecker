@@ -720,3 +720,21 @@ Determines if steps can reference existing Kubernetes secrets with the `secrets`
 - Default: `20`
 
 Seconds Woodpecker waits for pods to stop gracefully before it kills them.
+
+---
+
+### BACKEND_K8S_QPS
+
+- Name: `WOODPECKER_BACKEND_K8S_QPS`
+- Default: `0` (uses `client-go` default of `5`)
+
+Maximum queries per second the Kubernetes client sends to the API server. Increase this together with `WOODPECKER_BACKEND_K8S_BURST` when an agent runs several concurrent multi-step workflows and hits client-side throttling. Must be finite and non-negative (negative values are rejected; disabling client-side throttling is not supported). When set without `WOODPECKER_BACKEND_K8S_BURST`, the `client-go` default burst of `10` is applied.
+
+---
+
+### BACKEND_K8S_BURST
+
+- Name: `WOODPECKER_BACKEND_K8S_BURST`
+- Default: `0` (uses `client-go` default of `10`)
+
+Maximum burst of requests the Kubernetes client can send to the API server before client-side throttling applies. Must be non-negative (negative values are rejected).
