@@ -75,6 +75,7 @@
 
 ### 📦️ Dependency
 
+- Update pnpm to v12.31.0 [[#7808](https://github.com/woodpecker-ci/woodpecker/pull/7808)]
 - Update web npm deps non-major [[#7803](https://github.com/woodpecker-ci/woodpecker/pull/7803)]
 - Update golang-packages [[#7802](https://github.com/woodpecker-ci/woodpecker/pull/7802)]
 - Update golang-packages [[#7798](https://github.com/woodpecker-ci/woodpecker/pull/7798)]
