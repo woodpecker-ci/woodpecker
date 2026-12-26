@@ -1,5 +1,17 @@
 # Getting started
 
+## Ways to contribute
+
+You can help Woodpecker in several ways:
+
+- Report a reproducible bug or request a feature through the [issue templates](https://github.com/woodpecker-ci/woodpecker/issues/new/choose). Search existing issues first and include the Woodpecker version, reproduction steps, and relevant logs.
+- Pick up a [good first issue](https://github.com/woodpecker-ci/woodpecker/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22) or a [help wanted issue](https://github.com/woodpecker-ci/woodpecker/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22). Comment on the issue if you need implementation guidance.
+- Improve the documentation by following the [documentation guide](./04-docs.md).
+- Translate the web UI through [Weblate](./08-translations.md). Do not open pull requests for translations in other languages.
+- Test changes, review pull requests, and help other users reproduce problems.
+
+For a larger change, discuss the approach in its issue before starting. Keep pull requests focused on one concern, include tests where applicable, and run the relevant checks described below.
+
 ## Nix development shell
 
 If you use [Nix](https://nixos.org/), you can skip the install steps below. The repository contains a `flake.nix` that does it all for you:
