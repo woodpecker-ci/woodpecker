@@ -419,6 +419,11 @@
       "name": "WhatsApp Notify",
       "docs": "https://raw.githubusercontent.com/arabybot/ci-whatsapp/main/docs.md",
       "verified": false
+    },
+    {
+      "name": "UniRate Exchange Rates",
+      "docs": "https://raw.githubusercontent.com/UniRate-API/woodpecker-unirate/main/docs.md",
+      "verified": false
     }
   ]
 }
