@@ -1,9 +1,9 @@
 import { shallowMount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nextTick, watch } from 'vue';
 import type { Ref } from 'vue';
 
-import { usePagination } from './usePaginate';
+import { usePaginate, usePagination } from './usePaginate';
 
 async function waitForState<T>(ref: Ref<T>, expected: T): Promise<void> {
   await new Promise<void>((resolve) => {
@@ -34,6 +34,31 @@ export const mountComposition = (cb: () => void) => {
 };
 
 describe('usePaginate', () => {
+  const branches = (from: number, count: number) => Array.from({ length: count }, (_, i) => `branch-${from + i}`);
+
+  it('should load the pages after a page that is not full', async () => {
+    const pages = [branches(0, 50), branches(50, 49), branches(99, 20)];
+
+    const result = await usePaginate(async (page) => pages[page - 1] ?? []);
+
+    expect(result).toStrictEqual(branches(0, 119));
+  });
+
+  it('should stop if every page returns the same items', async () => {
+    const getSingle = vi.fn(async () => branches(0, 50));
+
+    const result = await usePaginate(getSingle);
+
+    expect(result).toStrictEqual(branches(0, 50));
+    expect(getSingle).toHaveBeenCalledTimes(2);
+  });
+
+  it('should return an empty list if there are no items', async () => {
+    expect(await usePaginate(async () => [])).toStrictEqual([]);
+  });
+});
+
+describe('usePagination', () => {
   const repoSecrets = [
     [{ name: 'repo1' }, { name: 'repo2' }, { name: 'repo3' }],
     [{ name: 'repo4' }, { name: 'repo5' }, { name: 'repo6' }],

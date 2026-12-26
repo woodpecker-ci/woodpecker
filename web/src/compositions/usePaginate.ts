@@ -4,18 +4,23 @@ import type { Ref, UnwrapRef } from 'vue';
 
 const defaultPageSize = 50;
 
-// usePaginate loads all pages
-export async function usePaginate<T>(
-  getSingle: (page: number) => Promise<T[]>,
-  pageSize: number = defaultPageSize,
-): Promise<T[]> {
+// usePaginate loads all pages until an empty one. A page with fewer items than
+// requested is not the last one: Forgejo and Gitea skip branches that are missing
+// in git without filling up the page.
+export async function usePaginate<T>(getSingle: (page: number) => Promise<T[]>): Promise<T[]> {
   let hasMore = true;
   let page = 1;
+  let previousRes = '';
   const result: T[] = [];
   while (hasMore) {
     const singleRes = await getSingle(page);
-    result.push(...singleRes);
-    hasMore = singleRes.length >= pageSize;
+    const currentRes = JSON.stringify(singleRes);
+    // a repeated answer means that the forge ignores the page parameter
+    hasMore = singleRes.length > 0 && currentRes !== previousRes;
+    if (hasMore) {
+      result.push(...singleRes);
+    }
+    previousRes = currentRes;
     page += 1;
   }
   return result;
