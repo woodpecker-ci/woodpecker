@@ -48,6 +48,7 @@
 
 ### 📚 Documentation
 
+- Update docs npm deps non-major [[#7804](https://github.com/woodpecker-ci/woodpecker/pull/7804)]
 - Add FileFerry to the Woodpecker plugin index [[#7799](https://github.com/woodpecker-ci/woodpecker/pull/7799)]
 - docs: fix two typos [[#7778](https://github.com/woodpecker-ci/woodpecker/pull/7778)]
 - Update dependency @vue/compiler-sfc to v3.5.48 [[#7769](https://github.com/woodpecker-ci/woodpecker/pull/7769)]
