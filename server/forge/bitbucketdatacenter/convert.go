@@ -165,8 +165,8 @@ func authorLabel(name string) string {
 
 	const maxNameLength = 40
 
-	if len(name) > maxNameLength {
-		result = name[0:37] + "..."
+	if runes := []rune(name); len(runes) > maxNameLength {
+		result = string(runes[:maxNameLength-3]) + "..."
 	} else {
 		result = name
 	}
