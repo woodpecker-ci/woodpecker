@@ -37,7 +37,7 @@ func FuzzParseHooks(f *testing.F) {
 	}
 
 	f.Fuzz(func(_ *testing.T, data []byte) {
-		_, _, _ = parsePushHook(data)
+		_, _, _, _ = parsePushHook(data)
 		_, _, _ = parseCreatedHook(data)
 		_, _, _ = parsePullRequestHook(data)
 		_, _, _ = parseReleaseHook(data)
