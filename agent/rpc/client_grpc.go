@@ -50,12 +50,17 @@ const (
 	// Maximum amount of time between sending consecutive batched log messages.
 	// Controls the delay between the CI job generating a log record, and web users receiving it.
 	maxLogFlushPeriod time.Duration = time.Second
+
+	// Maximum amount of time Done waits for the queued logs to be sent.
+	logFlushTimeout time.Duration = 10 * time.Second
 )
 
 type client struct {
 	client proto.WoodpeckerClient
 	conn   *grpc.ClientConn
 	logs   chan *proto.LogEntry
+	// flushLogsReq asks processLogs to send all queued logs, it closes the received channel when done.
+	flushLogsReq chan chan struct{}
 	// connectionRetryTimeout is how long an RPC may keep failing before it gives up.
 	// Zero means infinite.
 	connectionRetryTimeout time.Duration
@@ -65,6 +70,7 @@ type client struct {
 }
 
 // NewGrpcClient returns a new grpc Client.
+// It sends logs until ctx is done, so ctx has to outlive all workflows.
 func NewGrpcClient(ctx context.Context, conn *grpc.ClientConn, opts ...ClientOption) rpc.Peer {
 	client := new(client)
 	client.client = proto.NewWoodpeckerClient(conn)
@@ -76,6 +82,7 @@ func NewGrpcClient(ctx context.Context, conn *grpc.ClientConn, opts ...ClientOpt
 	}
 
 	client.logs = make(chan *proto.LogEntry, client.logEntryBufferSize) // max memory use: buffer count * 1 MiB
+	client.flushLogsReq = make(chan chan struct{})
 
 	go client.processLogs(ctx)
 	return client
@@ -344,6 +351,9 @@ func (c *client) Init(ctx context.Context, workflowID string, state rpc.Workflow
 
 // Done let agent signal to server the workflow has stopped.
 func (c *client) Done(ctx context.Context, workflowID string, state rpc.WorkflowState) error {
+	// In single-workflow mode the agent exits right after Done, so queued logs would be lost.
+	c.flushLogs(ctx)
+
 	req := &proto.DoneRequest{
 		Id: workflowID,
 		State: &proto.WorkflowState{
@@ -438,6 +448,15 @@ func (c *client) processLogs(ctx context.Context) {
 		bytes = 0
 	}
 
+	add := func(entry *proto.LogEntry) {
+		entries = append(entries, entry)
+		bytes += grpc_proto.Size(entry)
+
+		if bytes >= maxLogBatchSize {
+			send()
+		}
+	}
+
 	// Ensure periodic flush even during continuous log output
 	ticker := time.NewTicker(maxLogFlushPeriod)
 	defer ticker.Stop()
@@ -446,6 +465,13 @@ func (c *client) processLogs(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case flushed := <-c.flushLogsReq:
+			// Only take what is queued now, other workflows can add new logs all the time.
+			for range len(c.logs) {
+				add(<-c.logs)
+			}
+			send()
+			close(flushed)
 		case entry, ok := <-c.logs:
 			if !ok {
 				log.Info().Msg("log drain: channel closed")
@@ -453,16 +479,34 @@ func (c *client) processLogs(ctx context.Context) {
 				return
 			}
 
-			entries = append(entries, entry)
-			bytes += grpc_proto.Size(entry)
-
-			if bytes >= maxLogBatchSize {
-				send()
-			}
+			add(entry)
 
 		case <-ticker.C:
 			send()
 		}
+	}
+}
+
+// flushLogs waits until all queued logs are sent, but not longer than logFlushTimeout.
+func (c *client) flushLogs(ctx context.Context) {
+	timeout := logFlushTimeout
+	if deadline, ok := ctx.Deadline(); ok {
+		// Leave the caller time to report the workflow as done.
+		timeout = min(timeout, time.Until(deadline)/2) //nolint:mnd
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	flushed := make(chan struct{})
+	select {
+	case c.flushLogsReq <- flushed:
+	case <-ctx.Done():
+	}
+
+	select {
+	case <-flushed:
+	case <-ctx.Done():
+		log.Warn().Msg("log drain: could not flush in time, queued logs may be lost")
 	}
 }
 
