@@ -100,6 +100,9 @@ export interface Pipeline {
 
   // Only this workflow and its hard dependencies were run (manual pipelines).
   selected_workflow?: string;
+
+  // Additional variables the pipeline was started with (manual pipelines).
+  variables?: Record<string, string>;
 }
 
 export type PipelineStatus =
