@@ -40,7 +40,8 @@ func (c *Map) Match(params map[string]string) bool {
 		var matches int
 
 		for key, val := range c.Exclude {
-			if ok, _ := doublestar.Match(val, params[key]); ok {
+			value, exists := params[key]
+			if ok, _ := doublestar.Match(val, value); exists && ok {
 				matches++
 			}
 		}
@@ -49,7 +50,8 @@ func (c *Map) Match(params map[string]string) bool {
 		}
 	}
 	for key, val := range c.Include {
-		if ok, _ := doublestar.Match(val, params[key]); !ok {
+		value, exists := params[key]
+		if ok, _ := doublestar.Match(val, value); !exists || !ok {
 			return false
 		}
 	}
