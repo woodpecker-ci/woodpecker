@@ -31,10 +31,11 @@ func TestQueuePipelineConcurrency(t *testing.T) {
 	activePipeline := &model.Pipeline{ID: 42}
 
 	tests := []struct {
-		name          string
-		item          *builder.Item
-		expectedLimit int
-		expectedGroup string
+		name             string
+		item             *builder.Item
+		expectedLimit    int
+		expectedGroup    string
+		expectedPerAgent int
 	}{
 		{
 			name: "no limit leaves concurrency unset",
@@ -45,20 +46,33 @@ func TestQueuePipelineConcurrency(t *testing.T) {
 			expectedGroup: "",
 		},
 		{
+			name: "per-agent limit defaults to the workflow name",
+			item: &builder.Item{
+				Workflow:            &builder.Workflow{ID: 4, Name: "build"},
+				ConcurrencyLimit:    -1,
+				ConcurrencyPerAgent: 2,
+			},
+			expectedGroup:    "7/build/",
+			expectedPerAgent: 2,
+		},
+		{
 			name: "explicit group is scoped to the repo",
 			item: &builder.Item{
-				Workflow:         &builder.Workflow{ID: 2, Name: "build"},
-				ConcurrencyLimit: 2,
-				ConcurrencyGroup: "deploy",
+				Workflow:            &builder.Workflow{ID: 2, Name: "build"},
+				ConcurrencyLimit:    2,
+				ConcurrencyPerAgent: 1,
+				ConcurrencyGroup:    "deploy",
 			},
-			expectedLimit: 2,
-			expectedGroup: "7//deploy",
+			expectedLimit:    2,
+			expectedPerAgent: 1,
+			expectedGroup:    "7//deploy",
 		},
 		{
 			name: "empty group defaults to the workflow name",
 			item: &builder.Item{
-				Workflow:         &builder.Workflow{ID: 3, Name: "test"},
-				ConcurrencyLimit: 1,
+				Workflow:            &builder.Workflow{ID: 3, Name: "test"},
+				ConcurrencyLimit:    1,
+				ConcurrencyPerAgent: -1,
 			},
 			expectedLimit: 1,
 			expectedGroup: "7/test/",
@@ -73,6 +87,7 @@ func TestQueuePipelineConcurrency(t *testing.T) {
 
 			task := tasks[0]
 			assert.Equal(t, tt.expectedLimit, task.ConcurrencyLimit)
+			assert.Equal(t, tt.expectedPerAgent, task.ConcurrencyPerAgent)
 			assert.Equal(t, tt.expectedGroup, task.ConcurrencyGroup)
 		})
 	}

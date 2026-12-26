@@ -6052,6 +6052,10 @@ const docTemplate = `{
                     "description": "ConcurrencyLimit is the maximum number of tasks sharing the same\nConcurrencyGroup that may run at once. A value \u003c= 0 means unlimited.",
                     "type": "integer"
                 },
+                "concurrency_per_agent": {
+                    "description": "ConcurrencyPerAgent limits tasks sharing the same ConcurrencyGroup\non one agent. A value \u003c= 0 means unlimited.",
+                    "type": "integer"
+                },
                 "created": {
                     "description": "Created is the unix timestamp the task's pipeline was created at. It\ndefines the queue ordering across pipelines.",
                     "type": "integer"
@@ -6580,6 +6584,10 @@ const docTemplate = `{
                 },
                 "concurrency_limit": {
                     "description": "ConcurrencyLimit is the maximum number of tasks sharing the same\nConcurrencyGroup that may run at once. A value \u003c= 0 means unlimited.",
+                    "type": "integer"
+                },
+                "concurrency_per_agent": {
+                    "description": "ConcurrencyPerAgent limits tasks sharing the same ConcurrencyGroup\non one agent. A value \u003c= 0 means unlimited.",
                     "type": "integer"
                 },
                 "created": {

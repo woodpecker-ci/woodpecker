@@ -63,10 +63,12 @@ func TestParse(t *testing.T) {
     image: alpine
 concurrency:
   limit: 2
+  per_agent: 1
   group: deploy
 `)
 		assert.NoError(t, err)
 		assert.Equal(t, 2, out.Concurrency.Limit)
+		assert.Equal(t, 1, out.Concurrency.PerAgent)
 		assert.Equal(t, "deploy", out.Concurrency.Group)
 	})
 

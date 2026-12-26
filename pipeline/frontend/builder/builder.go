@@ -197,12 +197,13 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 	}
 
 	item = &Item{
-		Workflow:         workflow,
-		Config:           ir,
-		Labels:           parsed.Labels,
-		DependsOn:        parsed.DependsOn,
-		ConcurrencyLimit: parsed.Concurrency.Limit,
-		ConcurrencyGroup: parsed.Concurrency.Group,
+		Workflow:            workflow,
+		Config:              ir,
+		Labels:              parsed.Labels,
+		DependsOn:           parsed.DependsOn,
+		ConcurrencyLimit:    parsed.Concurrency.Limit,
+		ConcurrencyPerAgent: parsed.Concurrency.PerAgent,
+		ConcurrencyGroup:    parsed.Concurrency.Group,
 		// TODO: remove in next major.
 		RunsOn: parsed.RunsOn, //nolint:staticcheck
 	}

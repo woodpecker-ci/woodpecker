@@ -43,7 +43,7 @@
       "$ref": "#/definitions/depends_on_list"
     },
     "concurrency": {
-      "description": "Limit how many instances of this workflow may run at the same time. Read more: https://woodpecker-ci.org/docs/usage/workflows#concurrency",
+      "description": "Limit how many instances of this workflow may run at the same time across all agents or on each agent. Read more: https://woodpecker-ci.org/docs/usage/workflows#concurrency",
       "$ref": "#/definitions/concurrency"
     },
     "runs_on": {
@@ -109,7 +109,7 @@
       ]
     },
     "concurrency": {
-      "description": "Limit how many instances of this workflow may run at the same time. Provide an integer for the limit, or an object to also set a custom group.",
+      "description": "Limit how many instances of this workflow may run at the same time. Provide an integer for a fleet-wide limit, or an object with a fleet-wide limit, a per-agent limit or both and an optional group.",
       "oneOf": [
         {
           "type": "integer",
@@ -118,12 +118,17 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["limit"],
+          "anyOf": [{ "required": ["limit"] }, { "required": ["per_agent"] }],
           "properties": {
             "limit": {
               "type": "integer",
               "minimum": 1,
               "description": "Maximum number of workflows sharing the same group that run at once."
+            },
+            "per_agent": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Maximum number of workflows sharing the same group that run at once on each agent."
             },
             "group": {
               "type": "string",

@@ -55,8 +55,9 @@ func pipelineTasks(repo *model.Repo, org *model.Org, activePipeline *model.Pipel
 		task.DepStatus = make(map[string]model.StatusValue)
 
 		// Set up the concurrency limit if the workflow opted in.
-		if item.ConcurrencyLimit > 0 {
-			task.ConcurrencyLimit = item.ConcurrencyLimit
+		if item.ConcurrencyLimit > 0 || item.ConcurrencyPerAgent > 0 {
+			task.ConcurrencyLimit = max(0, item.ConcurrencyLimit)
+			task.ConcurrencyPerAgent = max(0, item.ConcurrencyPerAgent)
 
 			// If no group assigned, each workflow is it's own unique group,
 			// else we use defined group unique per repo.

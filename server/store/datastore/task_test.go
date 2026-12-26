@@ -28,16 +28,18 @@ func TestTaskList(t *testing.T) {
 	defer closer()
 
 	assert.NoError(t, store.TaskInsert(&model.Task{
-		ID:        "some_random_id",
-		Data:      []byte("foo"),
-		Labels:    map[string]string{"foo": "bar"},
-		DepStatus: map[string]model.StatusValue{"test": "dep"},
+		ID:                  "some_random_id",
+		ConcurrencyPerAgent: 2,
+		Data:                []byte("foo"),
+		Labels:              map[string]string{"foo": "bar"},
+		DepStatus:           map[string]model.StatusValue{"test": "dep"},
 	}))
 
 	list, err := store.TaskList()
 	assert.NoError(t, err)
 	assert.Len(t, list, 1, "Expected one task in list")
 	assert.Equal(t, "some_random_id", list[0].ID)
+	assert.Equal(t, 2, list[0].ConcurrencyPerAgent)
 	assert.Equal(t, "foo", string(list[0].Data))
 	assert.EqualValues(t, map[string]model.StatusValue{"test": "dep"}, list[0].DepStatus)
 
