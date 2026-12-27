@@ -134,6 +134,7 @@ func HandleAuth(c *gin.Context) {
 		http.Redirect(c.Writer, c.Request, redirectURL, http.StatusSeeOther)
 		return
 	}
+	userFromForge.ForgeID = forgeID
 
 	// if organization filter is enabled, we need to check if the user is a member of one
 	// of the configured organizations
