@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neticdk/go-bitbucket/bitbucket"
 	"github.com/stretchr/testify/assert"
@@ -321,6 +322,34 @@ func TestAuthorLabel(t *testing.T) {
 	}
 	for _, tt := range tests {
 		assert.Equal(t, tt.to, authorLabel(tt.from))
+	}
+}
+
+func TestAuthorLabelMultiByte(t *testing.T) {
+	tests := []struct {
+		from string
+		to   string
+	}{
+		{
+			// 21 runes / 41 bytes: short enough to be kept as is
+			from: "Александр Достоевский",
+			to:   "Александр Достоевский",
+		},
+		{
+			// 15 runes / 45 bytes: cutting at byte 37 would split a rune
+			from: "司马相如诸葛孔明欧阳修上官婉儿",
+			to:   "司马相如诸葛孔明欧阳修上官婉儿",
+		},
+		{
+			// 46 runes: truncated on a rune boundary
+			from: "Александр Сергеевич Пушкин-Достоевский Толстой",
+			to:   "Александр Сергеевич Пушкин-Достоевски...",
+		},
+	}
+	for _, tt := range tests {
+		got := authorLabel(tt.from)
+		assert.True(t, utf8.ValidString(got), "authorLabel produced invalid UTF-8: %q", got)
+		assert.Equal(t, tt.to, got)
 	}
 }
 
