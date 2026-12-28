@@ -11,3 +11,17 @@ overrides:
   uuid: '^14.0.0'
   # CVE-2026-104848, CVE-2026-104849
   tinypool: '^2.1.2'
+  # CVE-2026-141399, CVE-2026-141400, CVE-2026-141401
+  css-what: '^8.1.0'
+  # CVE-2026-145158, CVE-2026-145164 through CVE-2026-145168
+  domutils: '4.1.2'
+  # CVE-2026-133245
+  parse5: '^8.1.1'
+  # CVE-2026-140000 through CVE-2026-140005, CVE-2026-144302, CVE-2026-144303
+  websocket-driver: '^0.8.3'
+
+patchedDependencies:
+  # Restore the isTag export removed in domutils 4 for compatibility
+  # with older versions of css-select and cheerio-select.
+  # https://github.com/cheeriojs/cheerio-select/issues/1307
+  domutils@4.1.2: patches/domutils@4.1.2.patch
