@@ -244,7 +244,8 @@ func PostHook(c *gin.Context) {
 				log.Error().Err(err).Str("repo", repo.FullName).Msg("could not create pipeline from webhook")
 			}
 		}
-		done <- struct{}{}
+		// After the timeout nobody reads from done anymore, so this must not be a send.
+		close(done)
 	}()
 
 	syncTimeout := server.Config.Server.WebhookSyncTimeout
