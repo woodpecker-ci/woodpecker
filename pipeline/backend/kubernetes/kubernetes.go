@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"runtime"
 	"slices"
@@ -87,6 +88,8 @@ type config struct {
 	StopTimeout                     int64
 	PermissionInitImage             string
 	EnableUserNamespaces            bool
+	ClientQPS                       float32
+	ClientBurst                     int
 }
 
 func (c *config) GetNamespace(orgID int64) string {
@@ -175,11 +178,43 @@ func configFromCliContext(ctx context.Context) (*config, error) {
 				}
 			}
 
+			clientQPS, clientBurst, err := validateClientRateLimit(c.Float("backend-k8s-qps"), c.Int("backend-k8s-burst"))
+			if err != nil {
+				return nil, err
+			}
+			config.ClientQPS = clientQPS
+			config.ClientBurst = clientBurst
+
 			return &config, nil
 		}
 	}
 
 	return nil, types.ErrNoCliContextFound
+}
+
+func validateClientRateLimit(qps float64, burst int) (float32, int, error) {
+	if math.IsNaN(qps) || math.IsInf(qps, 0) {
+		return 0, 0, fmt.Errorf("backend-k8s-qps must be a finite number")
+	}
+	if qps < 0 {
+		return 0, 0, fmt.Errorf("backend-k8s-qps must be non-negative, got %g", qps)
+	}
+	if qps > math.MaxFloat32 {
+		return 0, 0, fmt.Errorf("backend-k8s-qps exceeds float32 range")
+	}
+	if burst < 0 {
+		return 0, 0, fmt.Errorf("backend-k8s-burst must be non-negative, got %d", burst)
+	}
+	if qps == 0 {
+		return 0, burst, nil
+	}
+
+	qps32 := float32(qps)
+	if qps32 == 0 {
+		return 0, 0, fmt.Errorf("backend-k8s-qps is too small to represent as float32")
+	}
+
+	return qps32, burst, nil
 }
 
 // New returns a new Kubernetes Backend.
@@ -207,14 +242,17 @@ func (e *kube) Load(ctx context.Context) (*types.BackendInfo, error) {
 	}
 	e.config = config
 
-	var kubeClient kubernetes.Interface
-	_, err = rest.InClusterConfig()
+	restConfig, err := rest.InClusterConfig()
 	if err != nil {
-		kubeClient, err = getClientOutOfCluster()
-	} else {
-		kubeClient, err = getClientInsideOfCluster()
+		restConfig, err = getOutOfClusterConfig()
+	}
+	if err != nil {
+		return nil, err
 	}
 
+	applyClientRateLimit(restConfig, config.ClientQPS, config.ClientBurst)
+
+	kubeClient, err := kubernetes.NewForConfig(restConfig)
 	if err != nil {
 		return nil, err
 	}

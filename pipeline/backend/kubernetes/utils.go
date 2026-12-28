@@ -25,7 +25,6 @@ import (
 	kube_core_v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/validate/content"
 	"k8s.io/apimachinery/pkg/util/validation"
-	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	kube_client_cmd "k8s.io/client-go/tools/clientcmd"
 )
@@ -131,30 +130,27 @@ func isInvalidImageName(pod *kube_core_v1.Pod) bool {
 	return false
 }
 
-// getClientOutOfCluster returns a k8s client set to the request from outside of cluster.
-func getClientOutOfCluster() (kubernetes.Interface, error) {
+// getOutOfClusterConfig returns a k8s rest.Config from outside of cluster.
+func getOutOfClusterConfig() (*rest.Config, error) {
 	kubeConfigPath := os.Getenv("KUBECONFIG") // cspell:words KUBECONFIG
 	if kubeConfigPath == "" {
 		kubeConfigPath = os.Getenv("HOME") + "/.kube/config"
 	}
 
 	// use the current context in kube config
-	config, err := kube_client_cmd.BuildConfigFromFlags("", kubeConfigPath)
-	if err != nil {
-		return nil, err
-	}
-
-	return kubernetes.NewForConfig(config)
+	return kube_client_cmd.BuildConfigFromFlags("", kubeConfigPath)
 }
 
-// getClientInsideOfCluster returns a k8s client set to the request from inside of cluster.
-func getClientInsideOfCluster() (kubernetes.Interface, error) {
-	config, err := rest.InClusterConfig()
-	if err != nil {
-		return nil, err
+func applyClientRateLimit(restConfig *rest.Config, qps float32, burst int) {
+	if burst > 0 {
+		restConfig.Burst = burst
 	}
-
-	return kubernetes.NewForConfig(config)
+	if qps > 0 {
+		restConfig.QPS = qps
+		if restConfig.RateLimiter == nil && restConfig.Burst <= 0 {
+			restConfig.Burst = rest.DefaultBurst
+		}
+	}
 }
 
 func newBool(val bool) *bool {

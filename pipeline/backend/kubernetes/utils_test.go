@@ -15,12 +15,18 @@
 package kubernetes
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/api/validate/content"
 	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/util/flowcontrol"
 )
 
 func TestToDnsName(t *testing.T) {
@@ -376,4 +382,121 @@ func TestGetHostnameOrEmpty(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestApplyClientRateLimit(t *testing.T) {
+	t.Parallel()
+
+	t.Run("zero values leave config untouched", func(t *testing.T) {
+		cfg := &rest.Config{QPS: 12, Burst: 24}
+		applyClientRateLimit(cfg, 0, 0)
+		assert.Equal(t, float32(12), cfg.QPS)
+		assert.Equal(t, 24, cfg.Burst)
+
+		cfgZeroBurst := &rest.Config{QPS: 12, Burst: 0}
+		applyClientRateLimit(cfgZeroBurst, 0, 0)
+		assert.Equal(t, float32(12), cfgZeroBurst.QPS)
+		assert.Equal(t, 0, cfgZeroBurst.Burst)
+	})
+
+	t.Run("positive values overwrite config", func(t *testing.T) {
+		cfg := &rest.Config{Host: "https://127.0.0.1:6443"}
+		applyClientRateLimit(cfg, 25.5, 50)
+		assert.Equal(t, float32(25.5), cfg.QPS)
+		assert.Equal(t, 50, cfg.Burst)
+		_, err := kubernetes.NewForConfig(cfg)
+		require.NoError(t, err)
+	})
+
+	t.Run("only qps set defaults burst for client-go", func(t *testing.T) {
+		cfg := &rest.Config{Host: "https://127.0.0.1:6443"}
+		applyClientRateLimit(cfg, 25, 0)
+		assert.Equal(t, float32(25), cfg.QPS)
+		assert.Equal(t, rest.DefaultBurst, cfg.Burst)
+		_, err := kubernetes.NewForConfig(cfg)
+		require.NoError(t, err)
+	})
+
+	t.Run("only qps preserves existing positive burst", func(t *testing.T) {
+		cfg := &rest.Config{Host: "https://127.0.0.1:6443", Burst: 30}
+		applyClientRateLimit(cfg, 25, 0)
+		assert.Equal(t, float32(25), cfg.QPS)
+		assert.Equal(t, 30, cfg.Burst)
+		_, err := kubernetes.NewForConfig(cfg)
+		require.NoError(t, err)
+	})
+
+	t.Run("only qps leaves burst untouched when custom rate limiter is set", func(t *testing.T) {
+		cfg := &rest.Config{
+			Host:        "https://127.0.0.1:6443",
+			RateLimiter: flowcontrol.NewFakeAlwaysRateLimiter(),
+		}
+		applyClientRateLimit(cfg, 25, 0)
+		assert.Equal(t, float32(25), cfg.QPS)
+		assert.Equal(t, 0, cfg.Burst)
+		_, err := kubernetes.NewForConfig(cfg)
+		require.NoError(t, err)
+	})
+
+	t.Run("only burst set leaves qps zero", func(t *testing.T) {
+		cfg := &rest.Config{Host: "https://127.0.0.1:6443"}
+		applyClientRateLimit(cfg, 0, 20)
+		assert.Equal(t, float32(0), cfg.QPS)
+		assert.Equal(t, 20, cfg.Burst)
+		_, err := kubernetes.NewForConfig(cfg)
+		require.NoError(t, err)
+	})
+}
+
+func TestGetOutOfClusterConfig(t *testing.T) {
+	kubeconfig := `apiVersion: v1
+kind: Config
+clusters:
+- name: test
+  cluster:
+    server: https://127.0.0.1:6443
+contexts:
+- name: test
+  context:
+    cluster: test
+    user: test
+current-context: test
+users:
+- name: test
+  user:
+    token: test-token
+`
+
+	t.Run("from KUBECONFIG", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "kubeconfig")
+		require.NoError(t, os.WriteFile(path, []byte(kubeconfig), 0o600))
+		t.Setenv("KUBECONFIG", path)
+
+		cfg, err := getOutOfClusterConfig()
+		require.NoError(t, err)
+		assert.Equal(t, "https://127.0.0.1:6443", cfg.Host)
+		assert.Equal(t, float32(0), cfg.QPS)
+		assert.Equal(t, 0, cfg.Burst)
+	})
+
+	t.Run("from HOME default path", func(t *testing.T) {
+		home := t.TempDir()
+		kubeDir := filepath.Join(home, ".kube")
+		require.NoError(t, os.MkdirAll(kubeDir, 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(kubeDir, "config"), []byte(kubeconfig), 0o600))
+		t.Setenv("KUBECONFIG", "")
+		t.Setenv("HOME", home)
+
+		cfg, err := getOutOfClusterConfig()
+		require.NoError(t, err)
+		assert.Equal(t, "https://127.0.0.1:6443", cfg.Host)
+	})
+
+	t.Run("missing file returns error", func(t *testing.T) {
+		t.Setenv("KUBECONFIG", filepath.Join(t.TempDir(), "does-not-exist"))
+
+		cfg, err := getOutOfClusterConfig()
+		require.Error(t, err)
+		assert.Nil(t, cfg)
+	})
 }
