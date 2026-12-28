@@ -1,12 +1,14 @@
 import { useStorage } from '@vueuse/core';
 import { ref } from 'vue';
 
+import useAuthentication from '~/compositions/useAuthentication';
 import type { Repo } from '~/lib/api/types';
 import { usePipelineStore } from '~/store/pipelines';
 
 export default function useRepos() {
   const pipelineStore = usePipelineStore();
-  const lastAccess = useStorage('woodpecker:repo-last-access', new Map<number, number>());
+  const { user } = useAuthentication();
+  const lastAccess = useStorage(`woodpecker:repo-last-access:${user?.id}`, new Map<number, number>());
 
   function repoWithLastPipeline(repo: Repo): Repo {
     if (repo.last_pipeline_number === undefined) {
