@@ -28,6 +28,9 @@ type Concurrency struct {
 	// Limit is the maximum number of workflows sharing the same group that
 	// are allowed to run at the same time. A value <= 0 disables the limit.
 	Limit int `yaml:"limit,omitempty"`
+	// PerAgent limits the number of workflows in the group running on each
+	// agent. A value <= 0 disables the per-agent limit.
+	PerAgent int `yaml:"per_agent,omitempty"`
 	// Group identifies which workflows are mutually limited. Workflows that
 	// resolve to the same group within a repository are serialized according
 	// to the limit. When empty the limit applies per workflow, so different
@@ -39,7 +42,7 @@ type Concurrency struct {
 // node kind to decide how to decode, instead of speculatively decoding into an
 // int and falling back on error:
 //   - a scalar (`concurrency: 1`) sets only the limit
-//   - a mapping (`concurrency: {limit: 1, group: deploy}`) sets both fields
+//   - a mapping (`concurrency: {limit: 1, group: deploy}`) sets the supplied fields
 func (c *Concurrency) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind == yaml.DocumentNode && len(value.Content) == 1 {
 		value = value.Content[0]
@@ -56,10 +59,10 @@ func (c *Concurrency) UnmarshalYAML(value *yaml.Node) error {
 		if err := value.Decode(&limit); err != nil {
 			return fmt.Errorf("failed to unmarshal concurrency limit: %w", err)
 		}
-		c.Limit = limit
+		*c = Concurrency{Limit: limit}
 		return nil
 
-	// full form: `concurrency: {limit: <int>, group: <string>}`
+	// full form: `concurrency: {limit: <int>, per_agent: <int>, group: <string>}`
 	case yaml.MappingNode:
 		// alias type avoids recursing into this UnmarshalYAML.
 		type concurrencyAlias Concurrency
@@ -77,9 +80,9 @@ func (c *Concurrency) UnmarshalYAML(value *yaml.Node) error {
 
 // MarshalYAML implements the Marshaler interface. It mirrors UnmarshalYAML so
 // the config round-trips: when only a limit is set (no explicit group) it emits
-// the shorthand `concurrency: <int>`, otherwise the full `{limit, group}` form.
+// the shorthand `concurrency: <int>`, otherwise the full `{limit, per_agent, group}` form.
 func (c Concurrency) MarshalYAML() (any, error) {
-	if c.Group == "" {
+	if c.Group == "" && c.PerAgent <= 0 {
 		return c.Limit, nil
 	}
 	// alias type avoids recursing into this MarshalYAML.
@@ -87,7 +90,7 @@ func (c Concurrency) MarshalYAML() (any, error) {
 	return concurrencyAlias(c), nil
 }
 
-// IsZero treats a disabled (limit <= 0) concurrency as empty for omitempty.
+// IsZero treats a disabled concurrency setting as empty for omitempty.
 func (c Concurrency) IsZero() bool {
-	return c.Limit <= 0 && c.Group == ""
+	return c.Limit <= 0 && c.PerAgent <= 0 && c.Group == ""
 }

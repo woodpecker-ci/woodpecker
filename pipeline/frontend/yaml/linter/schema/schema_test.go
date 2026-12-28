@@ -134,6 +134,21 @@ func TestSchema(t *testing.T) {
 			fail:     false,
 		},
 		{
+			name:     "Concurrency per-agent",
+			testFile: ".woodpecker/test-concurrency-per-agent.yaml",
+			fail:     false,
+		},
+		{
+			name:     "Concurrency per-agent-only",
+			testFile: ".woodpecker/test-concurrency-per-agent-only.yaml",
+			fail:     false,
+		},
+		{
+			name:     "Concurrency per-agent-zero",
+			testFile: ".woodpecker/test-concurrency-per-agent-zero.yaml",
+			fail:     true,
+		},
+		{
 			name:     "Concurrency invalid",
 			testFile: ".woodpecker/test-concurrency-invalid.yaml",
 			fail:     true,

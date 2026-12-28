@@ -1,0 +1,9 @@
+steps:
+  deploy:
+    image: alpine
+    commands:
+      - echo deploying
+
+concurrency:
+  limit: 2
+  per_agent: 1

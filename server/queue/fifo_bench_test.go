@@ -125,6 +125,26 @@ func BenchmarkAssignToWorker(b *testing.B) {
 	}
 }
 
+// BenchmarkCappedBacklog measures a blocked group with four free polls per agent.
+func BenchmarkCappedBacklog(b *testing.B) {
+	q := &fifo{pending: list.New(), running: make(map[string]*entry), workers: make(map[*worker]struct{})}
+	for id := int64(1); id <= 8; id++ {
+		q.running[fmt.Sprint(id)] = &entry{item: &model.Task{AgentID: id, ConcurrencyGroup: "build"}}
+		for range 4 {
+			q.workers[&worker{agentID: id, filter: filterFnTrue}] = struct{}{}
+		}
+	}
+	for range 1000 {
+		q.pending.PushBack(&model.Task{ConcurrencyGroup: "build", ConcurrencyPerAgent: 1})
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if element, _ := q.assignToWorker(&concurrencyIndex{queue: q}); element != nil {
+			b.Fatal("the backlog must stay blocked")
+		}
+	}
+}
+
 // BenchmarkScheduleReady includes index construction and all starts in a tick.
 // Fixture restoration is excluded, but assignment/removal/running-entry costs
 // are timed.

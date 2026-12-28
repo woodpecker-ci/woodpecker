@@ -20,6 +20,8 @@ The following are automatically set and can be overridden:
 
 By default, the maximum workflows that are executed in parallel on an agent is 1. If required, you can add `WOODPECKER_MAX_WORKFLOWS` to increase your parallel processing for an agent.
 
+If a workflow needs most of an agent's resources, its pipeline can limit how many of its instances run on one agent with [`concurrency.per_agent`](../../20-usage/25-workflows.md#per-agent-limit). The agent's other slots then remain available for other workflows.
+
 ```ini
 WOODPECKER_SERVER=localhost:9000
 WOODPECKER_AGENT_SECRET="your-shared-secret-goes-here"

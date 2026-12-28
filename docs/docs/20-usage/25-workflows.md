@@ -162,7 +162,7 @@ Read more about `skip_clone` at [pipeline syntax](./20-workflow-syntax.md#skip_c
 
 By default workflows run with no concurrency limit. Some workflows, however, must not run more than a given number of times at once. A typical example is a deployment workflow: running two deployments at the same time can cause race conditions or corrupt state. Cancelling the previous pipeline is often not an option either, since it could interrupt an ongoing deployment.
 
-The `concurrency` setting limits how many instances of a workflow may run at the same time. When the limit is reached, additional instances stay queued and start only once a running one has finished. Nothing is cancelled.
+The `concurrency` setting limits how many instances of a workflow may run at the same time, across all agents (`limit`), on each agent (`per_agent`), or both. When a limit is reached, additional instances stay queued and start only once a running one has finished. Nothing is cancelled.
 
 ```yaml title=".woodpecker/deploy.yaml"
 steps:
@@ -184,6 +184,14 @@ You can also use the shorthand form to only set the limit:
 concurrency: 1
 ```
 
+The `concurrency` mapping accepts these keys. At least one of `limit` and `per_agent` is required.
+
+| Key         | Description                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| `limit`     | Maximum number of instances of the group running at the same time, across all agents.                 |
+| `per_agent` | Maximum number of instances of the group running at the same time on one agent.                       |
+| `group`     | Identifies the workflows that share the limits. Defaults to the workflow name, see [Groups](#groups). |
+
 ### Ordering
 
 Queued workflows of the same group start in the order their pipelines were created, **not** in the order they become ready to run. This matters when a workflow depends on other workflows (via `depends_on`) whose duration varies: even if a later pipeline's checks finish first, its limited workflow will not overtake an earlier pipeline that is still waiting. This guarantees that, for example, deployments happen in commit order.
@@ -199,3 +207,40 @@ concurrency:
   limit: 1
   group: deploy-${CI_COMMIT_BRANCH}
 ```
+
+### Per-agent limit
+
+Some workflows need most of an agent's resources, for example a build that compiles and tests a large project. Two of them on one agent slow each other down or run the agent out of memory, while a fleet-wide `limit` makes them wait even when other agents are idle. `per_agent` limits how many instances of the group run on one agent:
+
+```yaml title=".woodpecker/build.yaml"
+concurrency:
+  per_agent: 1
+```
+
+Every agent runs at most one of these builds, and several agents can each run one at the same time. The other slots of an agent stay available for other workflows. A queued build starts as soon as an agent that is not running one has a free slot.
+
+:::info
+`per_agent` only has an effect on agents that run more than one workflow at a time. Set the agent's [`WOODPECKER_MAX_WORKFLOWS`](../30-administration/10-configuration/30-agent.md#max_workflows) above the `per_agent` value so the remaining slots can be used by other workflows.
+:::
+
+You can combine both limits. This example allows up to two builds across all agents, with at most one on each agent:
+
+```yaml
+concurrency:
+  limit: 2
+  per_agent: 1
+  group: heavy-build
+```
+
+How the limit is applied:
+
+- Woodpecker counts the running workflows of the group on an agent and compares the count with the `per_agent` value of the workflow that is waiting. To get the same limit for the whole group, set the same value on every workflow of the group.
+- An agent is a registered Woodpecker agent, not a host. Several agents on one host each have their own allowance. With the Kubernetes backend, the limit applies to the agent, not to the nodes that run the pods.
+- Groups are scoped to a repository, and all matrix axes of a workflow share its default group.
+- With the same `per_agent` on every workflow of a group, the group runs at most `per_agent` × the number of agents matching its labels at the same time. A fleet-wide `limit` and the [ordering](#ordering) reservations can lower that number.
+- A zero or negative value disables the limit, and the linter warns about it.
+- The limit controls scheduling. When a workflow is canceled or its agent stops responding, the slot can be reused while the previous process is still stopping.
+
+`per_agent` on its own reserves nothing and gives no ordering guarantee. In a group that also has a fleet-wide `limit`, the reservations described in [Ordering](#ordering) still apply. For example, with the settings above, suppose one build is running and the oldest queued build can only run on that same agent because of its labels. The queued build reserves the second slot, so a newer build waits even if another matching agent is idle. With `limit: 3`, the newer build could start on the idle agent.
+
+`limit` and `per_agent` apply only to the workflows that set them. If a group contains workflows with a `limit` and workflows with only `per_agent`, the latter can start even when the `limit` is reached. They still count towards the `limit` of the others and reserve slots in the same order, so one that no agent can run holds back later workflows with a `limit`. To avoid this, set the same values on every workflow of the group.
