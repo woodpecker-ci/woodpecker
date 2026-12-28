@@ -144,7 +144,8 @@ steps:
       - echo "I am running on ${platform}"
       - echo "Arm is cool!"
     when:
-      platform: linux/arm*
+      - matrix:
+          platform: linux/arm*
 ```
 
 :::note

@@ -127,6 +127,18 @@ func TestConstraints(t *testing.T) {
 			want: false,
 		},
 		{
+			desc: "matrix constraint with platform glob matches",
+			conf: "{ matrix: { platform: linux/arm* } }",
+			with: metadata.Metadata{Curr: metadata.Pipeline{Event: metadata.EventPush}, Workflow: metadata.Workflow{Matrix: map[string]string{"platform": "linux/arm64"}}},
+			want: true,
+		},
+		{
+			desc: "matrix constraint with platform glob skips other platform",
+			conf: "{ matrix: { platform: linux/arm* } }",
+			with: metadata.Metadata{Curr: metadata.Pipeline{Event: metadata.EventPush}, Workflow: metadata.Workflow{Matrix: map[string]string{"platform": "linux/amd64"}}},
+			want: false,
+		},
+		{
 			desc: "instance constraint",
 			conf: "{ instance: agent.tld }",
 			with: metadata.Metadata{Curr: metadata.Pipeline{Event: metadata.EventPush}, Sys: metadata.System{Host: "agent.tld"}},
