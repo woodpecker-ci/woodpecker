@@ -49,7 +49,6 @@
 
 ### 📚 Documentation
 
-- Lock file maintenance [[#7820](https://github.com/woodpecker-ci/woodpecker/pull/7820)]
 - docs: add UniRate Exchange Rates plugin [[#7781](https://github.com/woodpecker-ci/woodpecker/pull/7781)]
 - Add cPanel Deploy plugin [[#7790](https://github.com/woodpecker-ci/woodpecker/pull/7790)]
 - docs: add the WhatsApp Notify plugin [[#7806](https://github.com/woodpecker-ci/woodpecker/pull/7806)]
@@ -79,6 +78,8 @@
 
 ### 📦️ Dependency
 
+- Update golang-packages [[#7819](https://github.com/woodpecker-ci/woodpecker/pull/7819)]
+- Lock file maintenance [[#7820](https://github.com/woodpecker-ci/woodpecker/pull/7820)]
 - Update golang-packages [[#7816](https://github.com/woodpecker-ci/woodpecker/pull/7816)]
 - Update pnpm to v12.31.0 [[#7808](https://github.com/woodpecker-ci/woodpecker/pull/7808)]
 - Update web npm deps non-major [[#7803](https://github.com/woodpecker-ci/woodpecker/pull/7803)]
