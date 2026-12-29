@@ -4,6 +4,8 @@ If your would like dynamically scale your agents with the load, you can use [our
 
 Please note that the autoscaler is not feature-complete yet. You can follow the progress [here](https://github.com/woodpecker-ci/autoscaler#roadmap).
 
+The Hetzner Cloud example below lets the agent count fall to zero. A job queued at that point has to wait for a VM to start and the agent to register. In [one set of deployment measurements](https://nocthost.com/deploy-time), the median VM was running in about 20 seconds and the median login port accepted connections after about 35 seconds. Measure agent registration separately when choosing the minimum agent count.
+
 ## Setup
 
 ### docker compose
