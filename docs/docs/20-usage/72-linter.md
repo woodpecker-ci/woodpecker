@@ -12,6 +12,8 @@ You can run the linter also manually from the CLI:
 woodpecker-cli lint <workflow files>
 ```
 
+If you lint a folder like `.woodpecker/`, it also checks that the `depends_on` of each workflow names an existing workflow and that workflows do not depend on each other in a loop.
+
 ## Image references
 
 The linter warns when a clone step, workflow step or service has an invalid container image reference. For example, an indentation mistake can turn `image: alpine` and the next command into a single value, `alpine - echo Hello`. The warning identifies the affected `image` field.

@@ -415,4 +415,42 @@ func TestPatchCron(t *testing.T) {
 		tc.decodeJSON(t, &got)
 		assert.Equal(t, "develop", got.Branch)
 	})
+
+	t.Run("empty branch resets to the default branch", func(t *testing.T) {
+		cron := seedCron(t, s, repo.ID, "brreset")
+		cronForgeManager(t)
+
+		branch := ""
+		tc := newTestContext(t, s)
+		withUser(user)(tc)
+		withRepo(repo, &model.Perm{})(tc)
+		withParam("cron", strItoa(cron.ID))(tc)
+		withRequest(http.MethodPatch, &model.CronPatch{Branch: &branch})(tc)
+
+		PatchCron(tc.Ctx)
+
+		require.Equal(t, http.StatusOK, tc.Recorder.Code)
+		stored, err := s.CronFind(repo, cron.ID)
+		require.NoError(t, err)
+		assert.Empty(t, stored.Branch)
+	})
+
+	t.Run("omitted branch is kept", func(t *testing.T) {
+		cron := seedCron(t, s, repo.ID, "brkeep")
+		cronForgeManager(t)
+
+		name := "brkept"
+		tc := newTestContext(t, s)
+		withUser(user)(tc)
+		withRepo(repo, &model.Perm{})(tc)
+		withParam("cron", strItoa(cron.ID))(tc)
+		withRequest(http.MethodPatch, &model.CronPatch{Name: &name})(tc)
+
+		PatchCron(tc.Ctx)
+
+		require.Equal(t, http.StatusOK, tc.Recorder.Code)
+		stored, err := s.CronFind(repo, cron.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "main", stored.Branch)
+	})
 }

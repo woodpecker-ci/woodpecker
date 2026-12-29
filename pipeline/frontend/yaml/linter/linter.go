@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/distribution/reference"
 	"github.com/drone/envsubst"
@@ -25,6 +26,7 @@ import (
 
 	pipeline_errors "go.woodpecker-ci.org/woodpecker/v3/pipeline/errors"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml"
+	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/constraint"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/linter/schema"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/types"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/utils"
@@ -37,10 +39,12 @@ const networkModeNone = "none"
 
 // A Linter lints a pipeline configuration.
 type Linter struct {
-	trusted              TrustedConfiguration
-	privilegedPlugins    *[]string
-	trustedClonePlugins  *[]string
+	trusted             TrustedConfiguration
+	privilegedPlugins   *[]string
+	trustedClonePlugins *[]string
+
 	variablesSubstituted bool
+	workflowDependencies bool
 }
 
 type TrustedConfiguration struct {
@@ -77,6 +81,40 @@ func (l *Linter) Lint(configs []*WorkflowConfig) error {
 		if err := l.lintFile(config); err != nil {
 			linterErr = multierr.Append(linterErr, err)
 		}
+	}
+
+	if l.workflowDependencies {
+		if err := lintWorkflowDependencies(configs); err != nil {
+			linterErr = multierr.Append(linterErr, err)
+		}
+	}
+
+	return linterErr
+}
+
+// lintWorkflowDependencies checks that the workflow depends_on only names
+// linted workflows and that no workflows depend on each other in a loop.
+func lintWorkflowDependencies(configs []*WorkflowConfig) error {
+	dependencies := make(map[string]constraint.DependsOn, len(configs))
+	for _, config := range configs {
+		dependencies[config.File] = append(dependencies[config.File], config.Workflow.DependsOn...)
+	}
+
+	var linterErr error
+	for _, config := range configs {
+		for _, dep := range config.Workflow.DependsOn {
+			if _, ok := dependencies[dep.Name]; !ok && !dep.Optional {
+				linterErr = multierr.Append(linterErr, newLinterError(
+					fmt.Sprintf("Workflow %q does not exist", dep.Name), config.File, "depends_on", false,
+				))
+			}
+		}
+	}
+
+	if cycle := constraint.FindDependencyCycle(dependencies); cycle != nil {
+		linterErr = multierr.Append(linterErr, newLinterError(
+			"Workflow dependency cycle: "+strings.Join(append(cycle, cycle[0]), " -> "), cycle[0], "depends_on", false,
+		))
 	}
 
 	return linterErr

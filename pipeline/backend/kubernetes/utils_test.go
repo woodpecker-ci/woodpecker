@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"k8s.io/apimachinery/pkg/api/validate/content"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
@@ -324,8 +325,8 @@ func TestToLabelValue(t *testing.T) {
 			}
 			assert.NoError(t, err)
 			if tt.name == "truncation needed" || tt.name == "truncation with trailing dash at cut" {
-				assert.LessOrEqual(t, len(got), validation.LabelValueMaxLength)
-				assert.Len(t, validation.IsValidLabelValue(got), 0)
+				assert.LessOrEqual(t, len(got), content.LabelValueMaxLength)
+				assert.Len(t, content.IsLabelValue(got), 0)
 				return
 			}
 			assert.Equal(t, tt.want, got)
