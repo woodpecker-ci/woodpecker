@@ -231,8 +231,8 @@ func TestMatrixSchemaWorkflowLimit(t *testing.T) {
 		include bool
 		wantErr bool
 	}{
-		{name: "10 axis values", count: 10},
-		{name: "11 axis values", count: 11, wantErr: true},
+		{name: "64 axis values", count: 64},
+		{name: "65 axis values", count: 65, wantErr: true},
 		{name: "64 include entries", count: 64, include: true},
 		{name: "65 include entries", count: 65, include: true, wantErr: true},
 	}
