@@ -29,7 +29,8 @@ interface RepoListOptions {
 }
 
 // PipelineOptions is the data for creating a new pipeline
-interface PipelineOptions {
+export interface PipelineOptions {
+  message?: string;
   branch: string;
   variables: Record<string, string>;
   // only run this workflow and its hard dependencies
