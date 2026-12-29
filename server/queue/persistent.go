@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/rs/zerolog/log"
@@ -37,6 +38,10 @@ const serverConfigQueuePaused = "queue-paused"
 // the system starts.
 func WithTaskStore(ctx context.Context, q Queue, s store.Store) Queue {
 	tasks, _ := s.TaskList()
+	// The store returns tasks in no particular order (Postgres in the order its
+	// rows lie on disk), so queue them again in the order their pipelines were
+	// created.
+	slices.SortStableFunc(tasks, taskOrderCompare)
 	for _, task := range tasks {
 		restoreDepStatus(s, task)
 	}
