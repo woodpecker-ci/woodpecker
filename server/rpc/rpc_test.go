@@ -129,6 +129,42 @@ func TestRegisterAgent(t *testing.T) {
 	})
 }
 
+func TestRegisterAgentTwice(t *testing.T) {
+	// both agent processes use the same agent config, so they share one database row
+	storeAgent := defaultAgent()
+	store := store_mocks.NewMockStore(t)
+	store.On("AgentFind", storeAgent.ID).Return(storeAgent, nil)
+	store.On("AgentUpdate", storeAgent).Return(nil)
+	sched := scheduler_mocks.NewMockScheduler(t)
+	grpc := RPC{store: store, scheduler: sched}
+
+	agentCtx := func(instanceID string) context.Context {
+		md := metadata.Pairs("hostname", "host")
+		if instanceID != "" {
+			md.Set("instance-id", instanceID)
+		}
+		return context.WithValue(metadata.NewIncomingContext(t.Context(), md), agentIDKey, storeAgent.ID)
+	}
+
+	_, err := grpc.RegisterAgent(agentCtx("first"), rpc.AgentInfo{})
+	require.NoError(t, err)
+	require.NoError(t, grpc.ReportHealth(agentCtx("first"), "I am alive!"))
+
+	// a second process starts with the same agent config, the first one stops waiting for work
+	sched.On("KickAgentWorkers", storeAgent.ID).Once()
+	_, err = grpc.RegisterAgent(agentCtx("second"), rpc.AgentInfo{})
+	require.NoError(t, err)
+
+	// from now on only the process that registered last may take work
+	require.ErrorIs(t, grpc.ReportHealth(agentCtx("first"), "I am alive!"), ErrAgentInstanceReplaced)
+	_, err = grpc.Next(agentCtx("first"), rpc.Filter{})
+	require.ErrorIs(t, err, ErrAgentInstanceReplaced)
+	require.NoError(t, grpc.ReportHealth(agentCtx("second"), "I am alive!"))
+
+	// agents older than this check send no instance ID and keep working
+	require.NoError(t, grpc.ReportHealth(agentCtx(""), "I am alive!"))
+}
+
 func TestRPCNext(t *testing.T) {
 	t.Run("When the agent sends no labels it should poll with the server labels", func(t *testing.T) {
 		agent := defaultAgent()

@@ -17,6 +17,7 @@ package core
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"maps"
@@ -143,10 +144,13 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 	)
 	agentConfigPersisted := atomic.Bool{}
 
-	grpcCtx := metadata.NewOutgoingContext(grpcClientCtx, metadata.Pairs(
+	grpcMetadata := metadata.Pairs(
 		"hostname", hostname,
 		"proto-version", strconv.Itoa(int(agent_rpc.ClientGrpcVersion)),
-	))
+		// lets the server tell apart two processes that use the same agent ID
+		"instance-id", rand.Text(),
+	)
+	grpcCtx := metadata.NewOutgoingContext(grpcClientCtx, grpcMetadata)
 
 	// check if grpc server version is compatible with agent
 	grpcServerVersion, err := client.Version(grpcCtx) //nolint:contextcheck
@@ -281,7 +285,7 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 				}
 
 				log.Debug().Msg("polling new workflow")
-				if err := runner.Run(agentCtx); err != nil {
+				if err := runner.Run(metadata.NewOutgoingContext(agentCtx, grpcMetadata)); err != nil {
 					if errors.Is(err, agent_rpc.ErrConnectionLost) {
 						log.Error().Err(err).Msg("connection to server lost, shutting down agent")
 						ctxCancel(err)
