@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-28
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-29
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -78,6 +78,7 @@
 
 ### 📦️ Dependency
 
+- Update golang-packages [[#7824](https://github.com/woodpecker-ci/woodpecker/pull/7824)]
 - Update golang-packages [[#7819](https://github.com/woodpecker-ci/woodpecker/pull/7819)]
 - Lock file maintenance [[#7820](https://github.com/woodpecker-ci/woodpecker/pull/7820)]
 - Update golang-packages [[#7816](https://github.com/woodpecker-ci/woodpecker/pull/7816)]
