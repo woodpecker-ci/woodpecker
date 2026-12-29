@@ -58,6 +58,7 @@ import Error from '~/components/atomic/Error.vue';
 import Icon from '~/components/atomic/Icon.vue';
 import useApiClient from '~/compositions/useApiClient';
 import useAuthentication from '~/compositions/useAuthentication';
+import useUserConfig from '~/compositions/useUserConfig';
 import { useWPTitle } from '~/compositions/useWPTitle';
 import { forgeDisplayName } from '~/lib/forgeDisplayName';
 import type { Forge } from '~/lib/api/types';
@@ -82,6 +83,13 @@ const authErrorMessages = {
 const errorMessage = ref<string>();
 const errorDescription = ref<string>(route.query.error_description as string);
 const errorUri = computed(() => httpUrl(route.query.error_uri as string | undefined));
+
+// open the page from `?url=` (set by RepoWrapper) after the login, but only
+// app-relative paths so the parameter can't send users to another site
+const returnUrl = route.query.url;
+if (typeof returnUrl === 'string' && /^\/(?![/\\])/.test(returnUrl)) {
+  useUserConfig().setUserConfig('redirectUrl', returnUrl);
+}
 
 onMounted(async () => {
   forges.value = (await apiClient.getForges()) ?? [];

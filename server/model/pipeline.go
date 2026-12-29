@@ -31,7 +31,7 @@ type Pipeline struct {
 	Event                WebhookEvent            `json:"event"                       xorm:"event"`
 	EventReason          []string                `json:"event_reason"                xorm:"json 'event_reason'"`
 	Status               StatusValue             `json:"status"                      xorm:"INDEX 'status'"`
-	Errors               []*errors.PipelineError `json:"errors"                      xorm:"json 'errors'"`
+	Errors               []*errors.PipelineError `json:"errors"                      xorm:"LONGTEXT json 'errors'"`
 	Created              int64                   `json:"created"                     xorm:"'created' NOT NULL DEFAULT 0 created"`
 	Updated              int64                   `json:"updated"                     xorm:"'updated' NOT NULL DEFAULT 0 updated"`
 	Started              int64                   `json:"started"                     xorm:"started"`
