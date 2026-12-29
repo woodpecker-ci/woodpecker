@@ -1024,6 +1024,26 @@ func TestGetRepoWorkflows(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
+	t.Run("reports a commit that does not exist", func(t *testing.T) {
+		mockForge := forge_mocks.NewMockForge(t)
+		mockForge.On("Commit", mock.Anything, fakeUser, fakeRepo, "deadbee").Return(nil, assert.AnError)
+		mockManager := manager_mocks.NewMockManager(t)
+		mockManager.On("ForgeFromRepo", fakeRepo).Return(mockForge, nil)
+		server.Config.Services.Manager = mockManager
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("store", store_mocks.NewMockStore(t))
+		c.Set("repo", fakeRepo)
+		c.Set("user", fakeUser)
+		c.Request = httptest.NewRequest(http.MethodGet, "/workflows?sha=deadbee", nil)
+
+		GetRepoWorkflows(c)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "could not resolve ref")
+	})
+
 	t.Run("returns an empty list without config", func(t *testing.T) {
 		w, _ := run(t, "?branch=main", nil, &forge_types.ErrConfigNotFound{Configs: []string{".woodpecker.yml"}})
 

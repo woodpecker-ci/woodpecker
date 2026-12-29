@@ -182,7 +182,7 @@ func GetRepoWorkflows(c *gin.Context) {
 
 	lastCommit, label, err := resolveManualCommit(c, _forge, user, repo, &opts)
 	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, fmt.Errorf("could not resolve ref: %w", err))
+		c.String(http.StatusBadRequest, "could not resolve ref: %s", err)
 		return
 	}
 
