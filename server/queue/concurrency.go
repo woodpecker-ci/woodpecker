@@ -143,19 +143,17 @@ func (index *concurrencyIndex) build() {
 // its workflow concurrency limit. Tasks without a limit always pass, keeping the
 // default scheduling behavior unchanged.
 //
-// Slots within a concurrency group are granted in creation order (see
-// taskOrderLess) rather than in the order tasks become ready. This guarantees
-// that a later pipeline whose dependencies happen to finish faster cannot
-// overtake an earlier one that is still waiting. Equal keys do not reserve
-// order against each other.
+// Slots within a concurrency group are granted in pipeline creation order,
+// with ties broken by pipeline ID (see taskOrderLess). Workflows of earlier
+// pipelines hold a slot while they wait on dependencies, so a later pipeline
+// can only start in slots that are left over.
 //
-// The ordering reservation only applies across pipelines. Within a single
-// pipeline, execution order is already defined by depends_on, and reserving a
-// slot for an earlier workflow could deadlock when it depends on a later
-// workflow that shares the same group (e.g. deploy.yaml depending on
-// test.yaml). Because dependencies never cross pipelines, restricting the
-// reservation to other pipelines keeps the ordering guarantee while making
-// such deadlocks impossible. Running tasks occupy a slot regardless of pipeline.
+// Workflows of one pipeline never reserve slots against each other, because
+// depends_on already orders them. Dependencies stay within a pipeline and
+// reservations only block later pipelines. Using the same order across all
+// groups prevents reservation cycles even when workflows depend on workflows
+// in other groups.
+// Running tasks occupy a slot regardless of pipeline.
 func (index *concurrencyIndex) canRun(task *model.Task) bool {
 	if task.ConcurrencyLimit <= 0 || task.ConcurrencyGroup == "" {
 		return true

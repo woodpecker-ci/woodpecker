@@ -35,7 +35,7 @@ func TestConcurrencyIndexStarts(t *testing.T) {
 			second: &model.Task{ID: "b", Name: "b", PipelineID: 1, ConcurrencyGroup: "deploy", ConcurrencyLimit: 1},
 		},
 		{
-			name:   "equal order running task consumes a slot",
+			name:   "running task from an earlier pipeline consumes a slot",
 			first:  &model.Task{ID: "a", Name: "deploy", PipelineID: 1, ConcurrencyGroup: "deploy", ConcurrencyLimit: 1},
 			second: &model.Task{ID: "b", Name: "deploy", PipelineID: 2, ConcurrencyGroup: "deploy", ConcurrencyLimit: 1},
 		},
@@ -73,6 +73,48 @@ func TestConcurrencyIndexStarts(t *testing.T) {
 	}
 }
 
+func tiedPipelineTasks(crossGroup bool) (ready, waiting []*model.Task) {
+	member := func(id, name, group string, pipeline int64) *model.Task {
+		return &model.Task{ID: id, Name: name, PipelineID: pipeline, Created: 5, ConcurrencyGroup: group, ConcurrencyLimit: 1}
+	}
+	if crossGroup {
+		ready = []*model.Task{member("1", "z", "H", 1), member("3", "y", "G", 2)}
+		waiting = []*model.Task{member("2", "a", "G", 1), member("4", "b", "H", 2)}
+	} else {
+		ready = []*model.Task{member("1", "test", "G", 1), member("3", "test", "G", 2)}
+		waiting = []*model.Task{member("2", "deploy", "G", 1), member("4", "deploy", "G", 2)}
+	}
+	for i, task := range waiting {
+		task.Dependencies = []string{ready[i].ID}
+		task.DepStatus = make(map[string]model.StatusValue)
+		task.RunOn = []string{"success"}
+	}
+	return ready, waiting
+}
+
+func TestConcurrencyIndexTiedPipelines(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		crossGroup bool
+	}{
+		{name: "same group"},
+		{name: "cross group", crossGroup: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			q := &fifo{pending: list.New(), waitingOnDeps: list.New(), running: make(map[string]*entry)}
+			ready, waiting := tiedPipelineTasks(tt.crossGroup)
+			q.waitingOnDeps.PushBack(waiting[0])
+			q.waitingOnDeps.PushBack(waiting[1])
+			q.pending.PushBack(ready[1])
+			q.pending.PushBack(ready[0])
+
+			index := &concurrencyIndex{queue: q}
+			require.True(t, index.canRun(ready[0]))
+			require.False(t, index.canRun(ready[1]))
+		})
+	}
+}
+
 func TestConcurrencyIndexUnlimitedMembers(t *testing.T) {
 	q := &fifo{pending: list.New(), waitingOnDeps: list.New(), running: make(map[string]*entry)}
 	task := &model.Task{ID: "limited", PipelineID: 2, Created: 2, ConcurrencyGroup: "deploy", ConcurrencyLimit: 1}
@@ -96,8 +138,8 @@ func TestConcurrencyIndexLazy(t *testing.T) {
 
 func TestConcurrencyIndexFullGroup(t *testing.T) {
 	q := &fifo{pending: list.New(), waitingOnDeps: list.New(), running: make(map[string]*entry)}
-	low := &model.Task{ID: "low", PipelineID: 1, ConcurrencyGroup: "deploy", ConcurrencyLimit: 1}
-	high := &model.Task{ID: "high", PipelineID: 2, ConcurrencyGroup: "deploy", ConcurrencyLimit: 2}
+	low := &model.Task{ID: "low", PipelineID: 2, ConcurrencyGroup: "deploy", ConcurrencyLimit: 1}
+	high := &model.Task{ID: "high", PipelineID: 1, ConcurrencyGroup: "deploy", ConcurrencyLimit: 2}
 	q.pending.PushBack(low)
 	q.pending.PushBack(high)
 	q.running["active"] = &entry{item: &model.Task{ID: "active", ConcurrencyGroup: "deploy"}}
