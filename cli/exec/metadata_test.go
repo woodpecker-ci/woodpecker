@@ -123,6 +123,34 @@ func TestMetadataFromContext(t *testing.T) {
 		})
 	})
 
+	t.Run("ChangedFiles", func(t *testing.T) {
+		tests := []struct {
+			name  string
+			value string
+			want  []string
+		}{
+			{name: "not set", value: "", want: nil},
+			{name: "empty json list", value: "[]", want: []string{}},
+			{name: "json list", value: `["a.go","b.go"]`, want: []string{"a.go", "b.go"}},
+			{name: "comma separated", value: "a.go, b.go", want: []string{"a.go", "b.go"}},
+			{name: "trailing comma", value: "a.go,", want: []string{"a.go"}},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				flags := []cli.Flag{
+					&cli.StringFlag{Name: "pipeline-changed-files", Value: tt.value},
+				}
+
+				runCommand(flags, func(c *cli.Command) {
+					m, err := metadataFromContext(t.Context(), c, nil)
+					require.NoError(t, err)
+					assert.Equal(t, tt.want, m.Curr.Commit.ChangedFiles)
+				})
+			})
+		}
+	})
+
 	t.Run("MatrixAxis", func(t *testing.T) {
 		runCommand([]cli.Flag{}, func(c *cli.Command) {
 			axis := matrix.Axis{"go": "1.16", "os": "linux"}
