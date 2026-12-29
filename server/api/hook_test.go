@@ -20,6 +20,8 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -109,6 +111,76 @@ func TestHook(t *testing.T) {
 
 	assert.Equal(t, http.StatusNoContent, c.Writer.Status())
 	assert.Equal(t, "true", w.Header().Get("Pipeline-Filtered"))
+}
+
+func TestHookFinishesInBackgroundAfterSyncTimeout(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	oldManager := server.Config.Services.Manager
+	oldTimeout := server.Config.Server.WebhookSyncTimeout
+	t.Cleanup(func() {
+		server.Config.Services.Manager = oldManager
+		server.Config.Server.WebhookSyncTimeout = oldTimeout
+	})
+
+	// synctest fails the test if a goroutine is still blocked at the end.
+	synctest.Test(t, func(t *testing.T) {
+		_manager := manager_mocks.NewMockManager(t)
+		_forge := forge_mocks.NewMockForge(t)
+		_store := store_mocks.NewMockStore(t)
+		_configService := config_service_mocks.NewMockService(t)
+		server.Config.Services.Manager = _manager
+		server.Config.Server.WebhookSyncTimeout = time.Second
+
+		user := &model.User{ID: 1}
+		repo := &model.Repo{
+			ID:            1,
+			ForgeID:       1,
+			ForgeRemoteID: "123",
+			Owner:         "owner",
+			Name:          "name",
+			IsActive:      true,
+			UserID:        user.ID,
+			WebhookSecret: "repo-secret",
+		}
+		pipeline := &model.Pipeline{
+			ID:     1,
+			RepoID: repo.ID,
+			Event:  model.EventPush,
+		}
+
+		_store.On("GetRepoForgeID", int64(1), model.ForgeRemoteID("123")).Return(repo, nil)
+		_manager.On("ForgeFromRepo", repo).Return(_forge, nil)
+		_forge.On("Hook", mock.Anything, mock.Anything, repo.WebhookSecret).Return(repo, pipeline, nil)
+		_store.On("GetUser", user.ID).Return(user, nil)
+		_store.On("UpdateRepo", repo).Return(nil)
+		_store.On("CreatePipeline", mock.Anything).Return(nil)
+		_manager.On("ConfigServiceFromRepo", repo).Return(_configService)
+		// The forge takes longer to answer than the handler waits.
+		_configService.On("Fetch", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+			After(time.Minute).Return(nil, &types.ErrConfigNotFound{})
+		_store.On("DeletePipeline", mock.Anything).Return(nil)
+
+		hookToken := token.New(token.HookToken)
+		hookToken.Set("repo-forge-remote-id", "123")
+		hookToken.Set("forge-id", "1")
+		signedToken, err := hookToken.Sign(repo.WebhookSecret)
+		require.NoError(t, err)
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("store", _store)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/hook", nil)
+		c.Request.Header.Set("Authorization", "Bearer "+signedToken)
+
+		api.PostHook(c)
+
+		assert.Equal(t, http.StatusAccepted, c.Writer.Status())
+		_store.AssertNotCalled(t, "DeletePipeline", mock.Anything)
+
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		_store.AssertCalled(t, "DeletePipeline", mock.Anything)
+	})
 }
 
 func TestHookRejectsInvalidSignature(t *testing.T) {
