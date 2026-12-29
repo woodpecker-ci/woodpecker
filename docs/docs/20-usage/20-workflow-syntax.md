@@ -234,7 +234,7 @@ Example conditional execution by repository:
 #### `branch`
 
 :::note
-Branch conditions are not applied to tags.
+Branch conditions are not applied to the `tag` event. [Manual pipelines](./35-manual-pipelines.md) started from a tag or a commit have no branch, so a condition like `branch: main` does not match them.
 :::
 
 Example conditional execution by branch:
