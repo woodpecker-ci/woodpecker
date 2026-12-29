@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 
 import en from '~/assets/locales/en.json';
+import { ApiRequestError } from '~/lib/api/client';
 import type { Repo, RepoPermissions } from '~/lib/api/types';
 
 import RepoManualPipeline from './RepoManualPipeline.vue';
@@ -17,8 +18,10 @@ const api = {
   createPipeline: vi.fn(async () => ({ number: 7 })),
 };
 
+const notify = vi.fn();
+
 vi.mock('~/compositions/useApiClient', () => ({ default: () => api }));
-vi.mock('@kyvg/vue3-notification', () => ({ useNotification: () => ({ notify: vi.fn() }) }));
+vi.mock('@kyvg/vue3-notification', () => ({ useNotification: () => ({ notify }) }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 async function mountForm() {
@@ -63,6 +66,22 @@ describe('manual pipeline form', () => {
     await wrapper.get('form').trigger('submit');
 
     expect(api.createPipeline).toHaveBeenCalledWith(1, { branch: 'main', message: '', variables: {}, workflow: '' });
+  });
+
+  it.each([
+    // the global handler of the api client already shows the reason
+    { name: 'is silent if the server answered', error: new ApiRequestError('Bad Request', 400), notifications: 0 },
+    { name: 'notifies if there was no answer', error: new TypeError('Failed to fetch'), notifications: 1 },
+  ])('$name', async ({ error, notifications }) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    api.createPipeline.mockRejectedValueOnce(error);
+    const { wrapper } = await mountForm();
+
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(notify).toHaveBeenCalledTimes(notifications);
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined();
   });
 
   it('starts a pipeline from a tag', async () => {

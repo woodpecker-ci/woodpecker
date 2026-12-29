@@ -88,6 +88,7 @@ import { usePaginate } from '~/compositions/usePaginate';
 import { useWPTitle } from '~/compositions/useWPTitle';
 import type { SelectOption } from '~/components/form/form.types';
 import type { ManualPipelineSource } from '~/lib/api';
+import { ApiRequestError } from '~/lib/api/client';
 import type { WorkflowInfo } from '~/lib/api/types';
 
 defineProps<{
@@ -260,7 +261,10 @@ async function triggerManualPipeline() {
     }
   } catch (error) {
     console.error('Error triggering manual pipeline:', error);
-    notifications.notify({ type: 'error', title: i18n.t('repo.manual_pipeline.trigger_error') });
+    // errors returned by the server are already shown by the global error handler
+    if (!(error instanceof ApiRequestError)) {
+      notifications.notify({ type: 'error', title: i18n.t('repo.manual_pipeline.trigger_error') });
+    }
   } finally {
     loading.value = false;
   }
