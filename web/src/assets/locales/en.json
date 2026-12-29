@@ -18,6 +18,7 @@
   "api": "API",
   "logout": "Sign out",
   "search": "Search…",
+  "no_results": "No results",
   "username": "Username",
   "password": "Password",
   "back": "Back",
@@ -48,7 +49,7 @@
       "select_tag": "Select tag",
       "enter_commit": "Commit SHA",
       "enter_commit_placeholder": "Full or short commit SHA",
-      "event_note": "Runs as a manual event. Tag workflows (when.event: tag) are not selected by choosing a tag here.",
+      "event_note": "Runs as a manual event without a branch. Workflows limited to the tag event or to a branch are not selected.",
       "variables": {
         "delete": "Delete variable",
         "title": "Additional pipeline variables",

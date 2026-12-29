@@ -75,26 +75,62 @@ describe('combobox field', () => {
     expect(wrapper.find('ul').exists()).toBe(false);
   });
 
-  it('selects the first matching option when Enter is pressed in search', async () => {
-    const wrapper = mount(ComboboxField, {
-      props: {
-        modelValue: '',
-        options,
-      },
-      global: {
-        stubs: { teleport: true },
-        mocks: {
-          $t: (key: string) => key,
-        },
-      },
+  describe('keyboard', () => {
+    const versions = ['main', 'v1.10.0', 'v1.1'].map((value) => ({ text: value, value }));
+
+    async function openList(modelValue: string) {
+      const wrapper = mount(ComboboxField, {
+        props: { modelValue, options: versions },
+        global: { stubs: { teleport: true }, mocks: { $t: (key: string) => key } },
+        attachTo: document.body,
+      });
+      await wrapper.get('button').trigger('click');
+      return { wrapper, search: wrapper.get('input[role="combobox"]') };
+    }
+
+    it.each([
+      { name: 'keeps the selected option without a search', query: '', keys: ['enter'], expected: 'v1.10.0' },
+      { name: 'selects the first match', query: 'v1', keys: ['enter'], expected: 'v1.10.0' },
+      { name: 'prefers an exact match', query: 'v1.1', keys: ['enter'], expected: 'v1.1' },
+      { name: 'moves down', query: 'v1', keys: ['down', 'enter'], expected: 'v1.1' },
+      { name: 'moves up', query: '', keys: ['up', 'enter'], expected: 'main' },
+      { name: 'stops at the last option', query: '', keys: ['down', 'down', 'down', 'enter'], expected: 'v1.1' },
+    ])('$name', async ({ query, keys, expected }) => {
+      const { wrapper, search } = await openList('v1.10.0');
+
+      if (query) {
+        await search.setValue(query);
+      }
+      for (const key of keys) {
+        await search.trigger(`keydown.${key}`);
+      }
+
+      expect(wrapper.emitted('update:modelValue')).toEqual([[expected]]);
+      expect(wrapper.find('ul').exists()).toBe(false);
+      expect(document.activeElement).toBe(wrapper.get('button').element);
+      wrapper.unmount();
     });
 
-    await wrapper.get('button').trigger('click');
-    const search = wrapper.get('input[type="text"]:not(.sr-only)');
-    await search.setValue('feature');
-    await search.trigger('keydown.enter');
+    it('returns to the field without a change on Escape', async () => {
+      const { wrapper, search } = await openList('main');
 
-    expect(wrapper.emitted('update:modelValue')).toEqual([['feature/search']]);
+      await search.trigger('keydown.esc');
+
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      expect(document.activeElement).toBe(wrapper.get('button').element);
+      wrapper.unmount();
+    });
+
+    it('says when nothing matches', async () => {
+      const { wrapper, search } = await openList('main');
+
+      await search.setValue('v2');
+      await search.trigger('keydown.enter');
+
+      expect(wrapper.text()).toContain('no_results');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      wrapper.unmount();
+    });
   });
 
   it('shows a badge for the selected option on the trigger', async () => {

@@ -12,6 +12,7 @@
     />
     <button
       :id="id"
+      ref="button"
       type="button"
       class="border-wp-control-neutral-200 focus-visible:border-wp-control-neutral-300 bg-wp-control-neutral-100 text-wp-text-100 flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1 text-left focus-visible:outline-hidden"
       :aria-expanded="open"
@@ -36,13 +37,7 @@
         v-if="open"
         ref="dropdown"
         class="border-wp-control-neutral-200 bg-wp-control-neutral-100 fixed z-30 flex flex-col overflow-hidden rounded-md border"
-        :style="{
-          top: `${position.top}px`,
-          left: `${position.left}px`,
-          width: `${position.width}px`,
-          maxHeight: `${position.maxHeight}px`,
-        }"
-        role="listbox"
+        :style="position"
       >
         <div class="border-wp-control-neutral-200 border-b p-1">
           <input
@@ -51,16 +46,25 @@
             type="text"
             class="border-wp-control-neutral-200 focus-visible:border-wp-control-neutral-300 bg-wp-control-neutral-100 text-wp-text-100 w-full rounded-md border px-2 py-1 focus-visible:outline-hidden"
             :placeholder="searchPlaceholder || $t('search')"
-            @keydown.enter.prevent="selectFirstOption"
-            @keydown.esc.prevent="closeDropdown"
+            role="combobox"
+            aria-expanded="true"
+            :aria-controls="listboxId"
+            :aria-activedescendant="filteredOptions.length > 0 ? optionId(activeIndex) : undefined"
+            @keydown.down.prevent="moveActive(1)"
+            @keydown.up.prevent="moveActive(-1)"
+            @keydown.enter.prevent="selectActiveOption"
+            @keydown.esc.prevent="closeAndFocusButton"
+            @keydown.tab="closeAndFocusButton"
           />
         </div>
-        <ul v-if="filteredOptions.length > 0" class="max-h-60 overflow-auto overscroll-contain py-1">
+        <span v-if="filteredOptions.length === 0" class="text-wp-text-alt-100 px-2 py-2">{{ $t('no_results') }}</span>
+        <ul v-else :id="listboxId" class="max-h-60 overflow-auto overscroll-contain py-1" role="listbox">
           <li
-            v-for="option in filteredOptions"
+            v-for="(option, index) in filteredOptions"
+            :id="optionId(index)"
             :key="option.value"
             class="text-wp-text-100 hover:bg-wp-control-neutral-200 flex cursor-pointer items-center gap-2 px-2 py-1"
-            :class="{ 'bg-wp-control-neutral-200': option.value === modelValue }"
+            :class="{ 'bg-wp-control-neutral-200': index === activeIndex }"
             role="option"
             :aria-selected="option.value === modelValue"
             @mousedown.prevent="selectOption(option)"
@@ -76,7 +80,7 @@
 
 <script lang="ts" setup>
 import { onClickOutside, useEventListener } from '@vueuse/core';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 
 import Badge from '~/components/atomic/Badge.vue';
 import Icon from '~/components/atomic/Icon.vue';
@@ -107,13 +111,20 @@ const emit = defineEmits<{
 // px between field and dropdown, and kept free to the viewport edge
 const DROPDOWN_GAP = 4;
 const VIEWPORT_MARGIN = 16;
+// px, with less space below the field the dropdown opens above it if there is more
+const MIN_DROPDOWN_HEIGHT = 200;
+
+const listboxId = useId();
+const optionId = (index: number) => `${listboxId}-${index}`;
 
 const root = ref<HTMLElement | null>(null);
+const button = ref<HTMLElement | null>(null);
 const dropdown = ref<HTMLElement | null>(null);
 const searchInput = ref<HTMLInputElement | null>(null);
 const open = ref(false);
 const query = ref('');
-const position = ref({ top: 0, left: 0, width: 0, maxHeight: 0 });
+const activeIndex = ref(0);
+const position = ref<Partial<Record<'top' | 'bottom' | 'left' | 'width' | 'maxHeight', string>>>({});
 
 const selectedOption = computed(() => props.options.find((option) => option.value === props.modelValue));
 
@@ -152,21 +163,51 @@ watch(open, async (isOpen) => {
   }
   await nextTick();
   searchInput.value?.focus();
+  scrollToActive();
 });
+
+// Enter has to pick what the user typed or already selected, not just the first match
+watch(filteredOptions, resetActive);
 
 function updatePosition() {
   if (!root.value) {
     return;
   }
   const rect = root.value.getBoundingClientRect();
-  const top = rect.bottom + DROPDOWN_GAP;
+  const spaceBelow = window.innerHeight - rect.bottom - DROPDOWN_GAP - VIEWPORT_MARGIN;
+  const spaceAbove = rect.top - DROPDOWN_GAP - VIEWPORT_MARGIN;
+  const above = spaceBelow < MIN_DROPDOWN_HEIGHT && spaceAbove > spaceBelow;
   position.value = {
-    top,
-    left: rect.left,
-    width: rect.width,
+    ...(above
+      ? { bottom: `${window.innerHeight - rect.top + DROPDOWN_GAP}px` }
+      : { top: `${rect.bottom + DROPDOWN_GAP}px` }),
+    left: `${rect.left}px`,
+    width: `${rect.width}px`,
     // the options scroll instead of leaving the viewport on short screens
-    maxHeight: Math.max(0, window.innerHeight - top - VIEWPORT_MARGIN),
+    maxHeight: `${Math.max(0, above ? spaceAbove : spaceBelow)}px`,
   };
+}
+
+function resetActive() {
+  const target = query.value.trim() || props.modelValue;
+  activeIndex.value = Math.max(
+    0,
+    filteredOptions.value.findIndex((option) => option.text === target || option.value === target),
+  );
+}
+
+function scrollToActive() {
+  document.getElementById(optionId(activeIndex.value))?.scrollIntoView?.({ block: 'nearest' });
+}
+
+async function moveActive(step: 1 | -1) {
+  const index = activeIndex.value + step;
+  if (index < 0 || index >= filteredOptions.value.length) {
+    return;
+  }
+  activeIndex.value = index;
+  await nextTick();
+  scrollToActive();
 }
 
 function toggle() {
@@ -179,6 +220,7 @@ function toggle() {
 
 function openDropdown() {
   query.value = '';
+  resetActive();
   updatePosition();
   open.value = true;
 }
@@ -188,13 +230,18 @@ function closeDropdown() {
   query.value = '';
 }
 
-function selectOption(option: SelectOption) {
-  emit('update:modelValue', option.value);
+function closeAndFocusButton() {
   closeDropdown();
+  button.value?.focus();
 }
 
-function selectFirstOption() {
-  const [option] = filteredOptions.value;
+function selectOption(option: SelectOption) {
+  emit('update:modelValue', option.value);
+  closeAndFocusButton();
+}
+
+function selectActiveOption() {
+  const option = filteredOptions.value.at(activeIndex.value);
   if (option) {
     selectOption(option);
   }

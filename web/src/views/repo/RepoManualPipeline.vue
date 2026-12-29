@@ -22,7 +22,9 @@
         />
       </InputField>
       <InputField v-else-if="mode === 'tag'" v-slot="{ id }" :label="$t('repo.manual_pipeline.select_tag')">
+        <Icon v-if="tags === undefined" name="spinner" />
         <ComboboxField
+          v-else
           :id="id"
           v-model="tag"
           :options="tags"
@@ -33,7 +35,9 @@
       <InputField v-else v-slot="{ id }" :label="$t('repo.manual_pipeline.enter_commit')">
         <TextField :id="id" v-model="sha" :placeholder="$t('repo.manual_pipeline.enter_commit_placeholder')" />
       </InputField>
-      <span class="text-wp-text-alt-100 mb-2 text-sm">{{ $t('repo.manual_pipeline.event_note') }}</span>
+      <span v-if="mode !== 'branch'" class="text-wp-text-alt-100 mb-2 text-sm">
+        {{ $t('repo.manual_pipeline.event_note') }}
+      </span>
 
       <InputField v-slot="{ id }" :label="$t('repo.manual_pipeline.workflow.title')">
         <span class="text-wp-text-alt-100 mb-2 text-sm">{{ $t('repo.manual_pipeline.workflow.desc') }}</span>
@@ -110,7 +114,7 @@ const branch = ref(repo.value.default_branch);
 const tag = ref('');
 const sha = ref('');
 const branches = ref<SelectOption[]>([]);
-const tags = ref<SelectOption[]>([]);
+const tags = ref<SelectOption[]>(); // loaded when tag is selected as source
 const workflow = ref('');
 const workflows = ref<SelectOption[]>([]);
 const workflowsWarning = ref<string>();
@@ -131,7 +135,7 @@ const source = computed<ManualPipelineSource | undefined>(() => {
     return tag.value !== '' ? { tag: tag.value } : undefined;
   }
   const commit = sha.value.trim();
-  return /^[0-9a-f]{7,40}$/i.test(commit) ? { sha: commit } : undefined;
+  return /^[0-9a-f]{7,64}$/i.test(commit) ? { sha: commit } : undefined;
 });
 
 const isFormValid = computed(() => source.value !== undefined && isVariablesValid.value);
@@ -152,10 +156,6 @@ onMounted(async () => {
   }
 
   const branchData = await usePaginate((page) => apiClient.getRepoBranches(repo.value.id, { page }));
-  const tagData = await usePaginate((page) => apiClient.getRepoTags(repo.value.id, { page })).catch((error) => {
-    console.error('Error fetching tags:', error);
-    return [];
-  });
   const defaultBranch = repo.value.default_branch;
   branches.value = branchData
     .toSorted((a, b) => {
@@ -172,9 +172,20 @@ onMounted(async () => {
       value,
       badge: value === defaultBranch ? i18n.t('default') : undefined,
     }));
-  tags.value = tagData.map((value) => ({ text: value, value }));
   loading.value = false;
 });
+
+watch(
+  () => mode.value === 'tag',
+  async () => {
+    const tagData = await usePaginate((page) => apiClient.getRepoTags(repo.value.id, { page })).catch((error) => {
+      console.error('Error fetching tags:', error);
+      return [];
+    });
+    tags.value = tagData.map((value) => ({ text: value, value }));
+  },
+  { once: true },
+);
 
 // a commit SHA is typed, wait for the end of the input before the config is fetched
 const COMMIT_INPUT_DELAY = 300;
