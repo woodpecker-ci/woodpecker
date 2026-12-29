@@ -207,3 +207,69 @@ steps:
 			"steps must still mount the local repository for backends running on the host")
 	}
 }
+
+// TestExecDirMountsRepository checks which directory is mounted as the repository
+// when the argument ends in a slash, as shell completion adds it.
+func TestExecDirMountsRepository(t *testing.T) {
+	tests := []struct {
+		name      string
+		configDir string // holds the workflow, relative to the repository
+		workDir   string // runs the command, relative to the repository
+		arg       string
+	}{
+		{name: "config directory", configDir: ".woodpecker", workDir: ".", arg: ".woodpecker/"},
+		{name: "parent directory", configDir: ".", workDir: "sub", arg: "../"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// the working directory is reported with symlinks resolved, as on macOS
+			repoDir, err := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, err)
+			require.NoError(t, os.MkdirAll(filepath.Join(repoDir, tt.configDir), 0o755))
+			require.NoError(t, os.MkdirAll(filepath.Join(repoDir, tt.workDir), 0o755))
+			require.NoError(t, os.WriteFile(filepath.Join(repoDir, tt.configDir, "workflow.yaml"), []byte(`when:
+  - event: manual
+
+steps:
+  - name: build
+    image: alpine
+    commands:
+      - echo hello
+`), 0o600))
+			t.Chdir(filepath.Join(repoDir, tt.workDir))
+
+			var stepVolumes []string
+			engine := mocks.NewMockBackend(t)
+			engine.On("Name").Return("dummy")
+			engine.On("Load", mock.Anything).Return(&backend_types.BackendInfo{}, nil)
+			engine.On("SetupWorkflow", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+			engine.On("StartStep", mock.Anything, mock.Anything, mock.Anything).
+				Run(func(args mock.Arguments) {
+					step, _ := args.Get(1).(*backend_types.Step)
+					stepVolumes = step.Volumes
+				}).
+				Return(nil)
+			engine.On("TailStep", mock.Anything, mock.Anything, mock.Anything).
+				Return(io.NopCloser(strings.NewReader("")), nil)
+			engine.On("WaitStep", mock.Anything, mock.Anything, mock.Anything).
+				Return(&backend_types.State{Exited: true}, nil)
+			engine.On("DestroyStep", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+			engine.On("DestroyWorkflow", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+
+			originalBackends := backends
+			backends = []backend_types.Backend{engine}
+			t.Cleanup(func() { backends = originalBackends })
+
+			clearEnv(t)
+
+			require.NoError(t, Command.Run(t.Context(), []string{
+				"woodpecker-cli",
+				"--backend-engine", "dummy",
+				tt.arg,
+			}))
+
+			assert.Contains(t, stepVolumes, repoDir+":/woodpecker/src")
+		})
+	}
+}

@@ -83,7 +83,13 @@ func execDir(ctx context.Context, c *cli.Command, dir string) error {
 	if repoPath != "" {
 		repoPath, _ = filepath.Abs(repoPath)
 	} else {
-		repoPath, _ = filepath.Abs(filepath.Dir(dir))
+		// Dir returns "ci" for "ci/", so clean away a trailing slash first.
+		// Not for "../": it cleans to "..", whose Dir is "." and not the parent.
+		root := filepath.Clean(dir)
+		if filepath.Base(root) == ".." {
+			root = dir
+		}
+		repoPath, _ = filepath.Abs(filepath.Dir(root))
 	}
 	if runtime.GOOS == "windows" && c.String("backend-engine") != "local" {
 		repoPath = convertPathForWindows(repoPath)
