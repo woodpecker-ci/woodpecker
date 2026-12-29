@@ -245,7 +245,8 @@ func (c *Client) ListTags(owner, name string, opts *ListOpts) ([]*Tag, error) {
 
 func (c *Client) GetTag(owner, name, tag string) (*Tag, error) {
 	out := new(Tag)
-	uri := fmt.Sprintf(pathTag, c.base, owner, name, tag)
+	tagPath := url.URL{Path: tag}
+	uri := fmt.Sprintf(pathTag, c.base, owner, name, tagPath.EscapedPath())
 	_, err := c.do(uri, http.MethodGet, nil, out)
 	return out, err
 }

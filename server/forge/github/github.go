@@ -728,29 +728,9 @@ func (c *client) TagHead(ctx context.Context, u *model.User, r *model.Repo, tagN
 		return nil, err
 	}
 
-	opts := &github.ListOptions{Page: 1}
-	var sha string
-	for opts.Page > 0 {
-		tags, resp, err := client.Repositories.ListTags(ctx, r.Owner, r.Name, opts)
-		if err != nil {
-			return nil, err
-		}
-		for _, tag := range tags {
-			if tag.GetName() == tagName {
-				sha = tag.GetCommit().GetSHA()
-				break
-			}
-		}
-		if sha != "" {
-			break
-		}
-		opts.Page = resp.NextPage
-	}
-	if sha == "" {
-		return nil, fmt.Errorf("could not find tag %s", tagName)
-	}
-
-	return c.commit(ctx, client, r, sha)
+	// the full ref also resolves annotated tags to their commit
+	ref := url.URL{Path: "refs/tags/" + tagName}
+	return c.commit(ctx, client, r, ref.EscapedPath())
 }
 
 // Commit returns the commit for the specified SHA.

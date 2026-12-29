@@ -123,6 +123,11 @@ func TestTagHeadResolvesTagBeforeFetchingCommit(t *testing.T) {
 		case "/api/latest/projects/PRJ/repos/repo/tags":
 			tagCalls++
 			assert.Equal(t, "v1.0.0", r.URL.Query().Get("filterText"))
+			if r.URL.Query().Get("start") == "0" {
+				_, _ = w.Write([]byte(`{"isLastPage":false,"nextPageStart":25,"values":[{"displayId":"v1.0.0-rc1","latestCommit":"other-sha"}]}`))
+				return
+			}
+			assert.Equal(t, "25", r.URL.Query().Get("start"))
 			_, _ = w.Write([]byte(`{"isLastPage":true,"values":[{"displayId":"v1.0.0","latestCommit":"resolved-sha"}]}`))
 		case "/api/latest/projects/PRJ/repos/repo/commits/resolved-sha":
 			commitCalls++
@@ -145,8 +150,27 @@ func TestTagHeadResolvesTagBeforeFetchingCommit(t *testing.T) {
 		SHA:      "resolved-sha",
 		ForgeURL: "https://bitbucket.example/projects/PRJ/repos/repo/commits/resolved-sha",
 	}, commit)
-	assert.Equal(t, 1, tagCalls)
+	assert.Equal(t, 2, tagCalls)
 	assert.Equal(t, 1, commitCalls)
+}
+
+func TestStatusRef(t *testing.T) {
+	var body map[string]any
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(s.Close)
+
+	c := &client{urlAPI: s.URL}
+
+	require.NoError(t, c.Status(t.Context(), fakeUser, fakeRepo, &model.Pipeline{Commit: "abc", Branch: "main"}, fakeWorkflow))
+	assert.Equal(t, "refs/heads/main", body["ref"])
+
+	// started from a tag or a commit
+	require.NoError(t, c.Status(t.Context(), fakeUser, fakeRepo, &model.Pipeline{Commit: "abc", Ref: "refs/tags/v1.0.0"}, fakeWorkflow))
+	assert.NotContains(t, body, "ref")
 }
 
 func TestTagsFetchesSinglePage(t *testing.T) {

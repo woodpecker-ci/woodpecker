@@ -224,12 +224,10 @@ func TestRepositoryRefs(t *testing.T) {
 		switch r.URL.Path {
 		case "/repos/octocat/Hello-World/tags":
 			tagListCalls++
-			if tagListCalls == 1 {
-				assert.Equal(t, "2", r.URL.Query().Get("page"))
-				assert.Equal(t, "25", r.URL.Query().Get("per_page"))
-			}
+			assert.Equal(t, "2", r.URL.Query().Get("page"))
+			assert.Equal(t, "25", r.URL.Query().Get("per_page"))
 			_, _ = w.Write([]byte(`[{"name":"v1.0.0","commit":{"sha":"tag-sha"}}]`))
-		case "/repos/octocat/Hello-World/commits/tag-sha":
+		case "/repos/octocat/Hello-World/commits/refs/tags/release/v1.0.0#1":
 			commitCalls++
 			_, _ = w.Write([]byte(`{"sha":"tag-sha","html_url":"https://github.com/octocat/Hello-World/commit/tag-sha"}`))
 		case "/repos/octocat/Hello-World/commits/commit-sha":
@@ -256,7 +254,7 @@ func TestRepositoryRefs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"v1.0.0"}, tags)
 
-	tagCommit, err := c.TagHead(ctx, user, repo, "v1.0.0")
+	tagCommit, err := c.TagHead(ctx, user, repo, "release/v1.0.0#1")
 	require.NoError(t, err)
 	assert.Equal(t, &model.Commit{
 		SHA:      "tag-sha",
@@ -269,7 +267,11 @@ func TestRepositoryRefs(t *testing.T) {
 		SHA:      "commit-sha",
 		ForgeURL: "https://github.com/octocat/Hello-World/commit/commit-sha",
 	}, commit)
+	assert.Equal(t, 1, tagListCalls)
 	assert.Equal(t, 2, commitCalls)
+
+	_, err = c.TagHead(ctx, user, repo, "does-not-exist")
+	assert.Error(t, err)
 }
 
 var (

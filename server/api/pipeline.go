@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -78,7 +79,7 @@ func CreatePipeline(c *gin.Context) {
 
 	lastCommit, label, err := resolveManualCommit(c, _forge, user, repo, &opts)
 	if err != nil {
-		c.String(http.StatusBadRequest, "could not resolve ref: %s", err)
+		handleResolveErr(c, err)
 		return
 	}
 
@@ -110,6 +111,20 @@ func resolveManualCommit(ctx context.Context, _forge forge.Forge, user *model.Us
 		commit, err = _forge.Commit(ctx, user, repo, opts.SHA)
 		return commit, opts.SHA, err
 	}
+}
+
+// handleResolveErr reports that the branch, tag or commit of a manual pipeline could not be resolved.
+func handleResolveErr(c *gin.Context, err error) {
+	err = fmt.Errorf("could not resolve ref: %w", err)
+
+	// the forge did not answer, so the ref itself can be fine
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		_ = c.AbortWithError(http.StatusInternalServerError, err)
+		return
+	}
+
+	c.String(http.StatusBadRequest, "%s", err)
 }
 
 func createTmpPipeline(event model.WebhookEvent, commit *model.Commit, user *model.User, opts *model.PipelineOptions, label string) *model.Pipeline {
@@ -182,7 +197,7 @@ func GetRepoWorkflows(c *gin.Context) {
 
 	lastCommit, label, err := resolveManualCommit(c, _forge, user, repo, &opts)
 	if err != nil {
-		c.String(http.StatusBadRequest, "could not resolve ref: %s", err)
+		handleResolveErr(c, err)
 		return
 	}
 

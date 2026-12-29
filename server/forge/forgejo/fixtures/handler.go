@@ -271,7 +271,7 @@ const repoTagsPayload = `
 [
 	{
 		"name": "v1.0.0",
-		"id": "tag-sha",
+		"id": "tag-object-sha",
 		"commit": {
 			"url": "http://localhost/api/v1/repos/test_name/repo_name/git/commits/tag-sha",
 			"sha": "tag-sha",
@@ -284,7 +284,7 @@ const repoTagsPayload = `
 const repoTagPayload = `
 {
 	"name": "v1.0.0",
-	"id": "tag-sha",
+	"id": "tag-object-sha",
 	"commit": {
 		"url": "http://localhost/api/v1/repos/test_name/repo_name/git/commits/tag-sha",
 		"sha": "tag-sha",

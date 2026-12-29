@@ -348,7 +348,10 @@ func (c *client) Status(ctx context.Context, u *model.User, repo *model.Repo, pi
 		Duration:    uint64((pipeline.Finished - pipeline.Started) * millisecondsInSecond),
 		Parent:      common.GetPipelineStatusContext(repo, pipeline, workflow),
 		DateAdded:   bitbucket.DateTime(time.Unix(pipeline.Started, 0)),
-		Ref:         fmt.Sprintf("refs/heads/%s", pipeline.Branch),
+	}
+	// manual pipelines of a tag or commit have no branch
+	if pipeline.Branch != "" {
+		status.Ref = fmt.Sprintf("refs/heads/%s", pipeline.Branch)
 	}
 	_, err = bc.Projects.CreateBuildStatus(ctx, repo.Owner, repo.Name, pipeline.Commit, status)
 	return err
@@ -439,17 +442,24 @@ func (c *client) TagHead(ctx context.Context, u *model.User, r *model.Repo, tagN
 		return nil, fmt.Errorf("unable to create bitbucket client: %w", err)
 	}
 
-	var tags bitbucketTagList
-	_, err = bc.GetPaged(ctx, "api", fmt.Sprintf("projects/%s/repos/%s/tags", r.Owner, r.Name), &tags, &bitbucket.BranchSearchOptions{Filter: tagName})
-	if err != nil {
-		return nil, fmt.Errorf("unable to get tag: %w", err)
-	}
-	for _, tag := range tags.Values {
-		if tag.DisplayID == tagName {
-			return c.commit(ctx, u, r, tag.LatestCommit)
+	// the filter matches parts of a name, so the tag can be on a later page
+	opts := &bitbucket.BranchSearchOptions{Filter: tagName}
+	for {
+		var tags bitbucketTagList
+		_, err := bc.GetPaged(ctx, "api", fmt.Sprintf("projects/%s/repos/%s/tags", r.Owner, r.Name), &tags, opts)
+		if err != nil {
+			return nil, fmt.Errorf("unable to get tag: %w", err)
 		}
+		for _, tag := range tags.Values {
+			if tag.DisplayID == tagName {
+				return c.commit(ctx, u, r, tag.LatestCommit)
+			}
+		}
+		if tags.LastPage {
+			return nil, fmt.Errorf("no matching tag found")
+		}
+		opts.Start = tags.NextPageStart
 	}
-	return nil, fmt.Errorf("no matching tag found")
 }
 
 // Commit returns the commit for the specified SHA.

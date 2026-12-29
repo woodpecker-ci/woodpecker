@@ -83,3 +83,19 @@ func TestGetUserWorkspaceMembership(t *testing.T) {
 		assert.Equal(t, 0, requests)
 	})
 }
+
+func TestGetTagEscapesName(t *testing.T) {
+	var path string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_, _ = w.Write([]byte(`{"name":"tag","target":{"hash":"abc"}}`))
+	}))
+	t.Cleanup(server.Close)
+	client := NewClient(t.Context(), server.URL, http.DefaultClient)
+
+	for _, tag := range []string{"v1.0.0", "release/v1", "build#12", "100%", "a?b"} {
+		_, err := client.GetTag("owner", "repo", tag)
+		require.NoError(t, err)
+		assert.Equal(t, "/2.0/repositories/owner/repo/refs/tags/"+tag, path)
+	}
+}

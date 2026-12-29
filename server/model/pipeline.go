@@ -17,6 +17,7 @@ package model
 
 import (
 	"fmt"
+	"regexp"
 
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/errors"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/metadata"
@@ -134,7 +135,10 @@ type PipelineOptions struct {
 	Workflow  string            `json:"workflow,omitempty"` // only run this workflow and its hard dependencies
 } //	@name	PipelineOptions
 
-// Validate ensures exactly one of Branch, Tag, or SHA is set.
+// a full or short SHA-1 or SHA-256 commit hash
+var commitSHA = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
+
+// Validate ensures exactly one of Branch, Tag, or SHA is set and that SHA looks like a commit hash.
 func (o *PipelineOptions) Validate() error {
 	n := 0
 	if o.Branch != "" {
@@ -148,6 +152,9 @@ func (o *PipelineOptions) Validate() error {
 	}
 	if n != 1 {
 		return fmt.Errorf("exactly one of branch, tag, or sha must be set")
+	}
+	if o.SHA != "" && !commitSHA.MatchString(o.SHA) {
+		return fmt.Errorf("sha must be a commit hash with 7 to 64 hexadecimal characters")
 	}
 	return nil
 }

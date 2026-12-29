@@ -16,10 +16,12 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -999,11 +1001,11 @@ func TestGetRepoWorkflows(t *testing.T) {
 	})
 
 	t.Run("lists the workflows of a commit", func(t *testing.T) {
-		w, mockForge := run(t, "?sha=abc123", configData, nil)
+		w, mockForge := run(t, "?sha=abc1234", configData, nil)
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.JSONEq(t, expectedWorkflows, w.Body.String())
-		mockForge.AssertCalled(t, "Commit", mock.Anything, fakeUser, fakeRepo, "abc123")
+		mockForge.AssertCalled(t, "Commit", mock.Anything, fakeUser, fakeRepo, "abc1234")
 		mockForge.AssertNotCalled(t, "BranchHead", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	})
 
@@ -1024,24 +1026,38 @@ func TestGetRepoWorkflows(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
-	t.Run("reports a commit that does not exist", func(t *testing.T) {
-		mockForge := forge_mocks.NewMockForge(t)
-		mockForge.On("Commit", mock.Anything, fakeUser, fakeRepo, "deadbee").Return(nil, assert.AnError)
-		mockManager := manager_mocks.NewMockManager(t)
-		mockManager.On("ForgeFromRepo", fakeRepo).Return(mockForge, nil)
-		server.Config.Services.Manager = mockManager
+	t.Run("reports a commit that cannot be resolved", func(t *testing.T) {
+		tests := []struct {
+			name     string
+			err      error
+			wantCode int
+		}{
+			{name: "commit does not exist", err: assert.AnError, wantCode: http.StatusBadRequest},
+			{name: "forge does not answer", err: &url.Error{Op: "Get", URL: "https://forge", Err: context.DeadlineExceeded}, wantCode: http.StatusInternalServerError},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				mockForge := forge_mocks.NewMockForge(t)
+				mockForge.On("Commit", mock.Anything, fakeUser, fakeRepo, "deadbee").Return(nil, tt.err)
+				mockManager := manager_mocks.NewMockManager(t)
+				mockManager.On("ForgeFromRepo", fakeRepo).Return(mockForge, nil)
+				server.Config.Services.Manager = mockManager
 
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Set("store", store_mocks.NewMockStore(t))
-		c.Set("repo", fakeRepo)
-		c.Set("user", fakeUser)
-		c.Request = httptest.NewRequest(http.MethodGet, "/workflows?sha=deadbee", nil)
+				w := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(w)
+				c.Set("store", store_mocks.NewMockStore(t))
+				c.Set("repo", fakeRepo)
+				c.Set("user", fakeUser)
+				c.Request = httptest.NewRequest(http.MethodGet, "/workflows?sha=deadbee", nil)
 
-		GetRepoWorkflows(c)
+				GetRepoWorkflows(c)
 
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-		assert.Contains(t, w.Body.String(), "could not resolve ref")
+				assert.Equal(t, tt.wantCode, c.Writer.Status())
+				if tt.wantCode == http.StatusBadRequest {
+					assert.Contains(t, w.Body.String(), "could not resolve ref")
+				}
+			})
+		}
 	})
 
 	t.Run("returns an empty list without config", func(t *testing.T) {
