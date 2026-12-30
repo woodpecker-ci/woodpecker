@@ -142,6 +142,56 @@ func TestSetupWorkflow(t *testing.T) {
 	assert.NoError(t, err, "headless service should be created during workflow setup")
 }
 
+// Regression test for #7828: a failed SetupWorkflow cleans up only what it
+// created itself and leaves pre-existing resources (another attempt's) alone.
+func TestSetupWorkflowFailureCleanup(t *testing.T) {
+	namespace := "foo"
+	volumePath := "volume-name:/woodpecker"
+	taskUUID := "11301"
+
+	newEngine := func(objects ...kube_runtime.Object) kube {
+		return kube{
+			config: &config{
+				Namespace:    namespace,
+				StorageClass: "hdd",
+				VolumeSize:   "1G",
+			},
+			client: fake.NewClientset(objects...),
+		}
+	}
+	conf := &types.Config{
+		Volume: volumePath,
+		Stages: []*types.Stage{{Steps: []*types.Step{{OrgID: 42, Name: "step", UUID: "123"}}}},
+	}
+
+	t.Run("headless service already exists removes the volume this attempt created", func(t *testing.T) {
+		engine := newEngine(&kube_core_v1.Service{
+			ObjectMeta: kube_meta_v1.ObjectMeta{Name: "wp-hsvc-" + taskUUID, Namespace: namespace}, //nolint:modernize // TypeMeta is embedded first, the field name is required
+		})
+
+		err := engine.SetupWorkflow(t.Context(), conf, taskUUID)
+		require.Error(t, err)
+
+		_, err = engine.client.CoreV1().PersistentVolumeClaims(namespace).Get(t.Context(), "volume-name", kube_meta_v1.GetOptions{})
+		assert.True(t, kube_errors.IsNotFound(err), "volume created by the failed setup should be removed again")
+
+		_, err = engine.client.CoreV1().Services(namespace).Get(t.Context(), "wp-hsvc-"+taskUUID, kube_meta_v1.GetOptions{})
+		assert.NoError(t, err, "pre-existing headless service must not be removed")
+	})
+
+	t.Run("volume already exists is left alone", func(t *testing.T) {
+		engine := newEngine(&kube_core_v1.PersistentVolumeClaim{
+			ObjectMeta: kube_meta_v1.ObjectMeta{Name: "volume-name", Namespace: namespace}, //nolint:modernize // TypeMeta is embedded first, the field name is required
+		})
+
+		err := engine.SetupWorkflow(t.Context(), conf, taskUUID)
+		require.Error(t, err)
+
+		_, err = engine.client.CoreV1().PersistentVolumeClaims(namespace).Get(t.Context(), "volume-name", kube_meta_v1.GetOptions{})
+		assert.NoError(t, err, "pre-existing volume must not be removed")
+	})
+}
+
 func TestAffinityFromCliContext(t *testing.T) {
 	t.Setenv("WOODPECKER_BACKEND_K8S_NAMESPACE", "")
 	t.Setenv("WOODPECKER_BACKEND_K8S_POD_AFFINITY", `{

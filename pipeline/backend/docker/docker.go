@@ -168,6 +168,14 @@ func (e *docker) Load(ctx context.Context) (*backend_types.BackendInfo, error) {
 func (e *docker) SetupWorkflow(ctx context.Context, conf *backend_types.Config, taskUUID string) error {
 	log.Trace().Str("taskUUID", taskUUID).Msg("create workflow environment")
 
+	// VolumeCreate is a no-op if the volume already exists, so remember
+	// whether it pre-existed: it may belong to another attempt of the same
+	// workflow that is still running, and must not be removed by us (#7828).
+	// On any inspect error other than "not found" we assume it existed and
+	// let VolumeCreate surface the real error.
+	_, inspectErr := e.client.VolumeInspect(ctx, conf.Volume, client.VolumeInspectOptions{})
+	volumeExisted := !errdefs.IsNotFound(inspectErr)
+
 	_, err := e.client.VolumeCreate(ctx, client.VolumeCreateOptions{
 		Name:   conf.Volume,
 		Driver: volumeDriver,
@@ -184,7 +192,19 @@ func (e *docker) SetupWorkflow(ctx context.Context, conf *backend_types.Config, 
 		Driver:     networkDriver,
 		EnableIPv6: &e.config.enableIPv6,
 	})
-	return err
+	if err != nil {
+		// Setup failed (e.g. the network already exists because a previous
+		// attempt is still running). Only remove the volume if this attempt
+		// created it, and never force-remove: a volume in use by the other
+		// attempt's containers must stay.
+		if !volumeExisted {
+			if _, rmErr := e.client.VolumeRemove(ctx, conf.Volume, client.VolumeRemoveOptions{}); rmErr != nil {
+				log.Error().Err(rmErr).Msgf("could not remove volume '%s' after failed setup", conf.Volume)
+			}
+		}
+		return err
+	}
+	return nil
 }
 
 func (e *docker) StartStep(ctx context.Context, step *backend_types.Step, taskUUID string) error {

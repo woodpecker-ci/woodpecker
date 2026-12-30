@@ -97,7 +97,7 @@ func (e *local) Load(ctx context.Context) (*types.BackendInfo, error) {
 	}, nil
 }
 
-func (e *local) SetupWorkflow(_ context.Context, _ *types.Config, taskUUID string) error {
+func (e *local) SetupWorkflow(_ context.Context, _ *types.Config, taskUUID string) (err error) {
 	log.Trace().Str("taskUUID", taskUUID).Msg("create workflow environment")
 
 	baseDir, err := os.MkdirTemp(e.tempDir, "woodpecker-local-*")
@@ -111,14 +111,26 @@ func (e *local) SetupWorkflow(_ context.Context, _ *types.Config, taskUUID strin
 	}
 	e.workflows.Store(taskUUID, state)
 
-	if err := os.Mkdir(state.homeDir, 0o700); err != nil {
+	// DestroyWorkflow is not called after a failed setup (#7828), so clean
+	// up this attempt's own temp dir here. Only drop the map entry if it
+	// still points to our state, never another attempt's.
+	defer func() {
+		if err != nil {
+			e.workflows.CompareAndDelete(taskUUID, state)
+			if rmErr := os.RemoveAll(baseDir); rmErr != nil {
+				log.Error().Err(rmErr).Msgf("could not remove temp dir '%s' after failed setup", baseDir)
+			}
+		}
+	}()
+
+	if err = os.Mkdir(state.homeDir, 0o700); err != nil {
 		return err
 	}
 
 	// normal workspace setup case
 	if CLIWorkaroundExecAtDir == "" {
 		state.workspaceDir = filepath.Join(baseDir, "workspace")
-		if err := os.Mkdir(state.workspaceDir, 0o700); err != nil {
+		if err = os.Mkdir(state.workspaceDir, 0o700); err != nil {
 			return err
 		}
 	} else
@@ -127,7 +139,7 @@ func (e *local) SetupWorkflow(_ context.Context, _ *types.Config, taskUUID strin
 		state.workspaceDir = CLIWorkaroundExecAtDir
 		if stat, err := os.Stat(CLIWorkaroundExecAtDir); os.IsNotExist(err) {
 			log.Debug().Msgf("create workspace directory '%s' set by internal flag", CLIWorkaroundExecAtDir)
-			if err := os.Mkdir(state.workspaceDir, 0o700); err != nil {
+			if err = os.Mkdir(state.workspaceDir, 0o700); err != nil {
 				return err
 			}
 		} else if !stat.IsDir() {

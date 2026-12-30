@@ -266,6 +266,12 @@ func (e *kube) SetupWorkflow(ctx context.Context, conf *types.Config, taskUUID s
 	log.Trace().Str("taskUUID", taskUUID).Msgf("Creating workflow headless service")
 	_, err = startHeadlessService(ctx, e, namespace, taskUUID)
 	if err != nil {
+		// The volume above was created by this attempt (Create fails if it
+		// already exists), so remove it again instead of leaking it.
+		// DestroyWorkflow is not called after a failed setup (#7828).
+		if rmErr := stopVolume(ctx, e, conf.Volume, namespace, e.config.newDefaultDeleteOptions()); rmErr != nil {
+			log.Error().Err(rmErr).Msg("could not delete workflow volume after failed setup")
+		}
 		return err
 	}
 
