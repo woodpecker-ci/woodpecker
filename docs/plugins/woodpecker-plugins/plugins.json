@@ -429,6 +429,11 @@
       "name": "Launch Readiness",
       "docs": "https://raw.githubusercontent.com/LaunchYay/launch-readiness/main/container/docs.md",
       "verified": false
+    },
+    {
+      "name": "SupaBird",
+      "docs": "https://raw.githubusercontent.com/Farid18baku/woodpecker-supabird/main/docs.md",
+      "verified": false
     }
   ]
 }
