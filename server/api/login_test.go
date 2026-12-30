@@ -470,6 +470,165 @@ func TestHandleAuth(t *testing.T) {
 		assert.Equal(t, "/", c.Writer.Header().Get("Location"))
 		assert.NotEmpty(t, c.Writer.Header().Get("Set-Cookie"))
 	})
+
+	t.Run("should register and grant admin on primary forge when primaryForgeOnly is enabled and forge returns zero ForgeID", func(t *testing.T) {
+		_manager := manager_mocks.NewMockManager(t)
+		_forge := forge_mocks.NewMockForge(t)
+		_store := store_mocks.NewMockStore(t)
+		server.Config.Services.Manager = _manager
+		server.Config.Permissions.Open = false
+		server.Config.Permissions.Orgs = permissions.NewOrgs(nil)
+		server.Config.Permissions.Admins = permissions.NewAdmins([]string{"primary-admin"}, true)
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("store", _store)
+
+		stateToken := token.New(token.OAuthStateToken)
+		stateToken.Set("forge-id", "1")
+		signedState, err := stateToken.SignExpires(server.Config.Server.JWTSecret, time.Now().Add(time.Minute).Unix())
+		assert.NoError(t, err)
+
+		query := url.Values{}
+		query.Set("code", "valid_code")
+		query.Set("state", signedState)
+		c.Request = &http.Request{
+			Header: make(http.Header),
+			URL: &url.URL{
+				Scheme:   "https",
+				RawQuery: query.Encode(),
+			},
+		}
+
+		// Forge adapters do not populate ForgeID on the returned user.
+		forgeUser := &model.User{
+			ForgeRemoteID: "remote-admin-1",
+			Login:         "primary-admin",
+			Email:         "admin@example.com",
+		}
+
+		_manager.On("ForgeByID", int64(model.PrimaryForgeID)).Return(_forge, nil)
+		_store.On("ForgeGet", int64(model.PrimaryForgeID)).Return(&model.Forge{ID: model.PrimaryForgeID}, nil)
+		_forge.On("Login", mock.Anything, mock.Anything).Return(forgeUser, "", nil)
+		_store.On("GetUserByRemoteID", int64(model.PrimaryForgeID), forgeUser.ForgeRemoteID).Return(nil, types.ErrRecordNotExist)
+		_store.On("GetUserByLogin", int64(model.PrimaryForgeID), forgeUser.Login).Return(nil, types.ErrRecordNotExist)
+		_store.On("CreateUser", mock.Anything).Return(nil)
+		_store.On("OrgFindByName", forgeUser.Login, int64(model.PrimaryForgeID)).Return(nil, types.ErrRecordNotExist)
+		_store.On("OrgCreate", mock.Anything).Return(nil)
+		_store.On("UpdateUser", mock.MatchedBy(func(u *model.User) bool {
+			return u.Login == forgeUser.Login && u.ForgeID == model.PrimaryForgeID && u.Admin
+		})).Return(nil)
+		_store.On("PermPrune", mock.Anything, []int64(nil)).Return(nil)
+		_store.On("RepoList", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+		_forge.On("Repos", mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+
+		api.HandleAuth(c)
+
+		assert.Equal(t, http.StatusSeeOther, c.Writer.Status())
+		assert.Equal(t, "/", c.Writer.Header().Get("Location"))
+		assert.NotEmpty(t, c.Writer.Header().Get("Set-Cookie"))
+	})
+
+	t.Run("should deny registration on non-primary forge when primaryForgeOnly is enabled", func(t *testing.T) {
+		_manager := manager_mocks.NewMockManager(t)
+		_forge := forge_mocks.NewMockForge(t)
+		_store := store_mocks.NewMockStore(t)
+		server.Config.Services.Manager = _manager
+		server.Config.Permissions.Open = false
+		server.Config.Permissions.Orgs = permissions.NewOrgs(nil)
+		server.Config.Permissions.Admins = permissions.NewAdmins([]string{"secondary-admin"}, true)
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("store", _store)
+
+		stateToken := token.New(token.OAuthStateToken)
+		stateToken.Set("forge-id", "2")
+		signedState, err := stateToken.SignExpires(server.Config.Server.JWTSecret, time.Now().Add(time.Minute).Unix())
+		assert.NoError(t, err)
+
+		query := url.Values{}
+		query.Set("code", "valid_code")
+		query.Set("state", signedState)
+		c.Request = &http.Request{
+			Header: make(http.Header),
+			URL: &url.URL{
+				Scheme:   "https",
+				RawQuery: query.Encode(),
+			},
+		}
+
+		forgeUser := &model.User{
+			ForgeRemoteID: "remote-admin-2",
+			Login:         "secondary-admin",
+			Email:         "admin2@example.com",
+		}
+
+		_manager.On("ForgeByID", int64(2)).Return(_forge, nil)
+		_store.On("ForgeGet", int64(2)).Return(&model.Forge{ID: 2}, nil)
+		_forge.On("Login", mock.Anything, mock.Anything).Return(forgeUser, "", nil)
+		_store.On("GetUserByRemoteID", int64(2), forgeUser.ForgeRemoteID).Return(nil, types.ErrRecordNotExist)
+		_store.On("GetUserByLogin", int64(2), forgeUser.Login).Return(nil, types.ErrRecordNotExist)
+
+		api.HandleAuth(c)
+
+		assert.Equal(t, http.StatusSeeOther, c.Writer.Status())
+		assert.Equal(t, "/login?error=registration_closed", c.Writer.Header().Get("Location"))
+	})
+
+	t.Run("should not grant admin on non-primary forge when open and primaryForgeOnly is enabled", func(t *testing.T) {
+		_manager := manager_mocks.NewMockManager(t)
+		_forge := forge_mocks.NewMockForge(t)
+		_store := store_mocks.NewMockStore(t)
+		server.Config.Services.Manager = _manager
+		server.Config.Permissions.Open = true
+		server.Config.Permissions.Orgs = permissions.NewOrgs(nil)
+		server.Config.Permissions.Admins = permissions.NewAdmins([]string{"secondary-admin"}, true)
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("store", _store)
+
+		stateToken := token.New(token.OAuthStateToken)
+		stateToken.Set("forge-id", "2")
+		signedState, err := stateToken.SignExpires(server.Config.Server.JWTSecret, time.Now().Add(time.Minute).Unix())
+		assert.NoError(t, err)
+
+		query := url.Values{}
+		query.Set("code", "valid_code")
+		query.Set("state", signedState)
+		c.Request = &http.Request{
+			Header: make(http.Header),
+			URL: &url.URL{
+				Scheme:   "https",
+				RawQuery: query.Encode(),
+			},
+		}
+
+		forgeUser := &model.User{
+			ForgeRemoteID: "remote-admin-2",
+			Login:         "secondary-admin",
+			Email:         "admin2@example.com",
+		}
+
+		_manager.On("ForgeByID", int64(2)).Return(_forge, nil)
+		_store.On("ForgeGet", int64(2)).Return(&model.Forge{ID: 2}, nil)
+		_forge.On("Login", mock.Anything, mock.Anything).Return(forgeUser, "", nil)
+		_store.On("GetUserByRemoteID", int64(2), forgeUser.ForgeRemoteID).Return(nil, types.ErrRecordNotExist)
+		_store.On("GetUserByLogin", int64(2), forgeUser.Login).Return(nil, types.ErrRecordNotExist)
+		_store.On("CreateUser", mock.Anything).Return(nil)
+		_store.On("OrgFindByName", forgeUser.Login, int64(2)).Return(nil, types.ErrRecordNotExist)
+		_store.On("OrgCreate", mock.Anything).Return(nil)
+		_store.On("UpdateUser", mock.MatchedBy(func(u *model.User) bool {
+			return u.Login == forgeUser.Login && u.ForgeID == 2 && !u.Admin
+		})).Return(nil)
+		_store.On("PermPrune", mock.Anything, []int64(nil)).Return(nil)
+		_store.On("RepoList", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+		_forge.On("Repos", mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+
+		api.HandleAuth(c)
+
+		assert.Equal(t, http.StatusSeeOther, c.Writer.Status())
+		assert.Equal(t, "/", c.Writer.Header().Get("Location"))
+		assert.NotEmpty(t, c.Writer.Header().Get("Set-Cookie"))
+	})
 }
 
 func TestHandleAuthUpdatesTokenExpiry(t *testing.T) {
