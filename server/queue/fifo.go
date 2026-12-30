@@ -19,6 +19,7 @@ import (
 	"container/list"
 	"context"
 	"errors"
+	"maps"
 	"sync"
 	"time"
 
@@ -227,19 +228,28 @@ func (q *fifo) Info(_ context.Context) InfoT {
 
 	for element := q.pending.Front(); element != nil; element = element.Next() {
 		task, _ := element.Value.(*model.Task)
-		stats.Pending = append(stats.Pending, task)
+		stats.Pending = append(stats.Pending, snapshotTask(task))
 	}
 	for element := q.waitingOnDeps.Front(); element != nil; element = element.Next() {
 		task, _ := element.Value.(*model.Task)
-		stats.WaitingOnDeps = append(stats.WaitingOnDeps, task)
+		stats.WaitingOnDeps = append(stats.WaitingOnDeps, snapshotTask(task))
 	}
 	for _, entry := range q.running {
-		stats.Running = append(stats.Running, entry.item)
+		stats.Running = append(stats.Running, snapshotTask(entry.item))
 	}
 	stats.Paused = q.paused
 
 	q.Unlock()
 	return stats
+}
+
+// snapshotTask copies a task for callers that read it without holding the
+// queue lock. The queue changes AgentID and DepStatus of its tasks later, so
+// those must not be shared; the other fields are not changed by the queue.
+func snapshotTask(task *model.Task) *model.Task {
+	snapshot := *task
+	snapshot.DepStatus = maps.Clone(task.DepStatus)
+	return &snapshot
 }
 
 // Pause stops the queue from handing out new work items in Poll.

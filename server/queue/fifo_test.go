@@ -669,6 +669,36 @@ func TestFifoDependencies(t *testing.T) {
 	})
 }
 
+func TestFifoInfoReturnsSnapshots(t *testing.T) {
+	ctx, cancel, q := setupTestQueue(t)
+	defer cancel(nil)
+
+	task1 := &model.Task{ID: "snapshot-1"}
+	task2 := &model.Task{
+		ID:           "snapshot-2",
+		Dependencies: []string{"snapshot-1"},
+		DepStatus:    make(map[string]model.StatusValue),
+	}
+	assert.NoError(t, q.PushAtOnce(ctx, []*model.Task{task2, task1}))
+	waitForProcess()
+
+	info := q.Info(ctx)
+	require.Len(t, info.Pending, 1)
+	require.Len(t, info.WaitingOnDeps, 1)
+
+	got, err := q.Poll(ctx, 42, filterFnTrue)
+	require.NoError(t, err)
+	require.Equal(t, task1.ID, got.ID)
+	assert.Equal(t, int64(42), got.AgentID)
+	require.NoError(t, q.Done(ctx, got.ID, model.StatusSuccess))
+	waitForProcess()
+	assert.Equal(t, model.StatusSuccess, task2.DepStatus["snapshot-1"])
+
+	// The queue has changed its own tasks since, but not the ones Info returned.
+	assert.Equal(t, int64(0), info.Pending[0].AgentID)
+	assert.Empty(t, info.WaitingOnDeps[0].DepStatus)
+}
+
 func TestFifoFilterWaiting(t *testing.T) {
 	tests := []struct {
 		name    string
