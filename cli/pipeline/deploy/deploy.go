@@ -17,9 +17,9 @@ package deploy
 import (
 	"context"
 	"fmt"
-	"html/template"
 	"os"
 	"strconv"
+	"text/template"
 
 	"github.com/urfave/cli/v3"
 
