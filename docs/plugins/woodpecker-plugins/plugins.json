@@ -434,6 +434,11 @@
       "name": "SupaBird",
       "docs": "https://raw.githubusercontent.com/Farid18baku/woodpecker-supabird/main/docs.md",
       "verified": false
+    },
+    {
+      "name": "Automatio",
+      "docs": "https://raw.githubusercontent.com/automatio-co/cli/main/ci/plugin/docs.md",
+      "verified": false
     }
   ]
 }
