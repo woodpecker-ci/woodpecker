@@ -424,6 +424,11 @@
       "name": "UniRate Exchange Rates",
       "docs": "https://raw.githubusercontent.com/UniRate-API/woodpecker-unirate/main/docs.md",
       "verified": false
+    },
+    {
+      "name": "Launch Readiness",
+      "docs": "https://raw.githubusercontent.com/LaunchYay/launch-readiness/main/container/docs.md",
+      "verified": false
     }
   ]
 }
