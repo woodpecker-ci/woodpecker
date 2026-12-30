@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @Farid18baku, @Ishaan3H, @LaunchYay, @PRIMITIFA, @PettingFishV, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rob-unirateapi, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
+@6543, @Farid18baku, @Ishaan3H, @LaunchYay, @PRIMITIFA, @PettingFishV, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rob-unirateapi, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @shtefcs, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
 
 ### 🔒 Security
 
@@ -50,6 +50,7 @@
 
 ### 📚 Documentation
 
+- docs: add the Automatio plugin to the index [[#7832](https://github.com/woodpecker-ci/woodpecker/pull/7832)]
 - docs: add the SupaBird plugin [[#7822](https://github.com/woodpecker-ci/woodpecker/pull/7822)]
 - docs(plugins): add Launch Readiness to the plugin index [[#7830](https://github.com/woodpecker-ci/woodpecker/pull/7830)]
 - Used more reliable gitlab.com URLs for KudoCI docs links [[#7809](https://github.com/woodpecker-ci/woodpecker/pull/7809)]
