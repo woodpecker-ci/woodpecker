@@ -1,10 +1,10 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-29
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-30
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @Ishaan3H, @PRIMITIFA, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rob-unirateapi, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
+@6543, @Farid18baku, @Ishaan3H, @LaunchYay, @PRIMITIFA, @PettingFishV, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rob-unirateapi, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
 
 ### 🔒 Security
 
@@ -31,6 +31,7 @@
 
 ### 🐛 Bug Fixes
 
+- Fix cli exec skipping steps with a path filter when no changed files are given [[#7826](https://github.com/woodpecker-ci/woodpecker/pull/7826)]
 - Flush queued agent logs before reporting workflow done [[#7796](https://github.com/woodpecker-ci/woodpecker/pull/7796)]
 - Allow 64 values per matrix axis in the schema [[#7800](https://github.com/woodpecker-ci/woodpecker/pull/7800)]
 - fix: widen pipelines.errors column [[#7772](https://github.com/woodpecker-ci/woodpecker/pull/7772)]
@@ -49,6 +50,9 @@
 
 ### 📚 Documentation
 
+- docs: add the SupaBird plugin [[#7822](https://github.com/woodpecker-ci/woodpecker/pull/7822)]
+- docs(plugins): add Launch Readiness to the plugin index [[#7830](https://github.com/woodpecker-ci/woodpecker/pull/7830)]
+- Used more reliable gitlab.com URLs for KudoCI docs links [[#7809](https://github.com/woodpecker-ci/woodpecker/pull/7809)]
 - docs: add UniRate Exchange Rates plugin [[#7781](https://github.com/woodpecker-ci/woodpecker/pull/7781)]
 - Add cPanel Deploy plugin [[#7790](https://github.com/woodpecker-ci/woodpecker/pull/7790)]
 - docs: add the WhatsApp Notify plugin [[#7806](https://github.com/woodpecker-ci/woodpecker/pull/7806)]
@@ -78,6 +82,7 @@
 
 ### 📦️ Dependency
 
+- Update golang-packages [[#7831](https://github.com/woodpecker-ci/woodpecker/pull/7831)]
 - Update golang-packages [[#7824](https://github.com/woodpecker-ci/woodpecker/pull/7824)]
 - Update golang-packages [[#7819](https://github.com/woodpecker-ci/woodpecker/pull/7819)]
 - Lock file maintenance [[#7820](https://github.com/woodpecker-ci/woodpecker/pull/7820)]
