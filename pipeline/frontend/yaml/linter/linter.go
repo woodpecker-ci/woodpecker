@@ -16,6 +16,7 @@ package linter
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -26,6 +27,7 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/constraint"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/linter/schema"
+	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/matrix"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/types"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/utils"
 	"go.woodpecker-ci.org/woodpecker/v3/shared/constant"
@@ -437,12 +439,66 @@ func deprecatedEnvVarRefRegexp(name string) *regexp.Regexp {
 	return regexp.MustCompile(`\$\{` + q + `\}|\$\$?` + q + `\b`)
 }
 
+var bareVariable = regexp.MustCompile(`^\$[A-Za-z_][A-Za-z0-9_]*$`)
+
+// lintMatrixLabelVariables catches bare references to defined matrix variables in labels.
+// Unlike shell commands, labels use compile-time substitution, which requires braces.
+func lintMatrixLabelVariables(config *WorkflowConfig, labels map[string]string) error {
+	if len(labels) == 0 {
+		return nil
+	}
+
+	candidates := make(map[string]string)
+	for key, value := range labels {
+		if bareVariable.MatchString(value) {
+			candidates[key] = value
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+
+	axes, err := matrix.Parse([]byte(config.RawConfig))
+	if err != nil {
+		// This warning is only about known variables; matrix validation is handled separately.
+		return nil
+	}
+	variables := make(map[string]bool)
+	for _, axis := range axes {
+		for name := range axis {
+			variables[name] = true
+		}
+	}
+
+	var warnings error
+	for _, key := range slices.Sorted(maps.Keys(candidates)) {
+		value := candidates[key]
+		name := value[1:]
+		if !variables[name] {
+			continue
+		}
+		warnings = multierr.Append(warnings, &pipeline_errors.PipelineError{
+			Type:    pipeline_errors.PipelineErrorTypeBadHabit,
+			Message: fmt.Sprintf("labels.%s uses literal %s; use ${%s} to expand the matrix variable", key, value, name),
+			Data: pipeline_errors.BadHabitErrorData{
+				File:  config.File,
+				Field: "labels." + key,
+				Docs:  "https://woodpecker-ci.org/docs/usage/linter#matrix-variables-in-labels",
+			},
+			IsWarning: true,
+		})
+	}
+	return warnings
+}
+
 func (l *Linter) lintBadHabits(config *WorkflowConfig) (err error) {
 	parsed := new(types.Workflow)
 	err = yaml.Unmarshal([]byte(config.RawConfig), parsed)
 	if err != nil {
 		return err
 	}
+
+	err = multierr.Append(err, lintMatrixLabelVariables(config, parsed.Labels))
 
 	rootEventFilters := len(parsed.When.Constraints) > 0
 	for _, c := range parsed.When.Constraints {

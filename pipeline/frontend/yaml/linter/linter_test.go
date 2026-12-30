@@ -328,6 +328,52 @@ func TestBadHabits(t *testing.T) {
 	}
 }
 
+func TestMatrixLabelVariableSyntax(t *testing.T) {
+	const workflow = "when: { event: push }\nsteps: { build: { image: alpine, commands: [echo $PLATFORM] } }\n"
+	const matrix = "matrix: { PLATFORM: [linux/amd64, linux/arm64] }\n"
+
+	tests := []struct {
+		name   string
+		config string
+		warn   bool
+	}{
+		{"bare matrix variable", matrix + "labels: { platform: $PLATFORM }\n", true},
+		{"matrix include", "matrix: { include: [{ PLATFORM: linux/amd64 }] }\nlabels: { platform: $PLATFORM }\n", true},
+		{"braced matrix variable", matrix + "labels: { platform: '${PLATFORM}' }\n", false},
+		{"other literal label", matrix + "labels: { platform: $OTHER }\n", false},
+		{"literal label without matrix", "labels: { platform: $PLATFORM }\n", false},
+		{"normal label", matrix + "labels: { platform: linux/amd64 }\n", false},
+		{"escaped dollar", matrix + "labels: { platform: $$PLATFORM }\n", false},
+		{"composite label", matrix + "labels: { platform: prefix-$PLATFORM }\n", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := workflow + tt.config
+			parsed, err := yaml.ParseString(raw)
+			require.NoError(t, err)
+			lerr := linter.New().Lint([]*linter.WorkflowConfig{{
+				File: "matrix.yml", RawConfig: raw, Workflow: parsed,
+			}})
+			require.False(t, errors.HasBlockingErrors(lerr))
+			var warnings []*errors.PipelineError
+			for _, e := range errors.GetPipelineErrors(lerr) {
+				if data, ok := e.Data.(errors.BadHabitErrorData); e.Type == errors.PipelineErrorTypeBadHabit && ok && data.Field == "labels.platform" {
+					warnings = append(warnings, e)
+				}
+			}
+			if tt.warn {
+				require.Len(t, warnings, 1)
+				assert.True(t, warnings[0].IsWarning)
+				assert.Equal(t, "labels.platform uses literal $PLATFORM; use ${PLATFORM} to expand the matrix variable", warnings[0].Message)
+				assert.Equal(t, "matrix.yml", errors.GetFile(warnings[0]))
+			} else {
+				assert.Empty(t, warnings)
+			}
+		})
+	}
+}
+
 func TestLintWorkflowDependencies(t *testing.T) {
 	const steps = "when: { event: push }\nsteps: { build: { image: golang } }\n"
 
