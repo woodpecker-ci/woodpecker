@@ -90,7 +90,12 @@ func deploy(ctx context.Context, c *cli.Command) error {
 	var number int64
 	if pipelineArg == "last" {
 		// Fetch the pipeline number from the last pipeline
-		pipelines, err := client.PipelineList(repoID, woodpecker.PipelineListOptions{})
+		// filter on the server, as a match may not be part of the first page
+		pipelines, err := client.PipelineList(repoID, woodpecker.PipelineListOptions{
+			Branch: branch,
+			Events: []string{event},
+			Status: status,
+		})
 		if err != nil {
 			return err
 		}
