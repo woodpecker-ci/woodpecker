@@ -27,6 +27,8 @@ import (
 	forge_mocks "go.woodpecker-ci.org/woodpecker/v3/server/forge/mocks"
 	forge_types "go.woodpecker-ci.org/woodpecker/v3/server/forge/types"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
+	"go.woodpecker-ci.org/woodpecker/v3/server/pubsub/memory"
+	"go.woodpecker-ci.org/woodpecker/v3/server/scheduler"
 	config_service_mocks "go.woodpecker-ci.org/woodpecker/v3/server/services/config/mocks"
 	manager_mocks "go.woodpecker-ci.org/woodpecker/v3/server/services/mocks"
 	registry_service_mocks "go.woodpecker-ci.org/woodpecker/v3/server/services/registry/mocks"
@@ -75,7 +77,8 @@ func TestConfigPersistedBeforeParsing(t *testing.T) {
 
 // A failure to persist the workflows (e.g. a locked database) must be returned
 // as an error. Create runs in a bare goroutine for webhooks and crons, so a
-// panic here would crash the whole server.
+// panic here would crash the whole server. The pipeline is already stored, and
+// must not stay in created: nothing would ever pick it up.
 func TestCreateWorkflowSaveErrorReturnsError(t *testing.T) {
 	repo := &model.Repo{ID: 1, UserID: 1, FullName: "octocat/hello-world", Config: ".woodpecker.yaml"}
 	yaml := []byte("when:\n  - event: push\n\nsteps:\n  - name: test\n    image: alpine\n    commands:\n      - echo hi\n")
@@ -87,6 +90,11 @@ func TestCreateWorkflowSaveErrorReturnsError(t *testing.T) {
 	mockStore.On("ConfigPersist", mock.Anything).Return(&model.Config{ID: 1, RepoID: 1}, nil)
 	mockStore.On("PipelineConfigCreate", mock.Anything).Return(nil)
 	mockStore.On("WorkflowsCreate", mock.Anything).Return(errors.New("database is locked"))
+
+	var finalStatus model.StatusValue
+	mockStore.On("UpdatePipeline", mock.Anything).Run(func(args mock.Arguments) {
+		finalStatus = args.Get(0).(*model.Pipeline).Status
+	}).Return(nil)
 
 	mockForge := forge_mocks.NewMockForge(t)
 	mockForge.On("Config").Return(metadata.Forge{Type: "github", URL: "https://github.com", Host: "github.com"})
@@ -111,6 +119,7 @@ func TestCreateWorkflowSaveErrorReturnsError(t *testing.T) {
 	mockManager.On("EnvironmentService").Return(nil, nil)
 
 	server.Config.Services.Manager = mockManager
+	server.Config.Services.Scheduler = scheduler.NewScheduler(t.Context(), mockStore, nil, memory.New())
 
 	var created *model.Pipeline
 	var err error
@@ -123,6 +132,7 @@ func TestCreateWorkflowSaveErrorReturnsError(t *testing.T) {
 
 	assert.Nil(t, created)
 	assert.ErrorContains(t, err, "database is locked")
+	assert.Equal(t, model.StatusError, finalStatus)
 }
 
 // Create must return ErrFiltered unwrapped so callers can use errors.Is.
