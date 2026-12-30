@@ -1,0 +1,21 @@
+# html-minifier-terser is a transitive dependency of Docusaurus.
+# With future.faster enabled, Docusaurus uses SWC for HTML minification.
+# Remove these exceptions once the affected versions are no longer present.
+CVE-2026-162103
+CVE-2026-162104
+CVE-2026-162106
+CVE-2026-162107
+CVE-2026-162109
+CVE-2026-162110
+CVE-2026-162111
+CVE-2026-162112
+
+# Older versions of css-select rely on the isTag export removed in domutils 4.
+# Remove these exceptions once the docs build can use a fixed version without patching domutils.
+# https://github.com/cheeriojs/cheerio-select/issues/1307
+CVE-2026-145158
+CVE-2026-145164
+CVE-2026-145165
+CVE-2026-145166
+CVE-2026-145167
+CVE-2026-145168
