@@ -31,7 +31,10 @@ func (e *local) execPlugin(ctx context.Context, step *types.Step, state *workflo
 
 	cmd := newCmd(ctx, binary)
 	cmd.Env = env
-	cmd.Dir = state.workspaceDir
+	cmd.Dir, err = stepDir(step, state.workspaceDir)
+	if err != nil {
+		return err
+	}
 
 	reader, err := cmd.StdoutPipe()
 	if err != nil {

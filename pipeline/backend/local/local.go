@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/rs/zerolog/log"
@@ -175,6 +176,19 @@ func (e *local) StartStep(ctx context.Context, step *types.Step, taskUUID string
 	default:
 		return ErrUnsupportedStepType
 	}
+}
+
+// stepDir maps the working directory of a step, set by its "directory" option,
+// into the workspace on the host. Directories outside of the workspace only
+// exist inside a container, so the workspace itself is used for them.
+func stepDir(step *types.Step, workspaceDir string) (string, error) {
+	rel, ok := strings.CutPrefix(step.WorkingDir, step.Environment["CI_WORKSPACE"]+"/")
+	if !ok {
+		return workspaceDir, nil
+	}
+	dir := filepath.Join(workspaceDir, rel)
+	// container runtimes create a missing working directory, so do we
+	return dir, os.MkdirAll(dir, 0o755)
 }
 
 func (e *local) WaitStep(ctx context.Context, step *types.Step, taskUUID string) (*types.State, error) {
