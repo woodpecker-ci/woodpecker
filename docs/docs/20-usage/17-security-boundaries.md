@@ -92,7 +92,7 @@ Only instance admins can make a repository [trusted](./75-project-settings.md#tr
 Each option allows more in the pipeline containers:
 
 - Network: `dns`, `dns_search`, `extra_hosts` and `network_mode`.
-- Volumes: `volumes`, `devices` and `tmpfs`.
+- Volumes: `volumes`, `devices`, `tmpfs` and the Kubernetes `workspaceMounts` backend option.
 - Security: `privileged` and the Git credentials in every step.
 
 :::danger

@@ -343,6 +343,9 @@ func (l *Linter) lintTrusted(config *WorkflowConfig, c *types.Container, area st
 		if len(c.Tmpfs) != 0 {
 			errors = append(errors, "Insufficient trust level to use `tmpfs`")
 		}
+		if hasKubernetesWorkspaceMounts(c.BackendOptions) {
+			errors = append(errors, "Insufficient trust level to use `backend_options.kubernetes.workspaceMounts`")
+		}
 	}
 
 	if len(errors) > 0 {
@@ -356,6 +359,46 @@ func (l *Linter) lintTrusted(config *WorkflowConfig, c *types.Container, area st
 	}
 
 	return nil
+}
+
+func hasKubernetesWorkspaceMounts(backendOptions map[string]any) bool {
+	if len(backendOptions) == 0 {
+		return false
+	}
+	k8sRaw, ok := backendOptions["kubernetes"]
+	if !ok || k8sRaw == nil {
+		return false
+	}
+	switch k8s := k8sRaw.(type) {
+	case map[string]any:
+		for k, v := range k8s {
+			if strings.EqualFold(k, "workspaceMounts") && isNonEmptyOption(v) {
+				return true
+			}
+		}
+	case map[any]any:
+		for k, v := range k8s {
+			if ks, ok := k.(string); ok && strings.EqualFold(ks, "workspaceMounts") && isNonEmptyOption(v) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isNonEmptyOption(v any) bool {
+	switch t := v.(type) {
+	case nil:
+		return false
+	case []any:
+		return len(t) > 0
+	case map[string]any:
+		return len(t) > 0
+	case map[any]any:
+		return len(t) > 0
+	default:
+		return true
+	}
 }
 
 func (l *Linter) lintSchema(config *WorkflowConfig) error {

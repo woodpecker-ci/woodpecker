@@ -23,18 +23,27 @@ import (
 
 // BackendOptions defines all the advanced options for the kubernetes backend.
 type BackendOptions struct {
-	Resources          Resources              `mapstructure:"resources"`
-	RuntimeClassName   *string                `mapstructure:"runtimeClassName"`
-	ServiceAccountName string                 `mapstructure:"serviceAccountName"`
-	Labels             map[string]string      `mapstructure:"labels"`
-	Annotations        map[string]string      `mapstructure:"annotations"`
-	NodeSelector       map[string]string      `mapstructure:"nodeSelector"`
-	Tolerations        []Toleration           `mapstructure:"tolerations"`
-	Affinity           *kube_core_v1.Affinity `mapstructure:"affinity"`
-	SecurityContext    *SecurityContext       `mapstructure:"securityContext"`
-	Secrets            []SecretRef            `mapstructure:"secrets"`
-	WorkspaceVolume    *bool                  `mapstructure:"workspaceVolume"`
-	HostUsers          *bool                  `mapstructure:"hostUsers"`
+	Resources                    Resources              `mapstructure:"resources"`
+	RuntimeClassName             *string                `mapstructure:"runtimeClassName"`
+	ServiceAccountName           string                 `mapstructure:"serviceAccountName"`
+	AutomountServiceAccountToken *bool                  `mapstructure:"automountServiceAccountToken"`
+	Labels                       map[string]string      `mapstructure:"labels"`
+	Annotations                  map[string]string      `mapstructure:"annotations"`
+	NodeSelector                 map[string]string      `mapstructure:"nodeSelector"`
+	Tolerations                  []Toleration           `mapstructure:"tolerations"`
+	Affinity                     *kube_core_v1.Affinity `mapstructure:"affinity"`
+	SecurityContext              *SecurityContext       `mapstructure:"securityContext"`
+	Secrets                      []SecretRef            `mapstructure:"secrets"`
+	WorkspaceVolume              *bool                  `mapstructure:"workspaceVolume"`
+	WorkspaceMounts              []WorkspaceMount       `mapstructure:"workspaceMounts"`
+	HostUsers                    *bool                  `mapstructure:"hostUsers"`
+}
+
+// WorkspaceMount defines an additional subPath mount backed by the pipeline workspace PVC.
+type WorkspaceMount struct {
+	MountPath string `mapstructure:"mountPath"`
+	SubPath   string `mapstructure:"subPath"`
+	ReadOnly  bool   `mapstructure:"readOnly"`
 }
 
 // Resources defines two maps for kubernetes resource definitions.

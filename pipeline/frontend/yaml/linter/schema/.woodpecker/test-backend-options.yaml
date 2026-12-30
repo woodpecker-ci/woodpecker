@@ -15,7 +15,12 @@ steps:
             cpu: 1000m
         runtimeClassName: gvisor
         serviceAccountName: builder
+        automountServiceAccountToken: false
         workspaceVolume: false
+        workspaceMounts:
+          - mountPath: /cache/go
+            subPath: cache/go
+            readOnly: true
         hostUsers: false
         nodeSelector:
           kubernetes.io/arch: arm64

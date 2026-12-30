@@ -87,6 +87,21 @@ By default, setting `serviceAccountName` from a step's backend options is **not 
 Enabling `WOODPECKER_BACKEND_K8S_SERVICE_ACCOUNT_NAME_ALLOW_FROM_STEP` in multi-tenant environments allows pipeline authors to run pods as any service account in the namespace, which may lead to privilege escalation. Only enable it if you trust everyone with push access.
 :::
 
+You can also disable automatic mounting of the service account token for a step or service Pod by setting `automountServiceAccountToken: false`:
+
+```yaml
+steps:
+  - name: 'My kubernetes step'
+    image: alpine
+    commands:
+      - echo "Hello world"
+    backend_options:
+      kubernetes:
+        automountServiceAccountToken: false
+```
+
+Only `false` is honored so a step cannot override `automountServiceAccountToken: false` configured on the ServiceAccount.
+
 ### Workspace volume
 
 `workspaceVolume` controls whether the default workspace volume is mounted into a service Pod. It only affects service
@@ -102,6 +117,39 @@ services:
       kubernetes:
         workspaceVolume: false
 ```
+
+### Workspace mounts
+
+`workspaceMounts` mounts specific `subPath` entries from the workflow workspace PVC into a step or service Pod. This is useful when an earlier step prepares shared cache or configuration files in the workspace PVC and subsequent steps or services need that subdirectory mounted at a specific path.
+
+Using `workspaceMounts` requires the repository to have [Trusted Volumes](../../../20-usage/17-security-boundaries.md#trusted-repositories) enabled, matching the trust boundary of `volumes`.
+
+`subPath` is relative to the workspace volume root (`/woodpecker` by default, so `.cache/gomod` maps to `/woodpecker/.cache/gomod`):
+
+```yaml
+steps:
+  - name: prepare-cache
+    image: golang:1.27
+    environment:
+      GOMODCACHE: /woodpecker/.cache/gomod
+    commands:
+      - go mod download
+
+  - name: test
+    image: golang:1.27
+    commands:
+      - go test ./...
+    backend_options:
+      kubernetes:
+        workspaceMounts:
+          - mountPath: /go/pkg/mod
+            subPath: .cache/gomod
+            readOnly: true
+```
+
+On regular steps, the workspace volume itself remains mounted read-write at the workspace base; `readOnly: true` applies only to the additional `mountPath`. On service Pods, combining `workspaceMounts` with `workspaceVolume: false` omits the root workspace mount so the service only sees the listed `subPath` entries.
+
+Each entry requires an absolute `mountPath` (not `/` and not colliding with another mount on the container) and a relative `subPath`, without `.` or `..` path segments, control characters, or `\`, `$`, `` ` ``, `|`, `;` (`mountPath` also disallows `:`). `readOnly` defaults to `false`.
 
 ### User namespaces
 

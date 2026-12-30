@@ -780,9 +780,21 @@
           "description": "Name of the Kubernetes service account mounted into the pod. Read more: https://woodpecker-ci.org/docs/administration/configuration/backends/kubernetes#service-account",
           "type": "string"
         },
+        "automountServiceAccountToken": {
+          "description": "Whether the service account token is automatically mounted into the pod (only false is honored). Read more: https://woodpecker-ci.org/docs/administration/configuration/backends/kubernetes#service-account",
+          "type": "boolean"
+        },
         "workspaceVolume": {
           "description": "Whether the default workspace volume is mounted into a service pod. Read more: https://woodpecker-ci.org/docs/administration/configuration/backends/kubernetes#workspace-volume",
           "type": "boolean"
+        },
+        "workspaceMounts": {
+          "description": "Additional subPath mounts backed by the workflow workspace PVC. Read more: https://woodpecker-ci.org/docs/administration/configuration/backends/kubernetes#workspace-mounts",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/step_backend_kubernetes_workspace_mount"
+          },
+          "minItems": 1
         },
         "hostUsers": {
           "description": "Whether the pod uses the host user namespace. Read more: https://woodpecker-ci.org/docs/administration/configuration/backends/kubernetes#user-namespaces",
@@ -943,6 +955,28 @@
           }
         }
       ]
+    },
+    "step_backend_kubernetes_workspace_mount": {
+      "description": "Additional subPath mount backed by the workflow workspace PVC.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mountPath", "subPath"],
+      "properties": {
+        "mountPath": {
+          "description": "Absolute path inside the container where the workspace subPath is mounted.",
+          "type": "string",
+          "minLength": 1
+        },
+        "subPath": {
+          "description": "Relative path within the workflow workspace PVC to mount.",
+          "type": "string",
+          "minLength": 1
+        },
+        "readOnly": {
+          "description": "Whether the workspace subPath is mounted read-only.",
+          "type": "boolean"
+        }
+      }
     },
     "step_backend_kubernetes_toleration_object": {
       "description": "Toleration entry for the kubernetes backend.",

@@ -16,13 +16,16 @@ package kubernetes
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
+	"path"
+	"slices"
 	"strings"
 
 	"github.com/rs/zerolog/log"
 	kube_core_v1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/api/errors"
+	kube_errors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	kube_meta_v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -212,6 +215,17 @@ func podSpec(step *types.Step, config *config, options BackendOptions, nsp nativ
 		spec.ServiceAccountName = options.ServiceAccountName
 	}
 
+	// Only allow disabling service account token auto-mounting from step options.
+	// Setting true at the pod level would override automountServiceAccountToken: false
+	// on the ServiceAccount and expose a token that the cluster admin disabled.
+	if options.AutomountServiceAccountToken != nil {
+		if !*options.AutomountServiceAccountToken {
+			spec.AutomountServiceAccountToken = newBool(false)
+		} else {
+			log.Debug().Msg("automountServiceAccountToken can only be set to false from step backend options, ignoring true")
+		}
+	}
+
 	if config.RuntimeClassAllowFromStep {
 		spec.RuntimeClassName = options.RuntimeClassName
 	}
@@ -226,6 +240,18 @@ func podSpec(step *types.Step, config *config, options BackendOptions, nsp nativ
 	spec.Volumes, err = pvcVolumes(podVolumes(step, options))
 	if err != nil {
 		return spec, err
+	}
+
+	if len(options.WorkspaceMounts) > 0 {
+		wsVolName, err := workspaceVolumeName(step)
+		if err != nil {
+			return spec, err
+		}
+		if !slices.ContainsFunc(spec.Volumes, func(v kube_core_v1.Volume) bool {
+			return v.Name == wsVolName
+		}) {
+			spec.Volumes = append(spec.Volumes, pvcVolume(wsVolName))
+		}
 	}
 
 	if len(step.DNS) != 0 || len(step.DNSSearch) != 0 {
@@ -307,6 +333,12 @@ func podContainer(step *types.Step, podName, goos string, options BackendOptions
 	container.Env = append(container.Env, nsp.envVars...)
 	container.VolumeMounts = append(container.VolumeMounts, nsp.mounts...)
 
+	wsMounts, err := workspaceVolumeMounts(step, options.WorkspaceMounts, container.VolumeMounts)
+	if err != nil {
+		return container, err
+	}
+	container.VolumeMounts = append(container.VolumeMounts, wsMounts...)
+
 	return container, nil
 }
 
@@ -325,6 +357,9 @@ func podInitContainer(config *config, podSpec *kube_core_v1.PodSpec, container *
 	volumeMounts := []kube_core_v1.VolumeMount{}
 
 	for _, mount := range container.VolumeMounts {
+		if mount.ReadOnly {
+			continue
+		}
 		// we only add volume mounts to the init container if the workingDir is under the mount path
 		// otherwise the init container won't have permission to create the workingDir
 		// when workingDir is exactly the same as mountPath, permissions are already handled by the FsGroupChangePolicy
@@ -415,11 +450,22 @@ func podVolumes(step *types.Step, options BackendOptions) []string {
 
 	volumes := make([]string, 0, len(step.Volumes))
 	for _, volume := range step.Volumes {
-		if volumeMountPath(volume) != step.WorkspaceBase {
+		if !isWorkspaceMount(volume, step.WorkspaceBase) {
 			volumes = append(volumes, volume)
 		}
 	}
 	return volumes
+}
+
+func isWorkspaceMount(volume, workspaceBase string) bool {
+	if workspaceBase == "" {
+		return false
+	}
+	mountPath := volumeMountPath(volume)
+	if mountPath == "" {
+		return false
+	}
+	return path.Clean(mountPath) == path.Clean(workspaceBase)
 }
 
 func useWorkspaceVolume(options BackendOptions) bool {
@@ -460,6 +506,113 @@ func volumeMount(name, path string) kube_core_v1.VolumeMount {
 		Name:      name,
 		MountPath: path,
 	}
+}
+
+func workspaceVolumeName(step *types.Step) (string, error) {
+	if step.WorkspaceBase == "" {
+		return "", errors.New("workspaceMounts requires a workspace volume")
+	}
+	for _, volume := range step.Volumes {
+		if isWorkspaceMount(volume, step.WorkspaceBase) {
+			return volumeName(volume)
+		}
+	}
+	return "", fmt.Errorf("workspaceMounts requires a workspace volume mounted at %q", step.WorkspaceBase)
+}
+
+func workspaceVolumeMounts(step *types.Step, mounts []WorkspaceMount, existing []kube_core_v1.VolumeMount) ([]kube_core_v1.VolumeMount, error) {
+	if len(mounts) == 0 {
+		return nil, nil
+	}
+
+	wsVolName, err := workspaceVolumeName(step)
+	if err != nil {
+		return nil, err
+	}
+
+	seen := make(map[string]struct{}, len(existing)+len(mounts))
+	for _, m := range existing {
+		if m.MountPath != "" {
+			seen[path.Clean(m.MountPath)] = struct{}{}
+		}
+	}
+
+	result := make([]kube_core_v1.VolumeMount, 0, len(mounts))
+	for _, m := range mounts {
+		mountPath, err := validateWorkspaceMountPath(m.MountPath)
+		if err != nil {
+			return nil, err
+		}
+		subPath, err := validateWorkspaceSubPath(m.SubPath)
+		if err != nil {
+			return nil, err
+		}
+		if _, exists := seen[mountPath]; exists {
+			return nil, fmt.Errorf("workspaceMounts mountPath %q conflicts with an existing volume mount", mountPath)
+		}
+		seen[mountPath] = struct{}{}
+
+		result = append(result, kube_core_v1.VolumeMount{
+			Name:      wsVolName,
+			MountPath: mountPath,
+			SubPath:   subPath,
+			ReadOnly:  m.ReadOnly,
+		})
+	}
+
+	return result, nil
+}
+
+// hasDisallowedWorkspacePathChar applies a conservative character check
+// to workspace mount paths so malformed or shell-like tokens are rejected early.
+func hasDisallowedWorkspacePathChar(raw, extra string) bool {
+	for i := range len(raw) {
+		c := raw[i]
+		if c < 0x20 || c == 0x7f {
+			return true
+		}
+	}
+	return strings.ContainsAny(raw, "\\$`|;"+extra)
+}
+
+func validateWorkspaceMountPath(raw string) (string, error) {
+	if raw == "" {
+		return "", errors.New("workspaceMounts mountPath must not be empty")
+	}
+	if hasDisallowedWorkspacePathChar(raw, ":") {
+		return "", fmt.Errorf("workspaceMounts mountPath %q contains invalid characters", raw)
+	}
+	if !strings.HasPrefix(raw, "/") {
+		return "", fmt.Errorf("workspaceMounts mountPath %q must be an absolute path", raw)
+	}
+	for seg := range strings.SplitSeq(raw, "/") {
+		if seg == "." || seg == ".." {
+			return "", fmt.Errorf("workspaceMounts mountPath %q must not contain '.' or '..'", raw)
+		}
+	}
+	cleaned := path.Clean(raw)
+	if cleaned == "/" {
+		return "", errors.New("workspaceMounts mountPath must not be '/'")
+	}
+	return cleaned, nil
+}
+
+func validateWorkspaceSubPath(raw string) (string, error) {
+	if raw == "" {
+		return "", errors.New("workspaceMounts subPath must not be empty")
+	}
+	if hasDisallowedWorkspacePathChar(raw, "") {
+		return "", fmt.Errorf("workspaceMounts subPath %q contains invalid characters", raw)
+	}
+	if strings.HasPrefix(raw, "/") {
+		return "", fmt.Errorf("workspaceMounts subPath %q must be a relative path", raw)
+	}
+	for seg := range strings.SplitSeq(raw, "/") {
+		if seg == "." || seg == ".." {
+			return "", fmt.Errorf("workspaceMounts subPath %q must not contain '.' or '..'", raw)
+		}
+	}
+	return path.Clean(raw), nil
 }
 
 func containerPorts(ports []types.Port) []kube_core_v1.ContainerPort {
@@ -795,7 +948,7 @@ func stopPod(ctx context.Context, engine *kube, step *types.Step, deleteOpts kub
 	log.Trace().Str("name", podName).Msg("deleting pod")
 
 	err = engine.client.CoreV1().Pods(engine.config.GetNamespace(step.OrgID)).Delete(ctx, podName, deleteOpts)
-	if errors.IsNotFound(err) {
+	if kube_errors.IsNotFound(err) {
 		// Don't abort on 404 errors from k8s, they most likely mean that the pod hasn't been created yet, usually because pipeline was canceled before running all steps.
 		return nil
 	}
