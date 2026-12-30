@@ -771,19 +771,22 @@ func dnsConfig(namespace, subdomain, clusterDomain string) *kube_core_v1.PodDNSC
 	}
 }
 
-func startPod(ctx context.Context, engine *kube, step *types.Step, options BackendOptions, taskUUID string) (*kube_core_v1.Pod, error) {
+func startPod(ctx context.Context, engine *kube, step *types.Step, options BackendOptions, taskUUID string) error {
 	podName, err := stepToPodName(step)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	engineConfig := engine.getConfig()
 	pod, err := mkPod(step, engineConfig, podName, engine.goos, options, taskUUID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	log.Trace().Msgf("creating pod: %s", pod.Name)
-	return engine.client.CoreV1().Pods(engineConfig.GetNamespace(step.OrgID)).Create(ctx, pod, kube_meta_v1.CreateOptions{})
+	_, err = createRetryOnConflict(ctx, "pod", pod.Name, func() (*kube_core_v1.Pod, error) {
+		return engine.client.CoreV1().Pods(engineConfig.GetNamespace(step.OrgID)).Create(ctx, pod, kube_meta_v1.CreateOptions{})
+	})
+	return err
 }
 
 func stopPod(ctx context.Context, engine *kube, step *types.Step, deleteOpts kube_meta_v1.DeleteOptions) error {
