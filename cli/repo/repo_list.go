@@ -29,7 +29,7 @@ var repoListCmd = &cli.Command{
 	Usage:     "list all repos",
 	ArgsUsage: " ",
 	Action:    List,
-	Flags: append(common.OutputFlags("table"), []cli.Flag{
+	Flags: append([]cli.Flag{common.OutputFlag("table"), common.NoHeadersFlag()}, []cli.Flag{
 		common.FormatFlag("", true),
 		&cli.StringFlag{
 			Name:  "org",

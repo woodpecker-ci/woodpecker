@@ -79,18 +79,21 @@ func FormatFlag(tmpl string, deprecated bool, hidden ...bool) *cli.StringFlag {
 	}
 }
 
-// OutputFlags returns a slice of cli.Flag containing output format options.
-func OutputFlags(def string) []cli.Flag {
-	return []cli.Flag{
-		&cli.StringFlag{
-			Name:  "output",
-			Usage: "output format",
-			Value: def,
-		},
-		&cli.BoolFlag{
-			Name:  "output-no-headers",
-			Usage: "don't print headers",
-		},
+// OutputFlag returns the output format flag with the given default value.
+func OutputFlag(def string) *cli.StringFlag {
+	return &cli.StringFlag{
+		Name:  "output",
+		Usage: "output format",
+		Value: def,
+	}
+}
+
+// NoHeadersFlag returns the flag that disables the table header row. It only
+// affects the table output format.
+func NoHeadersFlag() *cli.BoolFlag {
+	return &cli.BoolFlag{
+		Name:  "output-no-headers",
+		Usage: "don't print headers",
 	}
 }
 

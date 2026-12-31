@@ -26,6 +26,78 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 )
 
+// TableFormatter renders a list of structs as a table. It is configured per
+// command with the columns it shows by default and any field mapping overrides.
+type TableFormatter struct {
+	defaultColumns []string
+	fieldFns       map[string]FieldFn
+	fieldAlias     map[string]string
+	noHeader       bool
+}
+
+// NewTableFormatter creates a TableFormatter that writes the given columns by
+// default; callers can override them with a comma-separated --output option.
+func NewTableFormatter(defaultColumns []string, opts ...TableOption) *TableFormatter {
+	f := &TableFormatter{
+		defaultColumns: defaultColumns,
+		fieldFns:       make(map[string]FieldFn),
+		fieldAlias:     make(map[string]string),
+	}
+	for _, opt := range opts {
+		opt(f)
+	}
+	return f
+}
+
+// TableOption configures a TableFormatter.
+type TableOption func(*TableFormatter)
+
+// WithFieldFn adds a function which handles the output of the specified field.
+func WithFieldFn(field string, fn FieldFn) TableOption {
+	return func(f *TableFormatter) {
+		f.fieldFns[field] = fn
+	}
+}
+
+// WithFieldAlias overrides the field name to allow custom column headers.
+func WithFieldAlias(field, alias string) TableOption {
+	return func(f *TableFormatter) {
+		f.fieldAlias[alias] = field
+	}
+}
+
+// WithNoHeader disables the table header row.
+func WithNoHeader(noHeader bool) TableOption {
+	return func(f *TableFormatter) {
+		f.noHeader = noHeader
+	}
+}
+
+// Render writes the table to w.
+func (f *TableFormatter) Render(w io.Writer, data any, opts []string) error {
+	table := NewTable(w)
+	for field, fn := range f.fieldFns {
+		table.AddFieldFn(field, fn)
+	}
+	for alias, field := range f.fieldAlias {
+		table.AddFieldAlias(field, alias)
+	}
+
+	cols := f.defaultColumns
+	if len(opts) > 0 {
+		cols = opts
+	}
+	if !f.noHeader {
+		table.WriteHeader(cols)
+	}
+	if err := forEach(data, func(item any) error {
+		return table.Write(cols, item)
+	}); err != nil {
+		return err
+	}
+	return table.Flush()
+}
+
 // NewTable creates a new Table.
 func NewTable(out io.Writer) *Table {
 	padding := 2

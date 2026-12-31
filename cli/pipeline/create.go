@@ -30,7 +30,7 @@ var pipelineCreateCmd = &cli.Command{
 	Usage:     "create new pipeline",
 	ArgsUsage: "<repo-id|repo-full-name>",
 	Action:    pipelineCreate,
-	Flags: append(common.OutputFlags("table"), []cli.Flag{
+	Flags: append([]cli.Flag{common.OutputFlag("table"), common.NoHeadersFlag()}, []cli.Flag{
 		&cli.StringFlag{
 			Name:     "branch",
 			Usage:    "branch to create pipeline from",

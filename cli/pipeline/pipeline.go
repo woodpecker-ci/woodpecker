@@ -15,10 +15,8 @@
 package pipeline
 
 import (
-	"fmt"
 	"io"
 	"os"
-	"text/template"
 
 	"github.com/urfave/cli/v3"
 
@@ -51,61 +49,15 @@ var Command = &cli.Command{
 }
 
 func pipelineOutput(c *cli.Command, pipelines []*woodpecker.Pipeline, fd ...io.Writer) error {
-	outFmt, outOpt := output.ParseOutputOptions(c.String("output"))
-	noHeader := c.Bool("output-no-headers")
-
-	var out io.Writer
-	out = os.Stdout
+	var out io.Writer = os.Stdout
 	if len(fd) > 0 {
 		out = fd[0]
 	}
 
-	switch outFmt {
-	case "go-template":
-		if len(outOpt) < 1 {
-			return fmt.Errorf("%w: missing template", output.ErrOutputOptionRequired)
-		}
-
-		tmpl, err := template.New("_").Parse(outOpt[0] + "\n")
-		if err != nil {
-			return err
-		}
-		if err := tmpl.Execute(out, pipelines); err != nil {
-			return err
-		}
-	case "go-format":
-		if len(outOpt) < 1 {
-			return fmt.Errorf("%w: missing template", output.ErrOutputOptionRequired)
-		}
-
-		tmpl, err := template.New("_").Parse(outOpt[0] + "\n")
-		if err != nil {
-			return err
-		}
-		for _, p := range pipelines {
-			if err := tmpl.Execute(out, p); err != nil {
-				return err
-			}
-		}
-	case "table":
-		fallthrough
-	default:
-		table := output.NewTable(out)
-		cols := []string{"Number", "Status", "Event", "Branch", "Message", "Author"}
-
-		if len(outOpt) > 0 {
-			cols = outOpt
-		}
-		if !noHeader {
-			table.WriteHeader(cols)
-		}
-		for _, resource := range pipelines {
-			if err := table.Write(cols, resource); err != nil {
-				return err
-			}
-		}
-		table.Flush()
-	}
-
-	return nil
+	r := output.NewRenderer(out)
+	r.Register("table", output.NewTableFormatter(
+		[]string{"Number", "Status", "Event", "Branch", "Message", "Author"},
+		output.WithNoHeader(c.Bool("output-no-headers")),
+	))
+	return r.Render(c.String("output"), pipelines, "table", "go-template", "go-format")
 }

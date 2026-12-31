@@ -15,9 +15,11 @@
 package output
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParseOutputOptions(t *testing.T) {
@@ -53,4 +55,61 @@ func TestParseOutputOptions(t *testing.T) {
 		assert.Equal(t, tt.out, out)
 		assert.Equal(t, tt.opts, opts)
 	}
+}
+
+type renderTestItem struct {
+	Name string
+}
+
+func TestRendererRender(t *testing.T) {
+	t.Parallel()
+
+	items := []renderTestItem{{Name: "a"}, {Name: "b"}}
+
+	t.Run("go-template", func(t *testing.T) {
+		t.Parallel()
+
+		var buf bytes.Buffer
+		r := NewRenderer(&buf)
+		err := r.Render("go-template={{range . }}{{.Name}}{{end}}", items, "table", "go-template", "go-format")
+		require.NoError(t, err)
+		assert.Equal(t, "ab\n", buf.String())
+	})
+
+	t.Run("go-format", func(t *testing.T) {
+		t.Parallel()
+
+		var buf bytes.Buffer
+		r := NewRenderer(&buf)
+		err := r.Render("go-format={{.Name}}", items, "table", "go-template", "go-format")
+		require.NoError(t, err)
+		assert.Equal(t, "a\nb\n", buf.String())
+	})
+
+	t.Run("missing template", func(t *testing.T) {
+		t.Parallel()
+
+		var buf bytes.Buffer
+		r := NewRenderer(&buf)
+		err := r.Render("go-template", items, "table", "go-template", "go-format")
+		assert.ErrorIs(t, err, ErrOutputOptionRequired)
+	})
+
+	t.Run("unsupported format", func(t *testing.T) {
+		t.Parallel()
+
+		var buf bytes.Buffer
+		r := NewRenderer(&buf)
+		err := r.Render("json", items, "table")
+		assert.ErrorContains(t, err, `unsupported output format "json"`)
+	})
+
+	t.Run("unknown format", func(t *testing.T) {
+		t.Parallel()
+
+		var buf bytes.Buffer
+		r := NewRenderer(&buf)
+		err := r.Render("json", items, "table", "json")
+		assert.ErrorContains(t, err, `unknown output format "json"`)
+	})
 }
