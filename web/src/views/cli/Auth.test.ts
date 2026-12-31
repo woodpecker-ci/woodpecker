@@ -55,9 +55,9 @@ describe('cli auth', () => {
     expect(fetch).toHaveBeenCalledWith('http://[::1]:12345/token', expect.anything());
   });
 
-  it('sends the token to localhost for older CLIs without ip', async () => {
+  it('does not send the token if the ip is missing', async () => {
     const fetch = await signIn({ port: '12345' });
-    expect(fetch).toHaveBeenCalledWith('http://localhost:12345/token', expect.anything());
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('does not send the token to an address that is not loopback', async () => {
