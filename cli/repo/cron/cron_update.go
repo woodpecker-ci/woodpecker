@@ -16,8 +16,8 @@ package cron
 
 import (
 	"context"
-	"html/template"
 	"os"
+	"text/template"
 
 	"github.com/urfave/cli/v3"
 
