@@ -1,10 +1,10 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-30
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-31
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @Farid18baku, @Ishaan3H, @LaunchYay, @PRIMITIFA, @PettingFishV, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rob-unirateapi, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @shtefcs, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
+@6543, @DanielChernov7, @Farid18baku, @Ishaan3H, @LaunchYay, @PRIMITIFA, @PettingFishV, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @harshit3355, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rob-unirateapi, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @shaurya703, @shtefcs, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
 
 ### 🔒 Security
 
@@ -31,6 +31,9 @@
 
 ### 🐛 Bug Fixes
 
+- Fix cli exec ignoring --repo and the previous deploy flags [[#7838](https://github.com/woodpecker-ci/woodpecker/pull/7838)]
+- Don't HTML-escape values in cli template output [[#7835](https://github.com/woodpecker-ci/woodpecker/pull/7835)]
+- Fix cli registry ls and show failing on the removed Email field [[#7834](https://github.com/woodpecker-ci/woodpecker/pull/7834)]
 - Fix cli exec skipping steps with a path filter when no changed files are given [[#7826](https://github.com/woodpecker-ci/woodpecker/pull/7826)]
 - Flush queued agent logs before reporting workflow done [[#7796](https://github.com/woodpecker-ci/woodpecker/pull/7796)]
 - Allow 64 values per matrix axis in the schema [[#7800](https://github.com/woodpecker-ci/woodpecker/pull/7800)]
@@ -46,14 +49,15 @@
 - Extract the host of an IPv6 clone URL without a port [[#7701](https://github.com/woodpecker-ci/woodpecker/pull/7701)]
 - Match Bitbucket workspace membership by user UUID [[#7673](https://github.com/woodpecker-ci/woodpecker/pull/7673)]
 - Remove the WOODPECKER_USERNAME agent option from the docs [[#7671](https://github.com/woodpecker-ci/woodpecker/pull/7671)]
+- Add skip-verify option for Bitbucket Data Center forge [[#7598](https://github.com/woodpecker-ci/woodpecker/pull/7598)]
 - Improve pipeline log readability and consistency [[#7641](https://github.com/woodpecker-ci/woodpecker/pull/7641)]
 
 ### 📚 Documentation
 
+- docs: explain cold starts for Hetzner autoscaling [[#7825](https://github.com/woodpecker-ci/woodpecker/pull/7825)]
 - docs: add the Automatio plugin to the index [[#7832](https://github.com/woodpecker-ci/woodpecker/pull/7832)]
 - docs: add the SupaBird plugin [[#7822](https://github.com/woodpecker-ci/woodpecker/pull/7822)]
 - docs(plugins): add Launch Readiness to the plugin index [[#7830](https://github.com/woodpecker-ci/woodpecker/pull/7830)]
-- Used more reliable gitlab.com URLs for KudoCI docs links [[#7809](https://github.com/woodpecker-ci/woodpecker/pull/7809)]
 - docs: add UniRate Exchange Rates plugin [[#7781](https://github.com/woodpecker-ci/woodpecker/pull/7781)]
 - Add cPanel Deploy plugin [[#7790](https://github.com/woodpecker-ci/woodpecker/pull/7790)]
 - docs: add the WhatsApp Notify plugin [[#7806](https://github.com/woodpecker-ci/woodpecker/pull/7806)]
@@ -69,8 +73,8 @@
 - Update docs npm deps non-major [[#7726](https://github.com/woodpecker-ci/woodpecker/pull/7726)]
 - List LintLang in the plugin index [[#7721](https://github.com/woodpecker-ci/woodpecker/pull/7721)]
 - Document how `depends_on` groups steps into stages [[#7649](https://github.com/woodpecker-ci/woodpecker/pull/7649)]
+- Fix the default WOODPECKER_GITEA_URL in the Gitea docs [[#7692](https://github.com/woodpecker-ci/woodpecker/pull/7692)]
 - Add Shrinkbot plugin [[#7697](https://github.com/woodpecker-ci/woodpecker/pull/7697)]
-- Lock file maintenance [[#7699](https://github.com/woodpecker-ci/woodpecker/pull/7699)]
 - Update dependency isomorphic-dompurify to v4.10.0 [[#7691](https://github.com/woodpecker-ci/woodpecker/pull/7691)]
 - Update docs npm deps non-major [[#7685](https://github.com/woodpecker-ci/woodpecker/pull/7685)]
 - Add yamllint plugin [[#7676](https://github.com/woodpecker-ci/woodpecker/pull/7676)]
@@ -107,6 +111,7 @@
 - Update dependency vue-i18n to v11.4.29 [[#7730](https://github.com/woodpecker-ci/woodpecker/pull/7730)]
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.2.0 [[#7731](https://github.com/woodpecker-ci/woodpecker/pull/7731)]
 - Update golang-packages [[#7727](https://github.com/woodpecker-ci/woodpecker/pull/7727)]
+- Lock file maintenance [[#7699](https://github.com/woodpecker-ci/woodpecker/pull/7699)]
 - Update ghcr.io/aquasecurity/trivy Docker tag to v0.77.0 [[#7689](https://github.com/woodpecker-ci/woodpecker/pull/7689)]
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.1.5 [[#7684](https://github.com/woodpecker-ci/woodpecker/pull/7684)]
 - Update module github.com/go-sql-driver/mysql to v1.11.0 [[#7655](https://github.com/woodpecker-ci/woodpecker/pull/7655)]
@@ -114,10 +119,7 @@
 
 ### Misc
 
-- Update lint plugin urls [[#7746](https://github.com/woodpecker-ci/woodpecker/pull/7746)]
 - Retry `ContainerWait` on transient daemon connection errors [[#7026](https://github.com/woodpecker-ci/woodpecker/pull/7026)]
-- Fix the default WOODPECKER_GITEA_URL in the Gitea docs [[#7692](https://github.com/woodpecker-ci/woodpecker/pull/7692)]
-- Add skip-verify option for Bitbucket Data Center forge [[#7598](https://github.com/woodpecker-ci/woodpecker/pull/7598)]
 
 ## [3.21.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.0) - 2026-11-25
 
