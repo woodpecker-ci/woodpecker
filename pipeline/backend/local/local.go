@@ -21,6 +21,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -178,17 +179,22 @@ func (e *local) StartStep(ctx context.Context, step *types.Step, taskUUID string
 	}
 }
 
-// stepDir maps the working directory of a step, set by its "directory" option,
-// into the workspace on the host. Directories outside of the workspace only
-// exist inside a container, so the workspace itself is used for them.
+// stepDir returns the directory on the host to run a step in, as set by its
+// "directory" option. Subdirectories of the workspace are mapped to the
+// workspace on the host, other absolute paths are used as they are.
 func stepDir(step *types.Step, workspaceDir string) (string, error) {
-	rel, ok := strings.CutPrefix(step.WorkingDir, step.Environment["CI_WORKSPACE"]+"/")
-	if !ok {
+	if rel, ok := strings.CutPrefix(step.WorkingDir+"/", step.Environment["CI_WORKSPACE"]+"/"); ok {
+		dir := filepath.Join(workspaceDir, rel)
+		// container runtimes create a missing working directory, so do we
+		return dir, os.MkdirAll(dir, 0o755)
+	}
+	// other paths below the workspace base only exist inside of containers
+	if !path.IsAbs(step.WorkingDir) || strings.HasPrefix(step.WorkingDir+"/", path.Clean(step.WorkspaceBase)+"/") {
 		return workspaceDir, nil
 	}
-	dir := filepath.Join(workspaceDir, rel)
-	// container runtimes create a missing working directory, so do we
-	return dir, os.MkdirAll(dir, 0o755)
+	// without this check a missing directory is reported as a missing shell
+	_, err := os.Stat(step.WorkingDir)
+	return step.WorkingDir, err
 }
 
 func (e *local) WaitStep(ctx context.Context, step *types.Step, taskUUID string) (*types.State, error) {

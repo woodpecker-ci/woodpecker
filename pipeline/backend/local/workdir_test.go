@@ -28,6 +28,9 @@ import (
 )
 
 func TestStepDirectory(t *testing.T) {
+	hostDir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+
 	tests := []struct {
 		name       string
 		workingDir string
@@ -35,7 +38,8 @@ func TestStepDirectory(t *testing.T) {
 	}{
 		{name: "workspace", workingDir: "/woodpecker/src", want: "."},
 		{name: "subdirectory", workingDir: "/woodpecker/src/web/app", want: "web/app"},
-		{name: "outside of the workspace", workingDir: "/somewhere/else", want: "."},
+		{name: "absolute path on the host", workingDir: hostDir, want: hostDir},
+		{name: "workspace base", workingDir: "/woodpecker", want: "."},
 		{name: "sibling with the same prefix", workingDir: "/woodpecker/src-other", want: "."},
 	}
 
@@ -52,13 +56,14 @@ func TestStepDirectory(t *testing.T) {
 			require.NoError(t, err)
 
 			step := &types.Step{
-				UUID:        "step",
-				Name:        "step",
-				Type:        types.StepTypeCommands,
-				Image:       "sh",
-				Commands:    []string{"pwd -P"},
-				WorkingDir:  tt.workingDir,
-				Environment: map[string]string{"CI_WORKSPACE": "/woodpecker/src"},
+				UUID:          "step",
+				Name:          "step",
+				Type:          types.StepTypeCommands,
+				Image:         "sh",
+				Commands:      []string{"pwd -P"},
+				WorkingDir:    tt.workingDir,
+				WorkspaceBase: "/woodpecker",
+				Environment:   map[string]string{"CI_WORKSPACE": "/woodpecker/src"},
 			}
 			require.NoError(t, backend.StartStep(t.Context(), step, taskUUID))
 			output, err := backend.TailStep(t.Context(), step, taskUUID)
@@ -68,7 +73,24 @@ func TestStepDirectory(t *testing.T) {
 
 			workspace, err := filepath.EvalSymlinks(state.workspaceDir)
 			require.NoError(t, err)
-			assert.Contains(t, string(logs), "\n"+filepath.Join(workspace, tt.want)+"\n")
+			want := tt.want
+			if !filepath.IsAbs(want) {
+				want = filepath.Join(workspace, want)
+			}
+			assert.Contains(t, string(logs), "\n"+want+"\n")
 		})
 	}
+}
+
+func TestStepDirectoryMissing(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	step := &types.Step{
+		WorkingDir:    missing,
+		WorkspaceBase: "/woodpecker",
+		Environment:   map[string]string{"CI_WORKSPACE": "/woodpecker/src"},
+	}
+
+	_, err := stepDir(step, t.TempDir())
+
+	assert.ErrorContains(t, err, missing)
 }
