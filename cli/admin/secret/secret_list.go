@@ -16,9 +16,9 @@ package secret
 
 import (
 	"context"
-	"html/template"
 	"os"
 	"strings"
+	"text/template"
 
 	"github.com/urfave/cli/v3"
 
