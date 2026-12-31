@@ -34,7 +34,7 @@ func TestDeployLastFiltersOnServer(t *testing.T) {
 		case r.Method == http.MethodPost:
 			deployed = r.URL.Path
 			_, _ = io.WriteString(w, "{}")
-		case q.Get("branch") == "main" && q.Get("event") == "push" && q.Get("status") == "success":
+		case q.Get("branch") == "main" && q.Get("event") == "push" && q.Get("status") == "success" && q.Get("perPage") == "1":
 			_, _ = io.WriteString(w, `[{"number":3,"branch":"main","event":"push","status":"success"}]`)
 		default:
 			// the first unfiltered page is full of newer pipelines of other events
