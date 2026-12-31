@@ -45,6 +45,11 @@ type Agent struct {
 	OrgID int64 `json:"org_id" xorm:"INDEX 'org_id'"`
 	// Server side enforced agent filters
 	Filters map[string]string `json:"filters" xorm:"'filters' json"`
+
+	// EncryptionKeyID is the id of the key the stored token is encrypted
+	// with, empty for plaintext. An encrypted token keeps the TokenHash of
+	// its plaintext.
+	EncryptionKeyID string `json:"-" xorm:"NOT NULL DEFAULT '' varchar(255) 'encryption_key_id'"`
 } //	@name	Agent
 
 const (

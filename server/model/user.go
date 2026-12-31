@@ -77,6 +77,10 @@ type User struct {
 
 	// OrgID is the of the user as model.Org.
 	OrgID int64 `json:"org_id" xorm:"org_id"`
+
+	// EncryptionKeyID is the id of the key the stored tokens are encrypted
+	// with, empty for plaintext.
+	EncryptionKeyID string `json:"-" xorm:"NOT NULL DEFAULT '' varchar(255) 'encryption_key_id'"`
 } //	@name	User
 
 // TableName return database table name for xorm.

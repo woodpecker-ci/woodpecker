@@ -81,6 +81,10 @@ type Repo struct {
 	SecretExtensionEndpoint      string               `json:"secret_extension_endpoint"       xorm:"varchar(500) 'secret_extension_endpoint'"`
 	SecretExtensionNetrc         bool                 `json:"secret_extension_netrc"          xorm:"DEFAULT FALSE 'secret_extension_netrc'"`
 
+	// EncryptionKeyID is the id of the key WebhookSecret and the CloneSecret
+	// token are encrypted with, empty for plaintext.
+	EncryptionKeyID string `json:"-" xorm:"NOT NULL DEFAULT '' varchar(255) 'encryption_key_id'"`
+
 	// Rest API Only
 
 	// HasForgeNameConflict is true if forge returned a repo with same name but different forge remote id

@@ -18,6 +18,8 @@ import (
 	"errors"
 	"fmt"
 
+	"xorm.io/builder"
+
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
 )
@@ -94,6 +96,15 @@ func (s storage) UpdateUser(user *model.User) error {
 	return retryWrite(func() error {
 		return wrapUpdate(s.engine.ID(user.ID).AllCols().Update(user))
 	})
+}
+
+func (s storage) UserSwapTokens(user *model.User, oldAccessToken, oldRefreshToken, oldKeyID string) (bool, error) {
+	return s.swap(user, builder.Eq{
+		"id":                user.ID,
+		"access_token":      oldAccessToken,
+		"refresh_token":     oldRefreshToken,
+		"encryption_key_id": oldKeyID,
+	}, "access_token", "refresh_token", "encryption_key_id")
 }
 
 func (s storage) DeleteUser(user *model.User) error {
