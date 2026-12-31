@@ -66,7 +66,10 @@ func metadataFromContext(_ context.Context, c *cli.Command, axis matrix.Axis) (*
 			}
 		} else {
 			for file := range strings.SplitSeq(changedFilesRaw, ",") {
-				changedFiles = append(changedFiles, strings.TrimSpace(file))
+				// an unset flag or a trailing comma must not add an empty file name
+				if file = strings.TrimSpace(file); file != "" {
+					changedFiles = append(changedFiles, file)
+				}
 			}
 		}
 		m.Curr.Commit.ChangedFiles = changedFiles
