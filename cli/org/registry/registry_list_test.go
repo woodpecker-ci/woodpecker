@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package cli_test
+package registry
 
 import (
 	"io"
@@ -27,13 +27,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v3"
 
-	"go.woodpecker-ci.org/woodpecker/v3/cli/admin"
 	"go.woodpecker-ci.org/woodpecker/v3/cli/common"
-	"go.woodpecker-ci.org/woodpecker/v3/cli/org"
-	"go.woodpecker-ci.org/woodpecker/v3/cli/repo"
 )
 
-func TestRegistryDefaultOutput(t *testing.T) {
+func TestRegistryDefaultFormat(t *testing.T) {
 	const object = `{"address":"registry.example.com","username":"bot"}`
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -48,19 +45,11 @@ func TestRegistryDefaultOutput(t *testing.T) {
 	}))
 	defer server.Close()
 
-	root := &cli.Command{
-		Name:     "woodpecker-cli",
-		Flags:    common.GlobalFlags,
-		Commands: []*cli.Command{admin.Command, org.Command, repo.Command},
-	}
+	root := &cli.Command{Flags: common.GlobalFlags, Commands: []*cli.Command{Command}}
 
 	for _, args := range []string{
-		"admin registry ls",
-		"admin registry show --hostname registry.example.com",
-		"org registry ls 1",
-		"org registry show --hostname registry.example.com 1",
-		"repo registry ls 1",
-		"repo registry show --hostname registry.example.com 1",
+		"registry ls 1",
+		"registry show --hostname registry.example.com 1",
 	} {
 		t.Run(args, func(t *testing.T) {
 			file, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
