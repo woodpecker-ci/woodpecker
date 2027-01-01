@@ -112,6 +112,41 @@ concurrency: 1
 		assert.Equal(t, yaml_base_types.StringOrSlice{"push"}, out.Steps.ContainerList[1].When.Constraints[0].Event)
 	})
 
+	t.Run("Should keep dates as written", func(t *testing.T) {
+		out, err := ParseString(`variables:
+  - &nested
+    since: 2026-12-31
+steps:
+  - name: test
+    image: alpine
+    environment:
+      API_VERSION: 2026-12-31
+      STARTED: 2026-12-31 10:20:30
+      QUOTED: '2026-12-31'
+  - name: publish
+    image: plugin
+    settings:
+      tags: [latest, 2026-12-31]
+      nested: *nested
+`)
+		require.NoError(t, err)
+		assert.Equal(t, map[string]any{
+			"API_VERSION": "2026-12-31",
+			"STARTED":     "2026-12-31 10:20:30",
+			"QUOTED":      "2026-12-31",
+		}, out.Steps.ContainerList[0].Environment)
+		assert.Equal(t, map[string]any{
+			"tags":   []any{"latest", "2026-12-31"},
+			"nested": map[string]any{"since": "2026-12-31"},
+		}, out.Steps.ContainerList[1].Settings)
+	})
+
+	t.Run("Should allow dates in string lists", func(t *testing.T) {
+		out, err := ParseString("{when: {branch: [main, 2026-12-31]}}")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"main", "2026-12-31"}, out.When.Constraints[0].Branch.Include)
+	})
+
 	t.Run("Should handle deeply nested yaml", func(t *testing.T) {
 		_, err := ParseString(sampleDeepYaml)
 		assert.NoError(t, err)
