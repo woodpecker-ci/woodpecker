@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2026-12-31
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2027-01-01
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -24,6 +24,7 @@
 ### 📈 Enhancement
 
 - Nicer cli lint output and lint workflow depends_on of a directory [[#7545](https://github.com/woodpecker-ci/woodpecker/pull/7545)]
+- Retry `ContainerWait` on transient daemon connection errors [[#7026](https://github.com/woodpecker-ci/woodpecker/pull/7026)]
 - Sort completed pipeline workflows by their execution order [[#7712](https://github.com/woodpecker-ci/woodpecker/pull/7712)]
 - Add a server instance ID [[#7710](https://github.com/woodpecker-ci/woodpecker/pull/7710)]
 - Do not add an empty services stage when all services are filtered out [[#7695](https://github.com/woodpecker-ci/woodpecker/pull/7695)]
@@ -87,6 +88,7 @@
 
 ### 📦️ Dependency
 
+- Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.81.1 [[#7842](https://github.com/woodpecker-ci/woodpecker/pull/7842)]
 - Update golang-packages [[#7831](https://github.com/woodpecker-ci/woodpecker/pull/7831)]
 - Update golang-packages [[#7824](https://github.com/woodpecker-ci/woodpecker/pull/7824)]
 - Update golang-packages [[#7819](https://github.com/woodpecker-ci/woodpecker/pull/7819)]
@@ -116,10 +118,6 @@
 - Update docker.io/woodpeckerci/plugin-ready-release-go Docker tag to v4.1.5 [[#7684](https://github.com/woodpecker-ci/woodpecker/pull/7684)]
 - Update module github.com/go-sql-driver/mysql to v1.11.0 [[#7655](https://github.com/woodpecker-ci/woodpecker/pull/7655)]
 - Update docker.io/woodpeckerci/plugin-mastodon-profile Docker tag to v1.0.3 [[#7650](https://github.com/woodpecker-ci/woodpecker/pull/7650)]
-
-### Misc
-
-- Retry `ContainerWait` on transient daemon connection errors [[#7026](https://github.com/woodpecker-ci/woodpecker/pull/7026)]
 
 ## [3.21.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.0) - 2026-11-25
 
