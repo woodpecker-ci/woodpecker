@@ -51,9 +51,9 @@ var cronUpdateCmd = &cli.Command{
 			Usage: "cron schedule",
 		},
 		&cli.BoolFlag{
-			Name:  "enabled",
-			Usage: "whether cron is enabled",
-			Value: true,
+			Name:        "enabled",
+			Usage:       "whether cron is enabled",
+			DefaultText: "current setting",
 		},
 		common.FormatFlag(tmplCronList, true),
 	},
@@ -86,19 +86,25 @@ func cronUpdate(ctx context.Context, c *cli.Command) error {
 func updateCron(c *cli.Command, client woodpecker.Client, repoID int64) (*woodpecker.Cron, error) {
 	cronID := c.Int64("id")
 	branch := c.String("branch")
-	if !c.IsSet("branch") {
-		// an empty branch resets the cron to the default branch, so send the current one
+	enabled := c.Bool("enabled")
+	if !c.IsSet("branch") || !c.IsSet("enabled") {
+		// CronUpdate always sends both fields, so keep the values of omitted flags.
 		current, err := client.CronGet(repoID, cronID)
 		if err != nil {
 			return nil, err
 		}
-		branch = current.Branch
+		if !c.IsSet("branch") {
+			branch = current.Branch
+		}
+		if !c.IsSet("enabled") {
+			enabled = current.Enabled
+		}
 	}
 	return client.CronUpdate(repoID, &woodpecker.Cron{
 		ID:       cronID,
 		Name:     c.String("name"),
 		Branch:   branch,
 		Schedule: c.String("schedule"),
-		Enabled:  c.Bool("enabled"),
+		Enabled:  enabled,
 	})
 }
