@@ -138,6 +138,23 @@ func TestForgejo(t *testing.T) {
 		assert.Equal(t, "{ platform: linux/amd64 }", string(raw))
 	})
 
+	t.Run("repository tags head and commit", func(t *testing.T) {
+		tags, err := c.Tags(ctx, fakeUser, fakeRepo, &model.ListOptions{Page: 1, PerPage: 10})
+		assert.NoError(t, err)
+		require.Len(t, tags, 1)
+		assert.Equal(t, []string{"v1.0.0"}, tags)
+
+		tagCommit, err := c.TagHead(ctx, fakeUser, fakeRepo, "v1.0.0")
+		assert.NoError(t, err)
+		assert.Equal(t, "tag-sha", tagCommit.SHA)
+		assert.Equal(t, "http://localhost/test_name/repo_name/commit/tag-sha", tagCommit.ForgeURL)
+
+		commit, err := c.Commit(ctx, fakeUser, fakeRepo, "commit-sha")
+		assert.NoError(t, err)
+		assert.Equal(t, "commit-sha", commit.SHA)
+		assert.Equal(t, "http://localhost/test_name/repo_name/commit/commit-sha", commit.ForgeURL)
+	})
+
 	t.Run("pipeline status", func(t *testing.T) {
 		err := c.Status(ctx, fakeUser, fakeRepo, fakePipeline, fakeWorkflow)
 		assert.NoError(t, err)

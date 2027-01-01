@@ -18,6 +18,7 @@
   "api": "API",
   "logout": "Sign out",
   "search": "Search…",
+  "no_results": "No results",
   "username": "Username",
   "password": "Password",
   "back": "Back",
@@ -40,7 +41,15 @@
     "manual_pipeline": {
       "title": "Trigger a manual pipeline run",
       "trigger": "Run pipeline",
+      "select_source": "Source",
+      "source_branch": "Branch",
+      "source_tag": "Tag",
+      "source_commit": "Commit",
       "select_branch": "Select branch",
+      "select_tag": "Select tag",
+      "enter_commit": "Commit SHA",
+      "enter_commit_placeholder": "Full or short commit SHA",
+      "event_note": "Runs as a manual event without a branch. Workflows limited to the tag event or to a branch are not selected.",
       "variables": {
         "delete": "Delete variable",
         "title": "Additional pipeline variables",
@@ -56,10 +65,11 @@
         "title": "Workflow",
         "desc": "Run only the selected workflow and its hard dependencies.",
         "all": "All workflows",
-        "load_error": "Could not load the workflows of this branch. Check that the branch exists and its pipeline config is valid."
+        "load_error": "Could not load the workflows of the selected source. Check that it exists and its pipeline config is valid."
       },
       "show_pipelines": "Show pipelines",
-      "no_manual_workflows": "No matching workflows found. Make sure at least one workflow runs on the manual event."
+      "no_manual_workflows": "No matching workflows found. Make sure at least one workflow runs on the manual event.",
+      "trigger_error": "Could not trigger the manual pipeline."
     },
     "deploy_pipeline": {
       "title": "Trigger a deployment for current pipeline #{pipelineId}",

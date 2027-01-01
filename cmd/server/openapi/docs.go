@@ -4075,9 +4075,62 @@ const docTemplate = `{
                 }
             }
         },
+        "/repos/{repo_id}/tags": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Repositories"
+                ],
+                "summary": "Get tags of a repository",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "default": "Bearer \u003cpersonal access token\u003e",
+                        "description": "Insert your personal access token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "the repository id",
+                        "name": "repo_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "for response pagination, page offset number",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 50,
+                        "description": "for response pagination, max items per page",
+                        "name": "perPage",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/repos/{repo_id}/workflows": {
             "get": {
-                "description": "Fetches the pipeline config of the branch head and lists the workflows that run on the manual event.",
+                "description": "Fetches the pipeline config of the branch head, tag or commit and lists the workflows that run on the manual event.",
                 "produces": [
                     "application/json"
                 ],
@@ -4103,8 +4156,20 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "the branch to load the config from, defaults to the default branch",
+                        "description": "the branch to load the config from, defaults to the default branch if no tag or sha is set",
                         "name": "branch",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "the tag to load the config from",
+                        "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "the commit SHA to load the config from",
+                        "name": "sha",
                         "in": "query"
                     }
                 ],
@@ -5422,6 +5487,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "message": {
+                    "type": "string"
+                },
+                "sha": {
+                    "type": "string"
+                },
+                "tag": {
                     "type": "string"
                 },
                 "variables": {

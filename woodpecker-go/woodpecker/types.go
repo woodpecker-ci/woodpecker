@@ -274,7 +274,9 @@ type (
 
 	// PipelineOptions is the JSON data for creating a new pipeline.
 	PipelineOptions struct {
-		Branch    string            `json:"branch"`
+		Branch    string            `json:"branch,omitempty"`
+		Tag       string            `json:"tag,omitempty"`
+		SHA       string            `json:"sha,omitempty"`
 		Variables map[string]string `json:"variables"`
 		Workflow  string            `json:"workflow,omitempty"` // only run this workflow and its hard dependencies
 	}

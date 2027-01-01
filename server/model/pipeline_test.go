@@ -15,6 +15,7 @@
 package model
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -74,4 +75,21 @@ func TestPipelineToAPIModel(t *testing.T) {
 			assert.Equal(t, tt.wantIsPrerelease, ap.IsPrerelease)
 		})
 	}
+}
+
+func TestPipelineOptionsValidate(t *testing.T) {
+	t.Parallel()
+
+	assert.NoError(t, (&PipelineOptions{Branch: "main"}).Validate())
+	assert.NoError(t, (&PipelineOptions{Tag: "v1.0.0"}).Validate())
+	assert.NoError(t, (&PipelineOptions{SHA: "abc1234"}).Validate())
+	assert.NoError(t, (&PipelineOptions{SHA: strings.Repeat("0123ABcd", 8)}).Validate())
+	for _, sha := range []string{"abc123", "main", "pull/7/head", "abc1234/comments", strings.Repeat("a", 65)} {
+		assert.Error(t, (&PipelineOptions{SHA: sha}).Validate(), sha)
+	}
+
+	assert.Error(t, (&PipelineOptions{}).Validate())
+	assert.Error(t, (&PipelineOptions{Branch: "main", Tag: "v1"}).Validate())
+	assert.Error(t, (&PipelineOptions{Branch: "main", SHA: "abc"}).Validate())
+	assert.Error(t, (&PipelineOptions{Tag: "v1", SHA: "abc"}).Validate())
 }

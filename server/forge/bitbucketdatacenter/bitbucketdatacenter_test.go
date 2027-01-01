@@ -114,6 +114,89 @@ func TestBitbucketDC(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestTagHeadResolvesTagBeforeFetchingCommit(t *testing.T) {
+	var tagCalls, commitCalls int
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		switch r.URL.Path {
+		case "/api/latest/projects/PRJ/repos/repo/tags":
+			tagCalls++
+			assert.Equal(t, "v1.0.0", r.URL.Query().Get("filterText"))
+			if r.URL.Query().Get("start") == "0" {
+				_, _ = w.Write([]byte(`{"isLastPage":false,"nextPageStart":25,"values":[{"displayId":"v1.0.0-rc1","latestCommit":"other-sha"}]}`))
+				return
+			}
+			assert.Equal(t, "25", r.URL.Query().Get("start"))
+			_, _ = w.Write([]byte(`{"isLastPage":true,"values":[{"displayId":"v1.0.0","latestCommit":"resolved-sha"}]}`))
+		case "/api/latest/projects/PRJ/repos/repo/commits/resolved-sha":
+			commitCalls++
+			_, _ = w.Write([]byte(`{"id":"resolved-sha"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(s.Close)
+
+	c := &client{urlAPI: s.URL}
+	commit, err := c.TagHead(t.Context(), &model.User{AccessToken: "token"}, &model.Repo{
+		Owner:    "PRJ",
+		Name:     "repo",
+		ForgeURL: "https://bitbucket.example/projects/PRJ/repos/repo/browse",
+	}, "v1.0.0")
+
+	require.NoError(t, err)
+	assert.Equal(t, &model.Commit{
+		SHA:      "resolved-sha",
+		ForgeURL: "https://bitbucket.example/projects/PRJ/repos/repo/commits/resolved-sha",
+	}, commit)
+	assert.Equal(t, 2, tagCalls)
+	assert.Equal(t, 1, commitCalls)
+}
+
+func TestStatusRef(t *testing.T) {
+	var body map[string]any
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(s.Close)
+
+	c := &client{urlAPI: s.URL}
+
+	require.NoError(t, c.Status(t.Context(), fakeUser, fakeRepo, &model.Pipeline{Commit: "abc", Branch: "main"}, fakeWorkflow))
+	assert.Equal(t, "refs/heads/main", body["ref"])
+
+	// started from a tag or a commit
+	require.NoError(t, c.Status(t.Context(), fakeUser, fakeRepo, &model.Pipeline{Commit: "abc", Ref: "refs/tags/v1.0.0"}, fakeWorkflow))
+	assert.NotContains(t, body, "ref")
+}
+
+func TestTagsFetchesSinglePage(t *testing.T) {
+	var calls int
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		if calls == 1 {
+			_, _ = w.Write([]byte(`{"isLastPage":false,"nextPageStart":25,"values":[{"displayId":"v1.0.0"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"isLastPage":true,"values":[{"displayId":"v2.0.0"}]}`))
+	}))
+	t.Cleanup(s.Close)
+
+	c := &client{urlAPI: s.URL}
+	tags, err := c.Tags(t.Context(), &model.User{AccessToken: "token"}, &model.Repo{
+		Owner: "PRJ",
+		Name:  "repo",
+	}, &model.ListOptions{Page: 1, PerPage: 25})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"v1.0.0"}, tags)
+	assert.Equal(t, 1, calls)
+}
+
 func TestBitbucketDCRepoByIDWithSpacesInName(t *testing.T) {
 	// Bitbucket matches the "name" search filter against the repository
 	// display name, while Woodpecker stores the repository slug. For a

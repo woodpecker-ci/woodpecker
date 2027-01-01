@@ -30,7 +30,10 @@ interface RepoListOptions {
 
 // PipelineOptions is the data for creating a new pipeline
 interface PipelineOptions {
-  branch: string;
+  message?: string;
+  branch?: string;
+  tag?: string;
+  sha?: string;
   variables: Record<string, string>;
   // only run this workflow and its hard dependencies
   workflow?: string;
@@ -47,6 +50,9 @@ interface PaginationOptions {
   page?: number;
   perPage?: number;
 }
+
+// ManualPipelineSource is what a manual pipeline runs on, exactly one of them has to be set.
+export type ManualPipelineSource = { branch: string } | { tag: string } | { sha: string };
 
 export default class WoodpeckerClient extends ApiClient {
   async getRepoList(opts?: RepoListOptions): Promise<Repo[]> {
@@ -75,6 +81,11 @@ export default class WoodpeckerClient extends ApiClient {
     return this._get(`/api/repos/${repoId}/branches?${query}`) as Promise<string[]>;
   }
 
+  async getRepoTags(repoId: number, opts?: PaginationOptions): Promise<string[]> {
+    const query = encodeQueryString(opts);
+    return this._get(`/api/repos/${repoId}/tags?${query}`) as Promise<string[]>;
+  }
+
   async getRepoPullRequests(repoId: number, opts?: PaginationOptions): Promise<PullRequest[]> {
     const query = encodeQueryString(opts);
     return this._get(`/api/repos/${repoId}/pull_requests?${query}`) as Promise<PullRequest[]>;
@@ -97,8 +108,8 @@ export default class WoodpeckerClient extends ApiClient {
     return this._post(`/api/repos/${repoId}/repair`);
   }
 
-  async getRepoWorkflows(repoId: number, branch: string): Promise<WorkflowInfo[]> {
-    const query = encodeQueryString({ branch });
+  async getRepoWorkflows(repoId: number, source: ManualPipelineSource): Promise<WorkflowInfo[]> {
+    const query = encodeQueryString(source);
     return this._get(`/api/repos/${repoId}/workflows?${query}`) as Promise<WorkflowInfo[]>;
   }
 

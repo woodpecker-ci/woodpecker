@@ -16,10 +16,12 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -443,6 +445,142 @@ func TestCreatePipeline(t *testing.T) {
 		mockStore.AssertCalled(t, "CreatePipeline", mock.Anything)
 	})
 
+	t.Run("tag mode", func(t *testing.T) {
+		mockStore := store_mocks.NewMockStore(t)
+		mockConfigService := config_service_mocks.NewMockService(t)
+		mockSecretService := secret_service_mocks.NewMockService(t)
+		mockRegistryService := registry_service_mocks.NewMockService(t)
+		fakeRepo := &model.Repo{ID: 1, UserID: 1, FullName: "test/repo"}
+		fakeUser := &model.User{ID: 1, Login: "testuser", Email: "test@example.com", Avatar: "avatar.png", Hash: "hash123"}
+		fakeCommit := &model.Commit{SHA: "full-tag-sha", ForgeURL: "https://example.com/commit/full-tag-sha"}
+
+		mockForge := forge_mocks.NewMockForge(t)
+		mockForge.On("Config").Return(metadata.Forge{Type: "mock", URL: "https://example.com", Host: "example.com"}).Maybe()
+		mockForge.On("TagHead", mock.Anything, fakeUser, fakeRepo, "v1.0.0").Return(fakeCommit, nil)
+		mockForge.On("Netrc", fakeUser, fakeRepo).Return(&model.Netrc{Machine: "example.com", Login: "testuser", Password: "testpass"}, nil).Maybe()
+		mockForge.On("Status", mock.Anything, fakeUser, fakeRepo, mock.Anything, mock.Anything).Return(nil).Maybe()
+		mockSecretService.On("SecretListPipeline", mock.Anything, fakeRepo, mock.Anything, mock.Anything, mock.Anything).Return([]*model.Secret{}, nil).Maybe()
+		mockRegistryService.On("RegistryListPipeline", mock.Anything, fakeRepo, mock.Anything, mock.Anything).Return([]*model.Registry{}, nil).Maybe()
+
+		mockManager := manager_mocks.NewMockManager(t)
+		mockManager.On("ForgeFromRepo", fakeRepo).Return(mockForge, nil)
+		mockManager.On("ConfigServiceFromRepo", fakeRepo).Return(mockConfigService)
+		mockManager.On("SecretServiceFromRepo", fakeRepo).Return(mockSecretService).Maybe()
+		mockManager.On("RegistryServiceFromRepo", fakeRepo).Return(mockRegistryService).Maybe()
+		mockManager.On("EnvironmentService").Return(nil).Maybe()
+		server.Config.Services.Manager = mockManager
+
+		mockQueue := queue_mocks.NewMockQueue(t)
+		mockQueue.On("Push", mock.Anything, mock.Anything).Return(nil).Maybe()
+		mockQueue.On("PushAtOnce", mock.Anything, mock.Anything).Return(nil).Maybe()
+		server.Config.Services.Scheduler = scheduler.NewScheduler(t.Context(), mockStore, mockQueue, memory.New())
+		configData := []*forge_types.FileMeta{{Name: ".woodpecker.yml", Data: []byte("when:\n  event: manual\nsteps:\n  test:\n    image: alpine:latest")}}
+		mockConfigService.On("Fetch", mock.Anything, mockForge, fakeUser, fakeRepo, mock.Anything, mock.Anything, false).Return(configData, nil)
+		mockStore.On("GetUser", int64(1)).Return(fakeUser, nil)
+		mockStore.On("CreatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+			return p.Event == model.EventManual && p.Ref == "refs/tags/v1.0.0" && p.TagTitle == "v1.0.0" && p.Branch == "" && p.Commit == fakeCommit.SHA
+		})).Return(nil)
+		mockStore.On("GetPipelineLastBefore", fakeRepo, "", mock.Anything).Return(nil, types.ErrRecordNotExist).Maybe()
+		mockStore.On("ConfigPersist", mock.Anything).Return(&model.Config{ID: 1}, nil).Maybe()
+		mockStore.On("ConfigFindIdentical", mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+		mockStore.On("PipelineConfigCreate", mock.Anything).Return(nil).Maybe()
+		mockStore.On("WorkflowsCreate", mock.Anything).Return(nil)
+		mockStore.On("UpdatePipeline", mock.Anything).Return(nil).Maybe()
+		mockStore.On("OrgGet", mock.Anything).Return(&model.Org{}, nil).Maybe()
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("store", mockStore)
+		c.Set("repo", fakeRepo)
+		c.Set("user", fakeUser)
+		c.Request, _ = http.NewRequest(http.MethodPost, "", io.NopCloser(bytes.NewBufferString(`{"tag":"v1.0.0"}`)))
+		c.Request.Header.Set("Content-Type", "application/json")
+
+		CreatePipeline(c)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		mockForge.AssertCalled(t, "TagHead", mock.Anything, fakeUser, fakeRepo, "v1.0.0")
+		mockStore.AssertCalled(t, "CreatePipeline", mock.Anything)
+	})
+
+	t.Run("sha mode", func(t *testing.T) {
+		mockStore := store_mocks.NewMockStore(t)
+		mockConfigService := config_service_mocks.NewMockService(t)
+		mockSecretService := secret_service_mocks.NewMockService(t)
+		mockRegistryService := registry_service_mocks.NewMockService(t)
+		fakeRepo := &model.Repo{ID: 1, UserID: 1, FullName: "test/repo"}
+		fakeUser := &model.User{ID: 1, Login: "testuser", Email: "test@example.com", Avatar: "avatar.png", Hash: "hash123"}
+		fakeCommit := &model.Commit{SHA: "0123456789abcdef", ForgeURL: "https://example.com/commit/0123456789abcdef"}
+
+		mockForge := forge_mocks.NewMockForge(t)
+		mockForge.On("Config").Return(metadata.Forge{Type: "mock", URL: "https://example.com", Host: "example.com"}).Maybe()
+		mockForge.On("Commit", mock.Anything, fakeUser, fakeRepo, "deadbeef").Return(fakeCommit, nil)
+		mockForge.On("Netrc", fakeUser, fakeRepo).Return(&model.Netrc{Machine: "example.com", Login: "testuser", Password: "testpass"}, nil).Maybe()
+		mockForge.On("Status", mock.Anything, fakeUser, fakeRepo, mock.Anything, mock.Anything).Return(nil).Maybe()
+		mockSecretService.On("SecretListPipeline", mock.Anything, fakeRepo, mock.Anything, mock.Anything, mock.Anything).Return([]*model.Secret{}, nil).Maybe()
+		mockRegistryService.On("RegistryListPipeline", mock.Anything, fakeRepo, mock.Anything, mock.Anything).Return([]*model.Registry{}, nil).Maybe()
+
+		mockManager := manager_mocks.NewMockManager(t)
+		mockManager.On("ForgeFromRepo", fakeRepo).Return(mockForge, nil)
+		mockManager.On("ConfigServiceFromRepo", fakeRepo).Return(mockConfigService)
+		mockManager.On("SecretServiceFromRepo", fakeRepo).Return(mockSecretService).Maybe()
+		mockManager.On("RegistryServiceFromRepo", fakeRepo).Return(mockRegistryService).Maybe()
+		mockManager.On("EnvironmentService").Return(nil).Maybe()
+		server.Config.Services.Manager = mockManager
+
+		mockQueue := queue_mocks.NewMockQueue(t)
+		mockQueue.On("Push", mock.Anything, mock.Anything).Return(nil).Maybe()
+		mockQueue.On("PushAtOnce", mock.Anything, mock.Anything).Return(nil).Maybe()
+		server.Config.Services.Scheduler = scheduler.NewScheduler(t.Context(), mockStore, mockQueue, memory.New())
+		configData := []*forge_types.FileMeta{{Name: ".woodpecker.yml", Data: []byte("when:\n  event: manual\nsteps:\n  test:\n    image: alpine:latest")}}
+		mockConfigService.On("Fetch", mock.Anything, mockForge, fakeUser, fakeRepo, mock.Anything, mock.Anything, false).Return(configData, nil)
+		mockStore.On("GetUser", int64(1)).Return(fakeUser, nil)
+		mockStore.On("CreatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+			return p.Event == model.EventManual && p.Ref == fakeCommit.SHA && p.TagTitle == "" && p.Branch == "" && p.Commit == fakeCommit.SHA
+		})).Return(nil)
+		mockStore.On("GetPipelineLastBefore", fakeRepo, "", mock.Anything).Return(nil, types.ErrRecordNotExist).Maybe()
+		mockStore.On("ConfigPersist", mock.Anything).Return(&model.Config{ID: 1}, nil).Maybe()
+		mockStore.On("ConfigFindIdentical", mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+		mockStore.On("PipelineConfigCreate", mock.Anything).Return(nil).Maybe()
+		mockStore.On("WorkflowsCreate", mock.Anything).Return(nil)
+		mockStore.On("UpdatePipeline", mock.Anything).Return(nil).Maybe()
+		mockStore.On("OrgGet", mock.Anything).Return(&model.Org{}, nil).Maybe()
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("store", mockStore)
+		c.Set("repo", fakeRepo)
+		c.Set("user", fakeUser)
+		c.Request, _ = http.NewRequest(http.MethodPost, "", io.NopCloser(bytes.NewBufferString(`{"sha":"deadbeef"}`)))
+		c.Request.Header.Set("Content-Type", "application/json")
+
+		CreatePipeline(c)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		mockForge.AssertCalled(t, "Commit", mock.Anything, fakeUser, fakeRepo, "deadbeef")
+		mockStore.AssertCalled(t, "CreatePipeline", mock.Anything)
+	})
+
+	t.Run("invalid both branch and tag", func(t *testing.T) {
+		fakeRepo := &model.Repo{ID: 1}
+		mockForge := forge_mocks.NewMockForge(t)
+		mockManager := manager_mocks.NewMockManager(t)
+		mockManager.On("ForgeFromRepo", fakeRepo).Return(mockForge, nil)
+		server.Config.Services.Manager = mockManager
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("repo", fakeRepo)
+		c.Request, _ = http.NewRequest(http.MethodPost, "", io.NopCloser(bytes.NewBufferString(`{"branch":"main","tag":"v1"}`)))
+		c.Request.Header.Set("Content-Type", "application/json")
+
+		CreatePipeline(c)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		mockForge.AssertNotCalled(t, "BranchHead", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+		mockForge.AssertNotCalled(t, "TagHead", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	})
+
 	// 2. abnormal with oldconfig: config fetch fails but returns config data (error + non-nil config) -> continues with fallback
 	t.Run("abnormal workflow - cannot read config but has oldconfig", func(t *testing.T) {
 		mockStore := store_mocks.NewMockStore(t)
@@ -803,14 +941,15 @@ func TestGetRepoWorkflows(t *testing.T) {
 	expectedWorkflows := `[{"name":"build","depends_on":["lint"]},{"name":"lint"},{"name":"matrix"}]`
 
 	// run wires the mocks of a workflow listing, returning the config
-	// service's result for the fetch, and serves GET /workflows?branch=branch,
-	// without the query parameter for an empty branch.
-	run := func(t *testing.T, branch string, configs []*forge_types.FileMeta, fetchErr error) (*httptest.ResponseRecorder, *forge_mocks.MockForge) {
+	// service's result for the fetch, and serves GET /workflows with the query.
+	run := func(t *testing.T, query string, configs []*forge_types.FileMeta, fetchErr error) (*httptest.ResponseRecorder, *forge_mocks.MockForge) {
 		t.Helper()
 
 		mockForge := forge_mocks.NewMockForge(t)
 		mockForge.On("Config").Return(metadata.Forge{Type: "mock", URL: "https://example.com", Host: "example.com"}).Maybe()
-		mockForge.On("BranchHead", mock.Anything, fakeUser, fakeRepo, mock.Anything).Return(fakeCommit, nil)
+		mockForge.On("BranchHead", mock.Anything, fakeUser, fakeRepo, mock.Anything).Return(fakeCommit, nil).Maybe()
+		mockForge.On("TagHead", mock.Anything, fakeUser, fakeRepo, mock.Anything).Return(fakeCommit, nil).Maybe()
+		mockForge.On("Commit", mock.Anything, fakeUser, fakeRepo, mock.Anything).Return(fakeCommit, nil).Maybe()
 
 		mockConfigService := config_service_mocks.NewMockService(t)
 		mockConfigService.On("Fetch", mock.Anything, mockForge, fakeUser, fakeRepo, mock.Anything, mock.Anything, false).Return(configs, fetchErr)
@@ -829,11 +968,7 @@ func TestGetRepoWorkflows(t *testing.T) {
 		c.Set("store", mockStore)
 		c.Set("repo", fakeRepo)
 		c.Set("user", fakeUser)
-		url := "/workflows"
-		if branch != "" {
-			url += "?branch=" + branch
-		}
-		c.Request, _ = http.NewRequest(http.MethodGet, url, nil)
+		c.Request, _ = http.NewRequest(http.MethodGet, "/workflows"+query, nil)
 
 		GetRepoWorkflows(c)
 		c.Writer.WriteHeaderNow()
@@ -842,7 +977,7 @@ func TestGetRepoWorkflows(t *testing.T) {
 	}
 
 	t.Run("lists the workflows a manual pipeline would run", func(t *testing.T) {
-		w, mockForge := run(t, "main", configData, nil)
+		w, mockForge := run(t, "?branch=main", configData, nil)
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.JSONEq(t, expectedWorkflows, w.Body.String(), "should skip other events and list matrix workflows once")
@@ -856,29 +991,98 @@ func TestGetRepoWorkflows(t *testing.T) {
 		mockForge.AssertCalled(t, "BranchHead", mock.Anything, fakeUser, fakeRepo, "develop")
 	})
 
+	t.Run("lists the workflows of a tag", func(t *testing.T) {
+		w, mockForge := run(t, "?tag=v1.0.0", configData, nil)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, expectedWorkflows, w.Body.String())
+		mockForge.AssertCalled(t, "TagHead", mock.Anything, fakeUser, fakeRepo, "v1.0.0")
+		mockForge.AssertNotCalled(t, "BranchHead", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("lists the workflows of a commit", func(t *testing.T) {
+		w, mockForge := run(t, "?sha=abc1234", configData, nil)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, expectedWorkflows, w.Body.String())
+		mockForge.AssertCalled(t, "Commit", mock.Anything, fakeUser, fakeRepo, "abc1234")
+		mockForge.AssertNotCalled(t, "BranchHead", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("rejects more than one source", func(t *testing.T) {
+		mockManager := manager_mocks.NewMockManager(t)
+		mockManager.On("ForgeFromRepo", fakeRepo).Return(forge_mocks.NewMockForge(t), nil)
+		server.Config.Services.Manager = mockManager
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("store", store_mocks.NewMockStore(t))
+		c.Set("repo", fakeRepo)
+		c.Set("user", fakeUser)
+		c.Request = httptest.NewRequest(http.MethodGet, "/workflows?branch=main&tag=v1.0.0", nil)
+
+		GetRepoWorkflows(c)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
+
+	t.Run("reports a commit that cannot be resolved", func(t *testing.T) {
+		tests := []struct {
+			name     string
+			err      error
+			wantCode int
+		}{
+			{name: "commit does not exist", err: assert.AnError, wantCode: http.StatusBadRequest},
+			{name: "forge does not answer", err: &url.Error{Op: "Get", URL: "https://forge", Err: context.DeadlineExceeded}, wantCode: http.StatusInternalServerError},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				mockForge := forge_mocks.NewMockForge(t)
+				mockForge.On("Commit", mock.Anything, fakeUser, fakeRepo, "deadbee").Return(nil, tt.err)
+				mockManager := manager_mocks.NewMockManager(t)
+				mockManager.On("ForgeFromRepo", fakeRepo).Return(mockForge, nil)
+				server.Config.Services.Manager = mockManager
+
+				w := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(w)
+				c.Set("store", store_mocks.NewMockStore(t))
+				c.Set("repo", fakeRepo)
+				c.Set("user", fakeUser)
+				c.Request = httptest.NewRequest(http.MethodGet, "/workflows?sha=deadbee", nil)
+
+				GetRepoWorkflows(c)
+
+				assert.Equal(t, tt.wantCode, c.Writer.Status())
+				if tt.wantCode == http.StatusBadRequest {
+					assert.Contains(t, w.Body.String(), "could not resolve ref")
+				}
+			})
+		}
+	})
+
 	t.Run("returns an empty list without config", func(t *testing.T) {
-		w, _ := run(t, "main", nil, &forge_types.ErrConfigNotFound{Configs: []string{".woodpecker.yml"}})
+		w, _ := run(t, "?branch=main", nil, &forge_types.ErrConfigNotFound{Configs: []string{".woodpecker.yml"}})
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.JSONEq(t, `[]`, w.Body.String())
 	})
 
 	t.Run("reports an invalid config", func(t *testing.T) {
-		w, _ := run(t, "main", []*forge_types.FileMeta{{Name: "broken", Data: []byte("steps: [")}}, nil)
+		w, _ := run(t, "?branch=main", []*forge_types.FileMeta{{Name: "broken", Data: []byte("steps: [")}}, nil)
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Contains(t, w.Body.String(), "could not parse pipeline config")
 	})
 
 	t.Run("falls back to the old config when fetching fails", func(t *testing.T) {
-		w, _ := run(t, "main", configData, http.ErrHandlerTimeout)
+		w, _ := run(t, "?branch=main", configData, http.ErrHandlerTimeout)
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.JSONEq(t, expectedWorkflows, w.Body.String())
 	})
 
 	t.Run("fails when fetching fails without old config", func(t *testing.T) {
-		w, _ := run(t, "main", nil, http.ErrHandlerTimeout)
+		w, _ := run(t, "?branch=main", nil, http.ErrHandlerTimeout)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})

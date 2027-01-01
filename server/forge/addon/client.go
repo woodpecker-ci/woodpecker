@@ -320,10 +320,10 @@ func (g *rpcForge) Netrc(u *model.User, r *model.Repo) (*model.Netrc, error) {
 }
 
 func (g *rpcForge) Activate(_ context.Context, u *model.User, r *model.Repo, link string) error {
-	args, err := json.Marshal(&argumentsActivateDeactivate{
-		U:    modelUserFromModel(u),
-		R:    modelRepoFromModel(r),
-		Link: link,
+	args, err := json.Marshal(&argumentsString{
+		U: modelUserFromModel(u),
+		R: modelRepoFromModel(r),
+		S: link,
 	})
 	if err != nil {
 		return err
@@ -335,10 +335,10 @@ func (g *rpcForge) Activate(_ context.Context, u *model.User, r *model.Repo, lin
 }
 
 func (g *rpcForge) Deactivate(_ context.Context, u *model.User, r *model.Repo, link string) error {
-	args, err := json.Marshal(&argumentsActivateDeactivate{
-		U:    modelUserFromModel(u),
-		R:    modelRepoFromModel(r),
-		Link: link,
+	args, err := json.Marshal(&argumentsString{
+		U: modelUserFromModel(u),
+		R: modelRepoFromModel(r),
+		S: link,
 	})
 	if err != nil {
 		return err
@@ -350,7 +350,7 @@ func (g *rpcForge) Deactivate(_ context.Context, u *model.User, r *model.Repo, l
 }
 
 func (g *rpcForge) Branches(_ context.Context, u *model.User, r *model.Repo, p *model.ListOptions) ([]string, error) {
-	args, err := json.Marshal(&argumentsBranchesPullRequests{
+	args, err := json.Marshal(&argumentsListOptions{
 		U: modelUserFromModel(u),
 		R: modelRepoFromModel(r),
 		P: p,
@@ -368,10 +368,10 @@ func (g *rpcForge) Branches(_ context.Context, u *model.User, r *model.Repo, p *
 }
 
 func (g *rpcForge) BranchHead(_ context.Context, u *model.User, r *model.Repo, branch string) (*model.Commit, error) {
-	args, err := json.Marshal(&argumentsBranchHead{
-		U:      modelUserFromModel(u),
-		R:      modelRepoFromModel(r),
-		Branch: branch,
+	args, err := json.Marshal(&argumentsString{
+		U: modelUserFromModel(u),
+		R: modelRepoFromModel(r),
+		S: branch,
 	})
 	if err != nil {
 		return nil, err
@@ -385,8 +385,62 @@ func (g *rpcForge) BranchHead(_ context.Context, u *model.User, r *model.Repo, b
 	return resp, json.Unmarshal(jsonResp, &resp)
 }
 
+func (g *rpcForge) Tags(_ context.Context, u *model.User, r *model.Repo, p *model.ListOptions) ([]string, error) {
+	args, err := json.Marshal(&argumentsListOptions{
+		U: modelUserFromModel(u),
+		R: modelRepoFromModel(r),
+		P: p,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var jsonResp []byte
+	err = g.call("Plugin.Tags", args, &jsonResp)
+	if err != nil {
+		return nil, addonError(err)
+	}
+	var resp []string
+	return resp, json.Unmarshal(jsonResp, &resp)
+}
+
+func (g *rpcForge) TagHead(_ context.Context, u *model.User, r *model.Repo, tag string) (*model.Commit, error) {
+	args, err := json.Marshal(&argumentsString{
+		U: modelUserFromModel(u),
+		R: modelRepoFromModel(r),
+		S: tag,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var jsonResp []byte
+	err = g.call("Plugin.TagHead", args, &jsonResp)
+	if err != nil {
+		return nil, addonError(err)
+	}
+	var resp *model.Commit
+	return resp, json.Unmarshal(jsonResp, &resp)
+}
+
+func (g *rpcForge) Commit(_ context.Context, u *model.User, r *model.Repo, sha string) (*model.Commit, error) {
+	args, err := json.Marshal(&argumentsString{
+		U: modelUserFromModel(u),
+		R: modelRepoFromModel(r),
+		S: sha,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var jsonResp []byte
+	err = g.call("Plugin.Commit", args, &jsonResp)
+	if err != nil {
+		return nil, addonError(err)
+	}
+	var resp *model.Commit
+	return resp, json.Unmarshal(jsonResp, &resp)
+}
+
 func (g *rpcForge) PullRequests(_ context.Context, u *model.User, r *model.Repo, p *model.ListOptions) ([]*model.PullRequest, error) {
-	args, err := json.Marshal(&argumentsBranchesPullRequests{
+	args, err := json.Marshal(&argumentsListOptions{
 		U: modelUserFromModel(u),
 		R: modelRepoFromModel(r),
 		P: p,

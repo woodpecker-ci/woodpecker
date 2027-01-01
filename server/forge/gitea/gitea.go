@@ -534,6 +534,67 @@ func (c *Gitea) BranchHead(ctx context.Context, u *model.User, r *model.Repo, br
 	}, nil
 }
 
+// Tags returns the names of all tags for the named repository.
+func (c *Gitea) Tags(ctx context.Context, u *model.User, r *model.Repo, p *model.ListOptions) ([]string, error) {
+	token := common.UserToken(ctx, r, u)
+	client, err := c.newClientToken(token)
+	if err != nil {
+		return nil, err
+	}
+
+	giteaTags, _, err := client.Repositories.ListRepoTags(ctx, r.Owner, r.Name,
+		gitea.ListRepoTagsOptions{Page: p.Page, PageSize: p.PerPage})
+	if err != nil {
+		return nil, err
+	}
+
+	tags := make([]string, len(giteaTags))
+	for i := range giteaTags {
+		tags[i] = giteaTags[i].Name
+	}
+	return tags, nil
+}
+
+// TagHead returns the commit for the specified tag.
+func (c *Gitea) TagHead(ctx context.Context, u *model.User, r *model.Repo, tagName string) (*model.Commit, error) {
+	token := common.UserToken(ctx, r, u)
+	client, err := c.newClientToken(token)
+	if err != nil {
+		return nil, err
+	}
+
+	tag, _, err := client.Repositories.GetTag(ctx, r.Owner, r.Name, tagName)
+	if err != nil {
+		return nil, err
+	}
+	if tag.Commit == nil {
+		return nil, fmt.Errorf("tag %s has no commit", tagName)
+	}
+	return c.commit(ctx, client, r, tag.Commit.SHA)
+}
+
+// Commit returns the commit for the specified SHA.
+func (c *Gitea) Commit(ctx context.Context, u *model.User, r *model.Repo, sha string) (*model.Commit, error) {
+	token := common.UserToken(ctx, r, u)
+	client, err := c.newClientToken(token)
+	if err != nil {
+		return nil, err
+	}
+
+	return c.commit(ctx, client, r, sha)
+}
+
+func (c *Gitea) commit(ctx context.Context, client *gitea.Client, r *model.Repo, sha string) (*model.Commit, error) {
+	commit, _, err := client.Repositories.GetSingleCommit(ctx, r.Owner, r.Name, sha)
+	if err != nil {
+		return nil, err
+	}
+	return &model.Commit{
+		SHA:      commit.SHA,
+		ForgeURL: commit.HTMLURL,
+	}, nil
+}
+
 func (c *Gitea) PullRequests(ctx context.Context, u *model.User, r *model.Repo, p *model.ListOptions) ([]*model.PullRequest, error) {
 	token := common.UserToken(ctx, r, u)
 	client, err := c.newClientToken(token)

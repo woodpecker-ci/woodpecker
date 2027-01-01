@@ -125,6 +125,27 @@ function makePipeline(workflows: LooseWorkflow[]): Pipeline {
 }
 
 describe('pipelineStepList', () => {
+  it.each([
+    { name: 'branch', branch: 'feat/a', ref: 'refs/heads/feat/a', text: 'feat/a', links: 1 },
+    { name: 'tag', branch: '', ref: 'refs/tags/v1.0', text: 'v1.0', links: 0 },
+    { name: 'commit', branch: '', ref: 'abcdef1234567890', text: 'abcdef1234567890', links: 0 },
+  ])('links a manual pipeline only to an existing branch: $name', ({ branch, ref, text, links }) => {
+    const wrapper = shallowMount(PipelineStepList, {
+      props: { pipeline: { ...makePipeline([]), event: 'manual', branch, ref } as Pipeline },
+      global: {
+        plugins: [i18n],
+        provide: { 'pipeline-configs': {} },
+        stubs: { 'router-link': { props: ['to'], template: '<a data-branch>{{ to.params.branch }}|<slot /></a>' } },
+      },
+    });
+
+    expect(wrapper.findAll('span.truncate').map((e) => e.text())).toContain(text);
+    expect(wrapper.findAll('a[data-branch]')).toHaveLength(links);
+    if (links > 0) {
+      expect(wrapper.get('a[data-branch]').text()).toContain(`${branch}|`);
+    }
+  });
+
   it('renders a workflow that has no steps without throwing', () => {
     // Two workflows, so the `workflowsCollapsed` reduce in setup runs.
     const pipeline = makePipeline([makeWorkflow(1, null, 'skipped'), makeWorkflow(2, [makeStep(1)], 'success')]);

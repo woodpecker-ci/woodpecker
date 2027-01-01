@@ -109,6 +109,11 @@ export default (pipeline: Ref<Pipeline | undefined>) => {
         .replaceAll('/from', '')}`;
     }
 
+    if (pipeline.value?.event === 'manual') {
+      // the ref of a branch, a tag or a commit
+      return pipeline.value.ref.replace(/^refs\/(?:heads|tags)\//, '');
+    }
+
     return pipeline.value?.ref;
   });
 

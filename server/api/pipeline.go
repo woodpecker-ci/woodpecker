@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,6 +33,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server"
+	"go.woodpecker-ci.org/woodpecker/v3/server/forge"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/pipeline"
 	"go.woodpecker-ci.org/woodpecker/v3/server/pipeline/metadata"
@@ -68,15 +70,20 @@ func CreatePipeline(c *gin.Context) {
 		return
 	}
 
-	user := session.User(c)
-
-	lastCommit, err := _forge.BranchHead(c, user, repo, opts.Branch)
-	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, fmt.Errorf("could not fetch branch head: %w", err))
+	if err := opts.Validate(); err != nil {
+		c.String(http.StatusBadRequest, err.Error())
 		return
 	}
 
-	tmpPipeline := createTmpPipeline(model.EventManual, lastCommit, user, &opts)
+	user := session.User(c)
+
+	lastCommit, label, err := resolveManualCommit(c, _forge, user, repo, &opts)
+	if err != nil {
+		handleResolveErr(c, err)
+		return
+	}
+
+	tmpPipeline := createTmpPipeline(model.EventManual, lastCommit, user, &opts, label)
 
 	pl, err := pipeline.Create(c, _store, repo, tmpPipeline)
 	if err != nil {
@@ -91,17 +98,44 @@ func CreatePipeline(c *gin.Context) {
 	}
 }
 
-func createTmpPipeline(event model.WebhookEvent, commit *model.Commit, user *model.User, opts *model.PipelineOptions) *model.Pipeline {
+// resolveManualCommit returns the commit of the branch, tag or SHA set in the options and the name to show for it.
+func resolveManualCommit(ctx context.Context, _forge forge.Forge, user *model.User, repo *model.Repo, opts *model.PipelineOptions) (commit *model.Commit, label string, err error) {
+	switch {
+	case opts.Branch != "":
+		commit, err = _forge.BranchHead(ctx, user, repo, opts.Branch)
+		return commit, opts.Branch, err
+	case opts.Tag != "":
+		commit, err = _forge.TagHead(ctx, user, repo, opts.Tag)
+		return commit, opts.Tag, err
+	default:
+		commit, err = _forge.Commit(ctx, user, repo, opts.SHA)
+		return commit, opts.SHA, err
+	}
+}
+
+// handleResolveErr reports that the branch, tag or commit of a manual pipeline could not be resolved.
+func handleResolveErr(c *gin.Context, err error) {
+	err = fmt.Errorf("could not resolve ref: %w", err)
+
+	// the forge did not answer, so the ref itself can be fine
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		_ = c.AbortWithError(http.StatusInternalServerError, err)
+		return
+	}
+
+	c.String(http.StatusBadRequest, "%s", err)
+}
+
+func createTmpPipeline(event model.WebhookEvent, commit *model.Commit, user *model.User, opts *model.PipelineOptions, label string) *model.Pipeline {
 	pl := &model.Pipeline{
 		Event:     event,
 		Commit:    commit.SHA,
-		Branch:    opts.Branch,
 		Timestamp: time.Now().UTC().Unix(),
 
 		Avatar:  user.Avatar,
-		Message: "MANUAL PIPELINE @ " + opts.Branch,
+		Message: "MANUAL PIPELINE @ " + label,
 
-		Ref:                 "refs/heads/" + opts.Branch,
 		AdditionalVariables: opts.Variables,
 		SelectedWorkflow:    opts.Workflow,
 
@@ -110,9 +144,19 @@ func createTmpPipeline(event model.WebhookEvent, commit *model.Commit, user *mod
 
 		ForgeURL: commit.ForgeURL,
 	}
+	switch {
+	case opts.Tag != "":
+		pl.Ref = "refs/tags/" + opts.Tag
+		pl.TagTitle = opts.Tag
+	case opts.SHA != "":
+		pl.Ref = commit.SHA
+	default:
+		pl.Branch = opts.Branch
+		pl.Ref = "refs/heads/" + opts.Branch
+	}
 
 	if opts.Message != "" {
-		pl.Message = "MANUAL: " + opts.Message + " @ " + opts.Branch
+		pl.Message = "MANUAL: " + opts.Message + " @ " + label
 	}
 
 	return pl
@@ -121,14 +165,16 @@ func createTmpPipeline(event model.WebhookEvent, commit *model.Commit, user *mod
 // GetRepoWorkflows
 //
 //	@Summary		List workflows a manual pipeline would run
-//	@Description	Fetches the pipeline config of the branch head and lists the workflows that run on the manual event.
+//	@Description	Fetches the pipeline config of the branch head, tag or commit and lists the workflows that run on the manual event.
 //	@Router			/repos/{repo_id}/workflows [get]
 //	@Produce		json
 //	@Success		200	{array}	WorkflowInfo
 //	@Tags			Pipelines
 //	@Param			Authorization	header	string	true	"Insert your personal access token"	default(Bearer <personal access token>)
 //	@Param			repo_id			path	int		true	"the repository id"
-//	@Param			branch			query	string	false	"the branch to load the config from, defaults to the default branch"
+//	@Param			branch			query	string	false	"the branch to load the config from, defaults to the default branch if no tag or sha is set"
+//	@Param			tag				query	string	false	"the tag to load the config from"
+//	@Param			sha				query	string	false	"the commit SHA to load the config from"
 func GetRepoWorkflows(c *gin.Context) {
 	_store := store.FromContext(c)
 	repo := session.Repo(c)
@@ -140,15 +186,22 @@ func GetRepoWorkflows(c *gin.Context) {
 	}
 
 	user := session.User(c)
-	opts := model.PipelineOptions{Branch: c.DefaultQuery("branch", repo.Branch)}
-
-	lastCommit, err := _forge.BranchHead(c, user, repo, opts.Branch)
-	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, fmt.Errorf("could not fetch branch head: %w", err))
+	opts := model.PipelineOptions{Branch: c.Query("branch"), Tag: c.Query("tag"), SHA: c.Query("sha")}
+	if opts.Branch == "" && opts.Tag == "" && opts.SHA == "" {
+		opts.Branch = repo.Branch
+	}
+	if err := opts.Validate(); err != nil {
+		c.String(http.StatusBadRequest, err.Error())
 		return
 	}
 
-	workflows, err := pipeline.ListWorkflows(c, _forge, _store, repo, createTmpPipeline(model.EventManual, lastCommit, user, &opts))
+	lastCommit, label, err := resolveManualCommit(c, _forge, user, repo, &opts)
+	if err != nil {
+		handleResolveErr(c, err)
+		return
+	}
+
+	workflows, err := pipeline.ListWorkflows(c, _forge, _store, repo, createTmpPipeline(model.EventManual, lastCommit, user, &opts, label))
 	if err != nil {
 		handlePipelineErr(c, err)
 		return
