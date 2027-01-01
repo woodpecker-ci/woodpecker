@@ -589,14 +589,13 @@ func (c *client) updatePipelineFromCommits(ctx context.Context, u *model.User, r
 	if prevCommit != "" {
 		opts.To = prevCommit
 	}
+	path := fmt.Sprintf("projects/%s/repos/%s/compare/changes", r.Owner, r.Name)
 	for {
-		changes, resp, err := bc.Projects.CompareChanges(ctx, r.Owner, r.Name, opts)
+		files, resp, err := listChangedFiles(ctx, bc, path, opts)
 		if err != nil {
 			return nil, fmt.Errorf("unable to list commit changes: %w", err)
 		}
-		for _, ch := range changes {
-			p.ChangedFiles = append(p.ChangedFiles, ch.Path.Title)
-		}
+		p.ChangedFiles = append(p.ChangedFiles, files...)
 		if resp.LastPage {
 			break
 		}
@@ -613,14 +612,13 @@ func (c *client) updatePipelineFromPullRequest(ctx context.Context, u *model.Use
 	}
 
 	opts := &bitbucket.ListOptions{}
+	path := fmt.Sprintf("projects/%s/repos/%s/pull-requests/%d/changes", r.Owner, r.Name, pullRequestID)
 	for {
-		changes, resp, err := bc.Projects.ListPullRequestChanges(ctx, r.Owner, r.Name, pullRequestID, opts)
+		files, resp, err := listChangedFiles(ctx, bc, path, opts)
 		if err != nil {
 			return nil, fmt.Errorf("unable to list changes in pull request: %w", err)
 		}
-		for _, ch := range changes {
-			p.ChangedFiles = append(p.ChangedFiles, ch.Path.Title)
-		}
+		p.ChangedFiles = append(p.ChangedFiles, files...)
 		if resp.LastPage {
 			break
 		}
@@ -628,6 +626,36 @@ func (c *client) updatePipelineFromPullRequest(ctx context.Context, u *model.Use
 	}
 
 	return p, nil
+}
+
+// change adds the source path of a moved file, which bitbucket.Change lacks.
+type change struct {
+	bitbucket.Change
+	SrcPath *bitbucket.ChangePath `json:"srcPath,omitempty"`
+}
+
+type changeList struct {
+	bitbucket.ListResponse
+
+	Changes []*change `json:"values"`
+}
+
+// listChangedFiles returns one page of changed files, including both paths of moved files.
+func listChangedFiles(ctx context.Context, bc *bitbucket.Client, path string, opts any) ([]string, *bitbucket.Response, error) {
+	var l changeList
+	resp, err := bc.GetPaged(ctx, "api", path, &l, opts)
+	if err != nil {
+		return nil, resp, err
+	}
+
+	files := make([]string, 0, len(l.Changes))
+	for _, ch := range l.Changes {
+		files = append(files, ch.Path.Title)
+		if ch.SrcPath != nil && ch.SrcPath.Title != "" {
+			files = append(files, ch.SrcPath.Title)
+		}
+	}
+	return files, resp, nil
 }
 
 // Teams fetches all the projects for a given user and converts them into teams.

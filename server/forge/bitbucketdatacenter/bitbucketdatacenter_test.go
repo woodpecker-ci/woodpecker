@@ -244,6 +244,18 @@ func changes(last bool, next uint, paths ...string) bitbucket.ChangeList {
 	return l
 }
 
+// movedFile is a change list page with a moved file, as sent by Bitbucket Data Center.
+func movedFile(src, dst string) any {
+	return map[string]any{
+		"isLastPage": true,
+		"values": []any{map[string]any{
+			"type":    "MOVE",
+			"path":    map[string]any{"toString": dst},
+			"srcPath": map[string]any{"toString": src},
+		}},
+	}
+}
+
 func writeJSON(t *testing.T, w http.ResponseWriter, v any) {
 	t.Helper()
 	w.Header().Set("Content-Type", "application/json")
@@ -285,7 +297,7 @@ func TestHook(t *testing.T) {
 					return
 				}
 				assert.Equal(t, "2", r.URL.Query().Get("start"))
-				writeJSON(t, w, changes(true, 0, "renovate.json"))
+				writeJSON(t, w, movedFile("src/renovate.json", "renovate.json"))
 			})),
 		)
 		defer s.Close()
@@ -299,7 +311,7 @@ func TestHook(t *testing.T) {
 		assert.Equal(t, dbRepo, repo)
 		assert.Equal(t, model.EventPush, pipeline.Event)
 		assert.Equal(t, "Update dependencies", pipeline.Message)
-		assert.Equal(t, []string{"go.mod", "go.sum", "renovate.json"}, pipeline.ChangedFiles)
+		assert.Equal(t, []string{"go.mod", "go.sum", "renovate.json", "src/renovate.json"}, pipeline.ChangedFiles)
 	})
 
 	t.Run("pull request collects the changed files of all pages", func(t *testing.T) {
@@ -310,7 +322,7 @@ func TestHook(t *testing.T) {
 					writeJSON(t, w, changes(false, 1, "main.go"))
 					return
 				}
-				writeJSON(t, w, changes(true, 0, "README.md"))
+				writeJSON(t, w, movedFile("src/README.md", "README.md"))
 			})),
 		)
 		defer s.Close()
@@ -323,7 +335,7 @@ func TestHook(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, dbRepo, repo)
 		assert.Equal(t, model.EventPull, pipeline.Event)
-		assert.Equal(t, []string{"main.go", "README.md"}, pipeline.ChangedFiles)
+		assert.Equal(t, []string{"main.go", "README.md", "src/README.md"}, pipeline.ChangedFiles)
 	})
 
 	t.Run("rejects a payload not signed with the secret it gets", func(t *testing.T) {
