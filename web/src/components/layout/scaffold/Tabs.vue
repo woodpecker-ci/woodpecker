@@ -20,7 +20,7 @@
 
     <!-- Overflow dropdown -->
     <div v-if="hiddenTabs.length" class="relative border-b-2 border-transparent py-1">
-      <IconButton icon="dots" class="tabs-more-button h-8 w-8" @click="toggleDropdown" />
+      <IconButton :title="$t('show_more_tabs')" icon="dots" class="tabs-more-button h-8 w-8" @click="toggleDropdown" />
 
       <div
         v-if="isDropdownOpen"

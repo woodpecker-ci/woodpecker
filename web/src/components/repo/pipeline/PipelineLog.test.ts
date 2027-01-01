@@ -146,6 +146,12 @@ async function loadLog(lines: string[], running = false) {
 }
 
 describe('pipelineLog', () => {
+   it('gives the close button an accessible name', () => {
+     const wrapper = mountLog(makePipeline([makeWorkflow(1, [makeStep(7)])]), 7);
+
+     const closeButton = wrapper.get('button[title="close"]');
+     expect(closeButton.attributes('aria-label')).toBe('close');
+   });
   it('passes the workflow of the selected step to the agent info, also after pipeline updates', async () => {
     const pending: LooseWorkflow = { ...makeWorkflow(1, [makeStep(7)]), state: 'pending' };
     const other: LooseWorkflow = { ...makeWorkflow(2, [makeStep(8)]), agent_id: 4 };

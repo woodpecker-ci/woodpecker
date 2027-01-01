@@ -68,7 +68,12 @@
               @click="collapseAll"
             />
           </template>
-          <IconButton class="hover:bg-white/10! md:hidden!" icon="close" @click="$emit('update:stepId', null)" />
+          <IconButton
+            :title="$t('close')"
+            class="hover:bg-white/10! md:hidden!"
+           icon="close"
+           @click="$emit('update:stepId', null)"
+        />
         </div>
       </div>
 
