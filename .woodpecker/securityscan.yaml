@@ -18,10 +18,10 @@ steps:
   docs:
     depends_on: []
     image: *trivy_plugin
+    directory: docs/
     settings:
       server: server
       skip-dirs: node_modules/,plugins/woodpecker-plugins/node_modules/
-      dir: docs/
 
   web:
     depends_on: []
