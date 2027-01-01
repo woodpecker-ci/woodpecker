@@ -290,6 +290,16 @@ func (s *RPC) Init(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 		return err
 	}
 
+	// A workflow that is already running is being executed again, as the lease of
+	// the former attempt expired. Its logs have to be removed, or the new lines
+	// collide with the stored ones and get dropped.
+	if workflow.State == model.StatusRunning {
+		if err := s.deleteWorkflowLogs(c, workflow); err != nil {
+			log.Error().Err(err).Msgf("init: cannot delete logs of workflow %d", workflow.ID)
+			return err
+		}
+	}
+
 	if currentPipeline.Status == model.StatusPending {
 		if currentPipeline, err = pipeline.UpdateToStatusRunning(s.store, *currentPipeline, state.Started); err != nil {
 			log.Error().Err(err).Msgf("init: cannot update pipeline %d state", currentPipeline.ID)
@@ -311,6 +321,21 @@ func (s *RPC) Init(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 	s.updateForgeStatus(c, repo, currentPipeline, workflow)
 
 	return s.updateAgentLastWork(agent)
+}
+
+func (s *RPC) deleteWorkflowLogs(c context.Context, workflow *model.Workflow) error {
+	steps, err := s.store.StepListFromWorkflowFind(workflow)
+	if err != nil {
+		return err
+	}
+
+	for _, step := range steps {
+		if err := server.Config.Services.LogStore.LogDelete(c, step); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // Done marks the workflow with the given ID as stopped.
