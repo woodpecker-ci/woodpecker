@@ -89,28 +89,20 @@ func deploy(ctx context.Context, c *cli.Command) error {
 	pipelineArg := c.Args().Get(1)
 	var number int64
 	if pipelineArg == "last" {
-		// Fetch the pipeline number from the last pipeline
-		pipelines, err := client.PipelineList(repoID, woodpecker.PipelineListOptions{})
+		// Fetch the pipeline number from the last pipeline, the server lists the newest one first
+		pipelines, err := client.PipelineList(repoID, woodpecker.PipelineListOptions{
+			PerPage: 1,
+			Branch:  branch,
+			Events:  []string{event},
+			Status:  status,
+		})
 		if err != nil {
 			return err
 		}
-		for _, pipeline := range pipelines {
-			if branch != "" && pipeline.Branch != branch {
-				continue
-			}
-			if event != "" && pipeline.Event != event {
-				continue
-			}
-			if status != "" && pipeline.Status != status {
-				continue
-			}
-			if pipeline.Number > number {
-				number = pipeline.Number
-			}
-		}
-		if number == 0 {
+		if len(pipelines) == 0 {
 			return fmt.Errorf("cannot deploy failure pipeline")
 		}
+		number = pipelines[0].Number
 	} else {
 		number, err = strconv.ParseInt(pipelineArg, 10, 64)
 		if err != nil {
