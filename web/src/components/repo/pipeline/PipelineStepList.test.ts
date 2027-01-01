@@ -33,6 +33,7 @@ function makeConfig(name: string): PipelineConfig {
   return {
     hash: `hash-${name}`,
     name,
+    filename: 'default.yaml',
     data: '',
   };
 }

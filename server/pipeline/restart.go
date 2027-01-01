@@ -50,7 +50,7 @@ func Restart(ctx context.Context, store store.Store, lastPipeline *model.Pipelin
 
 	var pipelineFiles []*forge_types.FileMeta
 	for _, y := range oldConfigs {
-		pipelineFiles = append(pipelineFiles, &forge_types.FileMeta{Data: y.Data, Name: y.Name})
+		pipelineFiles = append(pipelineFiles, &forge_types.FileMeta{Data: y.Data, Name: y.Filename})
 	}
 
 	// If the config service is active we should refetch the config in case something changed
