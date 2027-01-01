@@ -1,5 +1,6 @@
 {
   "cancel": "Cancel",
+  "close": "Close",
   "login_to_woodpecker_with": "Sign in to Woodpecker with",
   "login": "Sign in",
   "repos": "Repos",
@@ -18,6 +19,7 @@
   "api": "API",
   "logout": "Sign out",
   "search": "Search…",
+  "show_more_tabs": "Show more tabs",
   "username": "Username",
   "password": "Password",
   "back": "Back",
