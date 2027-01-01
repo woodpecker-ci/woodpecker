@@ -73,14 +73,15 @@ const { doSubmit: saveAgent, isLoading: isSaving } = useAsyncAction(async () => 
     throw new Error("Unexpected: Can't get agent");
   }
 
-  if (isEditingAgent.value) {
+  const editing = isEditingAgent.value;
+  if (editing) {
     await props.updateAgent(selectedAgent.value as Agent);
     selectedAgent.value = undefined;
   } else {
     selectedAgent.value = await props.createAgent(selectedAgent.value);
   }
   notifications.notify({
-    title: isEditingAgent.value ? t('admin.settings.agents.saved') : t('admin.settings.agents.created'),
+    title: editing ? t('admin.settings.agents.saved') : t('admin.settings.agents.created'),
     type: 'success',
   });
   await resetPage();
