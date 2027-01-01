@@ -59,7 +59,10 @@ func (e *local) execCommands(ctx context.Context, step *types.Step, state *workf
 
 	cmd := newCmd(ctx, shellPath, args...)
 	cmd.Env = env
-	cmd.Dir = state.workspaceDir
+	cmd.Dir, err = stepDir(step, state.workspaceDir)
+	if err != nil {
+		return err
+	}
 
 	reader, err := cmd.StdoutPipe()
 	if err != nil {
