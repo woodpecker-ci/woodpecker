@@ -1,29 +1,35 @@
 <template>
   <div
     v-if="pipeline"
-    class="fixed top-0 left-0 flex h-full w-full flex-col pt-10 md:pt-0"
+    class="fixed top-0 left-0 flex h-full w-full flex-col"
     :class="{
       'md:absolute': !fullscreen,
     }"
   >
     <div
+      ref="viewer"
       class="code-box-log flex grow flex-col overflow-hidden p-0! md:mt-0"
       :class="{
         'md:rounded-md!': !fullscreen,
       }"
-      @mouseover="showActions = true"
-      @mouseleave="showActions = false"
+      @mouseenter="hovered = true"
+      @mouseleave="hovered = false"
     >
-      <div
-        class="bg-wp-code-100 fixed top-0 left-0 flex w-full flex-row items-center px-4 py-2 md:relative md:top-auto md:left-auto"
-      >
-        <span class="text-wp-code-text-100 text-base font-bold">
+      <div class="bg-wp-code-100 relative flex w-full shrink-0 items-center px-4 py-2">
+        <span class="text-wp-code-text-100 truncate text-base font-bold">
           <span class="md:display-unset hidden">{{ $t('repo.pipeline.log_title') }}</span>
           <span class="md:hidden">{{ step?.name }}</span>
         </span>
 
         <div class="ml-auto flex flex-row items-center gap-x-2">
           <PipelineWorkflowAgent :workflow="workflow" :pipeline-number="pipeline.number" />
+          <IconButton
+            v-if="log?.length"
+            :title="$t('repo.pipeline.actions.log_search')"
+            class="hover:bg-white/10!"
+            icon="search"
+            @click="openSearch"
+          />
           <IconButton
             :title="fullscreen ? $t('exit_fullscreen') : $t('fullscreen')"
             class="hidden! hover:bg-white/10! md:flex!"
@@ -73,59 +79,102 @@
       </div>
 
       <div
+        v-if="searchOpen"
+        role="search"
+        class="bg-wp-code-100 text-wp-code-text-100 flex shrink-0 items-center gap-1 px-4 pb-2 text-sm"
+      >
+        <input
+          ref="searchInput"
+          v-model="query"
+          type="search"
+          class="min-w-0 grow rounded border border-white/30 px-2 py-1"
+          :aria-label="$t('repo.pipeline.actions.log_search')"
+          :placeholder="$t('repo.pipeline.actions.log_search')"
+          @keydown.enter.prevent="selectMatch($event.shiftKey ? -1 : 1)"
+        />
+        <span role="status" class="px-1 whitespace-nowrap tabular-nums">{{
+          `${matchIndex + 1} / ${matches.length}`
+        }}</span>
+        <IconButton
+          :title="$t('repo.pipeline.actions.log_previous')"
+          :disabled="!matches.length"
+          @click="selectMatch(-1)"
+        >
+          <Icon name="chevron-right" class="-rotate-90" />
+        </IconButton>
+        <IconButton :title="$t('repo.pipeline.actions.log_next')" :disabled="!matches.length" @click="selectMatch(1)">
+          <Icon name="chevron-right" class="rotate-90" />
+        </IconButton>
+        <IconButton :title="$t('repo.pipeline.actions.log_close_search')" icon="close" @click="closeSearch" />
+      </div>
+
+      <div
         v-show="hasLogs && loadedLogs && (log?.length || 0) > 0"
         ref="consoleElement"
-        class="grid w-full max-w-full grow scroll-pt-8 auto-rows-min grid-cols-[min-content_minmax(0,1fr)_min-content] overflow-x-hidden overflow-y-auto p-4 text-xs md:text-sm"
+        tabindex="0"
+        role="region"
+        :aria-label="$t('repo.pipeline.log_title')"
+        class="min-h-0 w-full grow overflow-x-hidden overflow-y-auto text-xs [overflow-anchor:none] md:text-sm"
       >
-        <div v-for="group in groupedLogs" :key="group.id" class="contents">
+        <div class="relative" :style="{ height: `${height}px` }">
           <div
-            v-if="group.isActualCommand && group.command"
-            class="sticky -top-4 z-10 col-span-3 my-0.5 grid cursor-pointer grid-cols-subgrid items-center rounded-sm py-1 font-mono shadow-xs"
-            :class="[isSelected(group.command) ? 'bg-blue-900 dark:bg-blue-800' : 'bg-wp-code-100']"
-            @click="toggleGroup(group.id)"
+            v-for="{ group, header, start, lines, gap } in visibleBlocks"
+            :key="group.id"
+            class="absolute inset-x-4 grid grid-cols-[min-content_minmax(0,1fr)_min-content] font-mono"
+            :style="{ top: `${start}px` }"
           >
-            <a
-              :id="`L${group.command.number}`"
-              :href="`#L${group.command.number}`"
-              class="text-wp-code-text-alt-100 pr-4 pl-2 text-right whitespace-nowrap select-none"
-              :class="{ underline: isSelected(group.command) }"
-              :style="{ minWidth: lineNumberMinWidth }"
-              @click.stop
+            <div
+              v-if="header && group.command"
+              :ref="measure"
+              :data-index="header.index"
+              class="sticky top-0 z-10 col-span-3 grid cursor-pointer grid-cols-subgrid items-center rounded-sm py-1 shadow-xs"
+              :class="[isSelected(group.command) ? 'bg-blue-900 dark:bg-blue-800' : 'bg-wp-code-100']"
+              @click="toggleGroup(group.id)"
             >
-              {{ group.command.number }}
-            </a>
-            <div class="flex min-w-0 items-center">
-              <Icon
-                name="chevron-right"
-                class="mr-1 h-4 w-4 shrink-0 transition-transform"
-                :class="{
-                  'rotate-90': !collapsedCommands.has(group.id),
-                  invisible: group.lines.length === 0,
-                }"
-              />
-              <span class="flex-1 truncate" :title="group.command.rawText?.trim().slice(commandMarker.length).trim()">
-                <span class="text-[0px] whitespace-pre" aria-hidden="true" v-text="commandMarker" />
-                <!-- eslint-disable vue/no-v-html -->
-                <span v-html="group.command.text?.substring(commandMarker.length)" />
+              <a
+                :id="`L${group.id}`"
+                :href="`#L${group.id}`"
+                class="text-wp-code-text-alt-100 pr-4 pl-2 text-right whitespace-nowrap select-none"
+                :class="{ underline: isSelected(group.command) }"
+                :style="{ minWidth: lineNumberMinWidth }"
+                @click.stop
+              >
+                {{ group.id }}
+              </a>
+              <div class="flex min-w-0 items-center">
+                <Icon
+                  name="chevron-right"
+                  class="mr-1 h-4 w-4 shrink-0 transition-transform"
+                  :class="{ 'rotate-90': !collapsedCommands.has(group.id), invisible: group.lines.length === 0 }"
+                />
+                <span class="flex-1 truncate" :title="group.command.rawText.trim().slice(commandMarker.length).trim()">
+                  <span class="text-[0px] whitespace-pre" aria-hidden="true" v-text="commandMarker" />
+                  <!-- eslint-disable-next-line vue/no-v-html -->
+                  <span v-html="group.command.text" />
+                </span>
+              </div>
+              <span class="text-wp-code-text-alt-100 pr-1 text-right whitespace-nowrap select-none">
+                {{ formatTime(group.command.time) }}
               </span>
             </div>
-            <span class="text-wp-code-text-alt-100 pr-1 text-right whitespace-nowrap select-none">
-              {{ formatTime(group.command.time) }}
-            </span>
-          </div>
-
-          <template v-if="!collapsedCommands.has(group.id)">
-            <div v-for="line in group.lines" :key="line.index" class="contents font-mono">
+            <div v-if="gap" class="col-span-3" :style="{ height: `${gap}px` }" />
+            <div
+              v-for="{ index, line } in lines"
+              :key="line.number"
+              :ref="measure"
+              :data-index="index"
+              class="col-span-3 grid grid-cols-subgrid"
+              :class="{
+                'bg-red-600/40 dark:bg-red-500/40': line.type === 'error',
+                'bg-yellow-600/40 dark:bg-yellow-500/40': line.type === 'warning',
+                'bg-blue-600/30 dark:bg-blue-500/40': isSelected(line),
+              }"
+            >
               <a
                 :id="`L${line.number}`"
                 :href="`#L${line.number}`"
                 class="text-wp-code-text-alt-100 pr-4 pl-2 text-right whitespace-nowrap select-none"
-                :class="{
-                  'bg-red-600/40 dark:bg-red-500/40': line.type === 'error',
-                  'bg-yellow-600/40 dark:bg-yellow-500/40': line.type === 'warning',
-                  'bg-blue-600/30 dark:bg-blue-500/40': isSelected(line),
-                  underline: isSelected(line),
-                }"
+                :class="{ underline: isSelected(line) }"
                 :style="{ minWidth: lineNumberMinWidth }"
               >
                 {{ line.number }}
@@ -133,27 +182,15 @@
               <!-- eslint-disable vue/no-v-html -->
               <span
                 class="wrap-break-words whitespace-pre-wrap"
-                :class="{
-                  'bg-red-600/40 dark:bg-red-500/40': line.type === 'error',
-                  'bg-yellow-600/40 dark:bg-yellow-500/40': line.type === 'warning',
-                  'bg-blue-600/30 dark:bg-blue-500/40': isSelected(line),
-                  'pl-5': group.isActualCommand,
-                }"
+                :class="{ 'pl-5': group.command }"
                 v-html="line.text"
               />
               <!-- eslint-enable vue/no-v-html -->
-              <span
-                class="text-wp-code-text-alt-100 pr-1 text-right whitespace-nowrap select-none"
-                :class="{
-                  'bg-red-600/40 dark:bg-red-500/40': line.type === 'error',
-                  'bg-yellow-600/40 dark:bg-yellow-500/40': line.type === 'warning',
-                  'bg-blue-600/30 dark:bg-blue-500/40': isSelected(line),
-                }"
-              >
+              <span class="text-wp-code-text-alt-100 pr-1 text-right whitespace-nowrap select-none">
                 {{ formatTime(line.time) }}
               </span>
             </div>
-          </template>
+          </div>
         </div>
       </div>
 
@@ -180,10 +217,11 @@
 <script lang="ts" setup>
 import '~/style/console.css';
 
-import { useStorage } from '@vueuse/core';
+import { useEventListener, useStorage } from '@vueuse/core';
 import { AnsiUp } from 'ansi_up';
 import { decode } from 'js-base64';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue';
+import stripAnsi from 'strip-ansi';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
@@ -196,24 +234,9 @@ import useConfig from '~/compositions/useConfig';
 import { requiredInject } from '~/compositions/useInjectProvide';
 import useNotifications from '~/compositions/useNotifications';
 import useUserConfig from '~/compositions/useUserConfig';
-import type { Pipeline, PipelineStep, PipelineWorkflow } from '~/lib/api/types';
-import { debounce } from '~/lib/utils';
-
-interface LogLine {
-  index: number;
-  number: number;
-  text?: string;
-  rawText?: string;
-  time?: number;
-  type: 'error' | 'warning' | null;
-}
-
-interface LogBlock {
-  command: LogLine | null;
-  lines: LogLine[];
-  id: number;
-  isActualCommand: boolean;
-}
+import type { Pipeline, PipelineLog, PipelineStep, PipelineWorkflow } from '~/lib/api/types';
+import useVirtualLog from './useVirtualLog';
+import type { LogBlock, LogLine } from './useVirtualLog';
 
 const props = defineProps<{
   pipeline: Pipeline;
@@ -236,15 +259,17 @@ const route = useRoute();
 
 const config = useConfig();
 
-const loadedStepSlug = ref<string>();
+let activeLoad: { slug: string } | undefined;
 const stepSlug = computed(() => `${repo?.value.owner} - ${repo?.value.name} - ${pipeline.value.id} - ${stepId.value}`);
 const step = computed(() => pipeline.value && findStep(pipeline.value.workflows || [], stepId.value));
 const workflow = computed(() =>
   pipeline.value.workflows?.find((wf) => (wf.children ?? []).some((child) => child.pid === stepId.value)),
 );
 const stream = ref<EventSource>();
-const log = ref<LogLine[]>();
-const consoleElement = ref<Element>();
+const log = shallowRef<LogLine[]>();
+const consoleElement = ref<HTMLElement>();
+const viewer = ref<HTMLElement>();
+const hovered = ref(false);
 const fullscreen = ref(false);
 const logDownloadUrl = computed(
   () => `${config.rootPath}/api/repos/${repo.value.id}/logs/${pipeline.value.number}/${step.value?.id}/download`,
@@ -257,12 +282,11 @@ const hasLogs = computed(
     repo?.value && pipeline.value && step.value && step.value.state !== 'skipped' && step.value.state !== 'canceled',
 );
 const autoScroll = useStorage('woodpecker:log-auto-scroll', true);
-const showActions = ref(false);
-const ansiUp = ref(new AnsiUp());
-ansiUp.value.use_classes = true;
-const logBuffer = ref<LogLine[]>([]);
-
-const maxLineCount = config.maxPipelineLogLineCount; // TODO(2653): implement lazy-loading support
+const maxLineCount = config.maxPipelineLogLineCount;
+let ansiUp = new AnsiUp();
+let logBuffer: LogLine[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | undefined;
+let lastTime: number | undefined;
 const hasPushPermission = computed(() => repoPermissions?.value?.push);
 
 const collapsedCommands = ref(new Set<number>());
@@ -281,25 +305,18 @@ const groupedLogs = computed(() => {
   let currentBlock: LogBlock | null = null;
 
   log.value.forEach((line) => {
-    const trimmedText = (line.rawText || '').trim();
-    const isCommand =
-      trimmedText.startsWith(commandMarker) && trimmedText.slice(commandMarker.length).trim().length > 0;
-
-    if (isCommand) {
+    if (line.isCommand) {
       currentBlock = {
         command: line,
         lines: [],
         id: line.number,
-        isActualCommand: true,
       };
       blocks.push(currentBlock);
     } else {
       if (!currentBlock) {
         currentBlock = {
-          command: { number: 0, text: 'Initialization', type: null, index: -1 } as LogLine,
           lines: [],
           id: 0,
-          isActualCommand: false,
         };
         blocks.push(currentBlock);
       }
@@ -310,8 +327,66 @@ const groupedLogs = computed(() => {
   return blocks;
 });
 
-const hasGroupedLogs = computed(() => {
-  return groupedLogs.value.find((g) => g.isActualCommand);
+const hasGroupedLogs = computed(() => groupedLogs.value.some((group) => group.command));
+const { visibleBlocks, height, measure, reveal, collapse, scrollToEnd } = useVirtualLog(
+  consoleElement,
+  groupedLogs,
+  collapsedCommands,
+  computed(() => autoScroll.value && step.value?.finished === undefined),
+);
+
+const searchInput = ref<HTMLInputElement>();
+const searchOpen = ref(false);
+const query = ref('');
+const selectedMatch = ref<number>();
+const matches = computed(() => {
+  const needle = query.value.toLowerCase();
+  return needle ? (log.value?.filter((line) => line.rawText.toLowerCase().includes(needle)) ?? []) : [];
+});
+const matchIndex = computed(() => matches.value.findIndex((line) => line.number === selectedMatch.value));
+
+async function openSearch() {
+  searchOpen.value = true;
+  await nextTick();
+  searchInput.value?.focus({ preventScroll: true });
+  searchInput.value?.select();
+}
+
+function closeSearch() {
+  searchOpen.value = false;
+  query.value = '';
+  consoleElement.value?.focus({ preventScroll: true });
+}
+
+function selectMatch(direction: number) {
+  const count = matches.value.length;
+  if (!count) return;
+  selectedMatch.value = matches.value[(matchIndex.value + direction + count) % count].number;
+  reveal(selectedMatch.value);
+}
+
+watch([query, matches], ([text, results], [previous]) => {
+  if (text === previous && matchIndex.value !== -1) return;
+  selectedMatch.value = results[0]?.number;
+  if (selectedMatch.value !== undefined) reveal(selectedMatch.value);
+});
+
+useEventListener('keydown', (event) => {
+  const inside = event.target instanceof Node && viewer.value?.contains(event.target);
+  if (!inside && !(hovered.value && event.target === document.body)) return;
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === 'f' &&
+    log.value?.length
+  ) {
+    event.preventDefault();
+    openSearch();
+  } else if (event.key === 'Escape' && searchOpen.value) {
+    event.preventDefault();
+    closeSearch();
+  }
 });
 
 // Stop a URL at a '<' so that if we are also converting ansi escapes at the end of a URL
@@ -327,7 +402,7 @@ function isScrolledToBottom(): boolean {
 }
 
 function isSelected(line: LogLine): boolean {
-  return route.hash === `#L${line.number}`;
+  return selectedMatch.value === undefined ? route.hash === `#L${line.number}` : selectedMatch.value === line.number;
 }
 
 function formatTime(time?: number): string {
@@ -335,11 +410,7 @@ function formatTime(time?: number): string {
 }
 
 function toggleGroup(id: number) {
-  if (collapsedCommands.value.has(id)) {
-    collapsedCommands.value.delete(id);
-  } else {
-    collapsedCommands.value.add(id);
-  }
+  if (!collapsedCommands.value.delete(id)) collapse([id]);
 }
 
 function expandAll() {
@@ -347,17 +418,11 @@ function expandAll() {
 }
 
 function collapseAll() {
-  const newSet = new Set<number>();
-  groupedLogs.value.forEach((group) => {
-    if (group.isActualCommand) {
-      newSet.add(group.id);
-    }
-  });
-  collapsedCommands.value = newSet;
+  collapse(groupedLogs.value.filter((group) => group.command).map((group) => group.id));
 }
 
 function processText(text: string): string {
-  let txt = ansiUp.value.ansi_to_html(`${decode(text)}\n`);
+  let txt = ansiUp.ansi_to_html(`${text}\n`);
   txt = txt.replace(
     urlRegex,
     (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer" class="underline">${url}</a>`,
@@ -365,93 +430,65 @@ function processText(text: string): string {
   return txt;
 }
 
-function writeLog(line: Partial<LogLine>) {
-  const rawText = decode(line.text ?? '');
-  logBuffer.value.push({
-    index: line.index ?? 0,
-    number: (line.index ?? 0) + 1,
-    text: processText(line.text ?? ''),
+function writeLog(line: PipelineLog) {
+  const text = decode(line.data);
+  const rawText = stripAnsi(text);
+  const trimmed = rawText.trim();
+  const isCommand = trimmed.startsWith(commandMarker) && trimmed.slice(commandMarker.length).trim().length > 0;
+  logBuffer.push({
+    number: line.line + 1,
+    text: processText(isCommand ? text.replace(commandMarker, '') : text),
     rawText,
-    time: line.time ?? 0,
+    isCommand,
+    time: line.time === lastTime ? undefined : line.time,
     type: null, // TODO: implement way to detect errors and warnings
   });
+  lastTime = line.time;
 }
 
-function scrollDown() {
-  nextTick(() => {
-    if (!consoleElement.value) {
-      return;
-    }
-    consoleElement.value.scrollTop = consoleElement.value.scrollHeight;
-  });
+function flushLogs() {
+  flushTimer = undefined;
+  log.value = (log.value ?? []).concat(logBuffer).slice(-maxLineCount);
+  logBuffer = [];
 }
-
-const flushLogs = debounce((scroll: boolean) => {
-  let buffer = logBuffer.value.slice(-maxLineCount);
-  logBuffer.value = [];
-
-  if (buffer.length === 0) {
-    if (!log.value) {
-      log.value = [];
-    }
-    return;
-  }
-
-  // append old logs lines
-  if (buffer.length < maxLineCount && log.value) {
-    buffer = [...log.value.slice(-(maxLineCount - buffer.length)), ...buffer];
-  }
-
-  // deduplicate repeating times
-  buffer = buffer.reduce(
-    (acc, line) => ({
-      lastTime: line.time ?? 0,
-      lines: [
-        ...acc.lines,
-        {
-          ...line,
-          time: acc.lastTime === line.time ? undefined : line.time,
-        },
-      ],
-    }),
-    { lastTime: -1, lines: [] as LogLine[] },
-  ).lines;
-
-  log.value = buffer;
-
-  if (route.hash.length > 0) {
-    nextTick(() => document.getElementById(route.hash.substring(1))?.scrollIntoView());
-  } else if (scroll && autoScroll.value && isScrolledToBottom()) {
-    scrollDown();
-  }
-}, 500);
 
 async function loadLogs() {
-  if (loadedStepSlug.value === stepSlug.value) {
+  if (activeLoad?.slug === stepSlug.value) {
     return;
   }
 
-  log.value = undefined;
-  logBuffer.value = [];
-  ansiUp.value = new AnsiUp();
-  ansiUp.value.use_classes = true;
-
+  activeLoad = undefined;
   stream.value?.close();
+  clearTimeout(flushTimer);
+  flushTimer = undefined;
+  log.value = undefined;
+  logBuffer = [];
+  lastTime = undefined;
+  selectedMatch.value = undefined;
+  searchOpen.value = false;
+  query.value = '';
+  collapsedCommands.value.clear();
+  ansiUp = new AnsiUp();
+  ansiUp.use_classes = true;
 
   if (!hasLogs.value || !step.value) {
     return;
   }
 
+  // A response for an earlier visit to the same step must not enter the new log.
+  const current = { slug: stepSlug.value };
+  activeLoad = current;
   if (step.value.state !== 'running' && step.value.state !== 'pending') {
-    loadedStepSlug.value = stepSlug.value;
     const logs = await apiClient.getLogs(repo.value.id, pipeline.value.number, step.value.id);
-    logs?.forEach((line) => writeLog({ index: line.line, text: line.data, time: line.time }));
-    flushLogs(false);
+    if (activeLoad !== current) return;
+    logs?.forEach(writeLog);
+    flushLogs();
   } else {
-    loadedStepSlug.value = stepSlug.value;
     stream.value = apiClient.streamLogs(repo.value.id, pipeline.value.number, step.value.id, (line) => {
-      writeLog({ index: line.line, text: line.data, time: line.time });
-      flushLogs(true);
+      if (activeLoad !== current) return;
+      writeLog(line);
+      // Flush at most twice a second, even if a busy stream never pauses.
+      flushTimer ??= setTimeout(flushLogs, 500);
     });
   }
 }
@@ -504,6 +541,8 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  activeLoad = undefined;
+  clearTimeout(flushTimer);
   stream.value?.close();
 });
 
@@ -514,7 +553,8 @@ watch(stepSlug, async () => {
 watch(step, async (newStep, oldStep) => {
   if (oldStep?.name === newStep?.name) {
     if (oldStep?.finished !== newStep?.finished && autoScroll.value && isScrolledToBottom()) {
-      scrollDown();
+      await nextTick();
+      scrollToEnd();
     }
 
     if (oldStep?.state !== newStep?.state) {
@@ -523,38 +563,30 @@ watch(step, async (newStep, oldStep) => {
   }
 });
 
-const expandLogGroupWithPageHash = (hash: string) => {
-  if (hash.startsWith('#L')) {
-    const lineNum = Number.parseInt(hash.substring(2));
-    const parentGroup = groupedLogs.value.find((g) => lineNum === g.id || g.lines.some((l) => l.number === lineNum));
-    if (parentGroup && collapsedCommands.value.has(parentGroup.id)) {
-      collapsedCommands.value.delete(parentGroup.id);
-    }
-  }
-};
-
-// When a user opens a step that has already finished running, collapse all log
-// groups by default so they see only the command outline. This is opt-out via
-// the "collapse log groups by default" user preference.
-watch(loadedLogs, async (isLoaded, wasLoaded) => {
-  // Only trigger when transitioning from unloaded to loaded state
-  if (isLoaded && !wasLoaded && userConfig.value.collapseLogGroupsByDefault) {
-    const isFinished = step.value && !['running', 'pending', 'started'].includes(step.value.state);
-    if (isFinished) {
-      // Wait for groupedLogs computed property to update
-      await nextTick();
-      collapseAll();
-      expandLogGroupWithPageHash(route.hash);
-    }
+// Collapse finished logs before revealing a linked line, including one inside a collapsed command.
+watch(loadedLogs, (loaded) => {
+  if (
+    loaded &&
+    step.value &&
+    !['running', 'pending', 'started'].includes(step.value.state) &&
+    userConfig.value.collapseLogGroupsByDefault
+  ) {
+    collapseAll();
   }
 });
 
-// If route hash contain line that is in a collapsed log group, expand it
+// A live link can arrive before its line. Don't jump back to it on each subsequent update.
 watch(
-  () => route.hash,
-  (newHash) => {
-    expandLogGroupWithPageHash(newHash);
+  () => {
+    if (!/^#L\d+$/.test(route.hash)) return;
+    const number = Number(route.hash.slice(2));
+    return log.value?.some((line) => line.number === number) ? number : undefined;
   },
-  { immediate: true },
+  (number) => {
+    if (number !== undefined) {
+      query.value = '';
+      reveal(number);
+    }
+  },
 );
 </script>
