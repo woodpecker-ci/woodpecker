@@ -27,26 +27,32 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/woodpecker-go/woodpecker/mocks"
 )
 
-func TestUpdateCronBranch(t *testing.T) {
+func TestUpdateCron(t *testing.T) {
 	tests := []struct {
-		name       string
-		args       []string
-		wantLookup bool
-		wantBranch string
+		name           string
+		args           []string
+		wantLookup     bool
+		wantBranch     string
+		currentEnabled bool
+		wantEnabled    bool
 	}{
 		{name: "flag not set keeps the current branch", wantLookup: true, wantBranch: "develop"},
-		{name: "empty flag resets the branch", args: []string{"--branch", ""}},
-		{name: "flag sets the branch", args: []string{"--branch", "main"}, wantBranch: "main"},
+		{name: "empty flag resets the branch", args: []string{"--branch", ""}, wantLookup: true},
+		{name: "flag sets the branch", args: []string{"--branch", "main"}, wantBranch: "main", wantLookup: true},
+		{name: "schedule keeps an enabled cron enabled", args: []string{"--schedule", "@weekly"}, currentEnabled: true, wantEnabled: true, wantLookup: true, wantBranch: "develop"},
+		{name: "disable keeps the branch", args: []string{"--enabled=false"}, currentEnabled: true, wantLookup: true, wantBranch: "develop"},
+		{name: "enable keeps the branch", args: []string{"--enabled"}, wantEnabled: true, wantLookup: true, wantBranch: "develop"},
+		{name: "disable and set branch without lookup", args: []string{"--branch", "main", "--enabled=false"}, currentEnabled: true, wantBranch: "main"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client := mocks.NewMockClient(t)
 			if tt.wantLookup {
-				client.On("CronGet", int64(1), mock.Anything).Return(&woodpecker.Cron{Branch: "develop"}, nil)
+				client.On("CronGet", int64(1), mock.Anything).Return(&woodpecker.Cron{Branch: "develop", Enabled: tt.currentEnabled}, nil)
 			}
 			client.On("CronUpdate", int64(1), mock.MatchedBy(func(in *woodpecker.Cron) bool {
-				return assert.Equal(t, tt.wantBranch, in.Branch)
+				return assert.Equal(t, tt.wantBranch, in.Branch) && assert.Equal(t, tt.wantEnabled, in.Enabled)
 			})).Return(&woodpecker.Cron{}, nil)
 
 			command := &cli.Command{
