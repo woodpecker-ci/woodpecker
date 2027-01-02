@@ -112,6 +112,21 @@ func TestConstraintMap(t *testing.T) {
 		},
 		// blanks
 		{
+			conf: "include: { REDIS: '*' }",
+			with: map[string]string{"GOLANG": "1.7"},
+			want: false,
+		},
+		{
+			conf: "exclude: { GOLANG: 1.7, REDIS: '*' }",
+			with: map[string]string{"GOLANG": "1.7"},
+			want: true,
+		},
+		{
+			conf: "include: { REDIS: '*' }",
+			with: map[string]string{"REDIS": ""},
+			want: true,
+		},
+		{
 			conf: "",
 			with: map[string]string{"GOLANG": "1.7", "REDIS": "3.0"},
 			want: true,
