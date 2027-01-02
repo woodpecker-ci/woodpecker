@@ -6,6 +6,9 @@ import type { Agent } from '~/lib/api/types';
 
 import AgentManager from './AgentManager.vue';
 
+const notify = vi.fn();
+vi.mock('~/compositions/useNotifications', () => ({ default: () => ({ notify }) }));
+
 const route = { query: {} as Record<string, string> };
 const replace = vi.fn();
 
@@ -40,15 +43,15 @@ function mountManager() {
     props: {
       description: '',
       loadAgents,
-      createAgent: vi.fn(),
+      createAgent: vi.fn().mockResolvedValue(makeAgent(6)),
       updateAgent: vi.fn(),
       deleteAgent: vi.fn(),
     },
     global: {
       plugins: [i18n],
       stubs: {
-        Settings: { template: '<div><slot /></div>' },
-        Button: true,
+        Settings: { template: '<div><slot name="headerActions" /><slot /></div>' },
+        Button: { template: '<button data-action />' },
         AgentList: {
           name: 'AgentList',
           emits: ['edit'],
@@ -57,8 +60,11 @@ function mountManager() {
         AgentForm: {
           name: 'AgentForm',
           props: ['modelValue'],
-          emits: ['cancel'],
-          template: `<div data-form><button data-cancel @click="$emit('cancel')" /></div>`,
+          emits: ['cancel', 'save'],
+          template: `<div data-form>
+            <button data-save @click="$emit('save')" />
+            <button data-cancel @click="$emit('cancel')" />
+          </div>`,
         },
       },
     },
@@ -74,6 +80,23 @@ beforeEach(() => {
 });
 
 describe('agentManager', () => {
+  it('reports the action that opened the form when saving an agent', async () => {
+    const wrapper = mountManager();
+    await flushPromises();
+
+    await wrapper.get('[data-action]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-save]').trigger('click');
+    await flushPromises();
+    expect(notify).toHaveBeenCalledWith({ title: 'admin.settings.agents.created', type: 'success' });
+
+    await wrapper.get('[data-cancel]').trigger('click');
+    await wrapper.get('[data-edit]').trigger('click');
+    await wrapper.get('[data-save]').trigger('click');
+    await flushPromises();
+    expect(notify).toHaveBeenLastCalledWith({ title: 'admin.settings.agents.saved', type: 'success' });
+  });
+
   it('shows the agent list without an agent in the url', async () => {
     const wrapper = mountManager();
     await flushPromises();

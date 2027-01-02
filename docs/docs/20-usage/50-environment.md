@@ -209,6 +209,25 @@ Example tag substitution:
 +      target: /target/${CI_COMMIT_TAG}
 ```
 
+### Multi-line values
+
+If a value contains a line break, Woodpecker wraps it in double quotes and escapes the line breaks before parsing the YAML.
+For example, a commit message with the subject `Fix build` and the body `More details` is inserted as `"Fix build\n\nMore details"`.
+
+In `commands`, these quotes and escapes become part of the shell script and can break it.
+Use `$$` there, so the shell reads the original value from the environment at runtime:
+
+```diff
+ steps:
+   - name: notify
+     image: alpine
+     commands:
+-      - printf '%s\n' "${CI_COMMIT_MESSAGE}" | head -n 1
++      - printf '%s\n' "$${CI_COMMIT_MESSAGE}" | head -n 1
+```
+
+This also prevents the shell from executing parts of the value, like `$(...)` in a commit message.
+
 ## String Operations
 
 Woodpecker also emulates bash string operations. This gives us the ability to manipulate the strings prior to substitution. Example use cases might include substring and stripping prefix or suffix values.
