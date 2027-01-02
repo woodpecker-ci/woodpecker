@@ -69,45 +69,47 @@ func supportedAction(action string) bool {
 
 // parseHook parses a Forgejo hook payload of the given type and returns
 // Repo and Pipeline detail. If a hook type is unsupported nil values are returned.
-func parseHook(hookType string, payload []byte) (*model.Repo, *model.Pipeline, error) {
+func parseHook(hookType string, payload []byte) (repo *model.Repo, pipeline *model.Pipeline, push *pushHook, err error) {
 	switch hookType {
 	case hookPush:
 		return parsePushHook(payload)
 	case hookCreated:
-		return parseCreatedHook(payload)
+		repo, pipeline, err = parseCreatedHook(payload)
 	case hookPullRequest:
-		return parsePullRequestHook(payload)
+		repo, pipeline, err = parsePullRequestHook(payload)
 	case hookRelease:
-		return parseReleaseHook(payload)
+		repo, pipeline, err = parseReleaseHook(payload)
+	default:
+		log.Debug().Msgf("unsupported hook type: '%s'", hookType)
+		err = &types.ErrIgnoreEvent{Event: hookType}
 	}
-	log.Debug().Msgf("unsupported hook type: '%s'", hookType)
-	return nil, nil, &types.ErrIgnoreEvent{Event: hookType}
+	return repo, pipeline, nil, err
 }
 
 // parsePushHook parses a push hook and returns the Repo and Pipeline details.
 // If the commit type is unsupported nil values are returned.
-func parsePushHook(payload []byte) (repo *model.Repo, pipeline *model.Pipeline, err error) {
-	push, err := parsePush(payload)
+func parsePushHook(payload []byte) (repo *model.Repo, pipeline *model.Pipeline, push *pushHook, err error) {
+	push, err = parsePush(payload)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if err := push.validate(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	// ignore push events for tags
 	if strings.HasPrefix(push.Ref, "refs/tags/") {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 
 	// TODO is this even needed?
 	if push.RefType == refBranch {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 
 	repo = toRepo(push.Repo)
 	pipeline = pipelineFromPush(push)
-	return repo, pipeline, err
+	return repo, pipeline, push, nil
 }
 
 // parseCreatedHook parses a push hook and returns the Repo and Pipeline details.
