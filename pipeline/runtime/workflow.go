@@ -51,15 +51,22 @@ func (r *Runtime) Run(runnerCtx context.Context) error {
 		}
 	})
 
-	// we make sure cleanup always happens
-	defer destroyWorkflowFunc()
-
 	r.started = time.Now().Unix()
 
 	if err := r.engine.SetupWorkflow(r.ctx, r.spec, r.taskUUID); err != nil { //nolint:contextcheck
 		r.traceWorkflowSetupError(err)
+		// Do not destroy the workflow here: setup failed, so this attempt may
+		// not own the resources matching its (deterministic) names. A
+		// resubmitted attempt that fails setup because the first attempt
+		// still holds e.g. the Docker network must not tear down the first
+		// attempt's running containers (#7828). Backends are responsible for
+		// cleaning up whatever a failed SetupWorkflow created itself.
 		return err
 	}
+
+	// Setup succeeded, so this attempt owns the workflow resources and must
+	// make sure cleanup always happens.
+	defer destroyWorkflowFunc()
 
 	for _, stage := range r.spec.Stages {
 		stageChan := r.runStage(runnerCtx, stage.Steps)

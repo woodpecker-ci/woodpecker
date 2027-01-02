@@ -610,3 +610,65 @@ func TestWaitStepContextCanceled(t *testing.T) {
 
 	require.Error(t, err)
 }
+
+// fakeSetupAPI is an in-memory stand-in for the volume/network calls used by
+// SetupWorkflow. It needs no Docker daemon.
+type fakeSetupAPI struct {
+	client.APIClient // unused methods panic on purpose
+
+	volumeExists  bool
+	networkErr    error
+	volumeRemoved bool
+	removeForce   bool
+}
+
+func (f *fakeSetupAPI) VolumeInspect(context.Context, string, client.VolumeInspectOptions) (client.VolumeInspectResult, error) {
+	if !f.volumeExists {
+		return client.VolumeInspectResult{}, errdefs.ErrNotFound.WithMessage("no such volume")
+	}
+	return client.VolumeInspectResult{}, nil
+}
+
+func (f *fakeSetupAPI) VolumeCreate(context.Context, client.VolumeCreateOptions) (client.VolumeCreateResult, error) {
+	f.volumeExists = true
+	return client.VolumeCreateResult{}, nil
+}
+
+func (f *fakeSetupAPI) NetworkCreate(context.Context, string, client.NetworkCreateOptions) (client.NetworkCreateResult, error) {
+	return client.NetworkCreateResult{}, f.networkErr
+}
+
+func (f *fakeSetupAPI) VolumeRemove(_ context.Context, _ string, opts client.VolumeRemoveOptions) (client.VolumeRemoveResult, error) {
+	f.volumeRemoved = true
+	f.removeForce = opts.Force
+	return client.VolumeRemoveResult{}, nil
+}
+
+// Regression test for #7828: a resubmitted attempt whose network creation
+// fails because the first attempt still holds the network must not remove
+// the first attempt's volume.
+func TestSetupWorkflowNetworkConflictKeepsPreExistingVolume(t *testing.T) {
+	api := &fakeSetupAPI{
+		volumeExists: true,
+		networkErr:   errors.New("network with name wp_1_0_default already exists"),
+	}
+	e := &docker{client: api}
+	conf := &backend_types.Config{Volume: "wp_1_0", Network: "wp_1_0_default"}
+
+	err := e.SetupWorkflow(t.Context(), conf, "task")
+
+	require.Error(t, err)
+	assert.False(t, api.volumeRemoved, "pre-existing volume of another attempt must not be removed")
+}
+
+func TestSetupWorkflowNetworkFailureRemovesOwnVolume(t *testing.T) {
+	api := &fakeSetupAPI{networkErr: errors.New("could not create network")}
+	e := &docker{client: api}
+	conf := &backend_types.Config{Volume: "wp_1_0", Network: "wp_1_0_default"}
+
+	err := e.SetupWorkflow(t.Context(), conf, "task")
+
+	require.Error(t, err)
+	assert.True(t, api.volumeRemoved, "volume created by this attempt should be removed after failed setup")
+	assert.False(t, api.removeForce, "volume removal after failed setup must not be forced")
+}

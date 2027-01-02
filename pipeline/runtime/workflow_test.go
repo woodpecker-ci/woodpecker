@@ -179,7 +179,10 @@ func TestRunSetupWorkflowInvalidSetupError(t *testing.T) {
 	}
 	engine := mocks.NewMockBackend(t)
 	engine.On("SetupWorkflow", mock.Anything, mock.Anything, mock.Anything).Return(setupErr)
-	engine.On("DestroyWorkflow", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+	// DestroyWorkflow must not be called after a failed setup: the resources
+	// matching this workflow's names may belong to another attempt that is
+	// still running (see #7828). No expectation is registered, so the mock
+	// panics if it is called anyway.
 
 	r := New(&backend_types.Config{}, engine, WithTracer(tracer), WithLogger(newTestLogger(t)))
 
@@ -208,20 +211,26 @@ func TestRunDestroyWorkflowAlwaysCalled(t *testing.T) {
 	assert.Equal(t, int32(1), destroyed.Load())
 }
 
-func TestRunDestroyWorkflowCalledOnSetupError(t *testing.T) {
+// Regression test for #7828: when a resubmitted workflow attempt fails setup
+// because the first attempt still holds the (deterministically named) network,
+// the deferred DestroyWorkflow must not tear down the first attempt's running
+// containers. Cleanup after a failed setup is the backend's own job, limited
+// to resources that attempt actually created.
+func TestRunDestroyWorkflowNotCalledOnSetupError(t *testing.T) {
 	t.Parallel()
 	var destroyed atomic.Int32
 	engine := mocks.NewMockBackend(t)
 	engine.On("SetupWorkflow", mock.Anything, mock.Anything, mock.Anything).
-		Return(errors.New("setup boom"))
+		Return(errors.New("network with name wp_1_0_default already exists"))
 	engine.On("DestroyWorkflow", mock.Anything, mock.Anything, mock.Anything).
-		Run(func(_ mock.Arguments) { destroyed.Add(1) }).Return(nil)
+		Run(func(_ mock.Arguments) { destroyed.Add(1) }).Return(nil).Maybe()
 
 	r := New(&backend_types.Config{}, engine, WithTracer(newTestTracer(t)), WithLogger(newTestLogger(t)))
 
-	_ = r.Run(t.Context())
+	err := r.Run(t.Context())
 
-	assert.Equal(t, int32(1), destroyed.Load())
+	assert.Error(t, err)
+	assert.Equal(t, int32(0), destroyed.Load(), "DestroyWorkflow must not run after a failed SetupWorkflow")
 }
 
 func TestTraceWorkflowSetupError(t *testing.T) {

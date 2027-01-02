@@ -89,6 +89,13 @@ type Backend interface {
 	// - Initialize shared volumes or storage
 	// - Ensure the setup doesn't interfere with other running workflows
 	//
+	// If setup fails, the implementation must clean up the resources it
+	// created itself before returning the error, and must not remove
+	// pre-existing resources: resource names are derived deterministically
+	// from the workflow, so they may belong to another attempt of the same
+	// workflow that is still running. DestroyWorkflow is not called after a
+	// failed SetupWorkflow.
+	//
 	// This function may be called concurrently for different workflows.
 	// Implementations must be thread-safe and handle concurrent workflow setup.
 	SetupWorkflow(ctx context.Context, conf *Config, taskUUID string) error
@@ -157,7 +164,8 @@ type Backend interface {
 	// - Ensure complete cleanup so the taskUUID can be reused later
 	// - Not affect other workflows that may be running concurrently
 	//
-	// Must be safe to call even if SetupWorkflow failed.
+	// Only called after a successful SetupWorkflow, so the resources it
+	// removes are owned by this attempt of the workflow.
 	// This function may be called concurrently for different workflows
 	// and must be thread-safe.
 	DestroyWorkflow(ctx context.Context, conf *Config, taskUUID string) error
