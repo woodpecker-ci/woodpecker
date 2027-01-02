@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2027-01-01
+## [3.22.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.22.0) - 2027-01-02
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -88,6 +88,7 @@
 
 ### 📦️ Dependency
 
+- Update docker.io/lycheeverse/lychee Docker tag to v0.25.0 [[#7848](https://github.com/woodpecker-ci/woodpecker/pull/7848)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.81.1 [[#7842](https://github.com/woodpecker-ci/woodpecker/pull/7842)]
 - Update golang-packages [[#7831](https://github.com/woodpecker-ci/woodpecker/pull/7831)]
 - Update golang-packages [[#7824](https://github.com/woodpecker-ci/woodpecker/pull/7824)]
