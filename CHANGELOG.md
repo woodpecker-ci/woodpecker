@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@6543, @DanielChernov7, @Farid18baku, @Ishaan3H, @LaunchYay, @PRIMITIFA, @PettingFishV, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @harshit3355, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rob-unirateapi, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @shaurya703, @shtefcs, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
+@6543, @DanielChernov7, @Farid18baku, @HaseebUllahButt, @Ishaan3H, @LaunchYay, @PRIMITIFA, @PettingFishV, @RyoKusnadi, @WendeelMarinho, @aloneangel45, @amalsaidov, @arabyhost, @arnfred, @harshit3355, @israrali-dev, @lightminds-re, @mikando, @mvanhorn, @pcbeingused33, @qwerty287, @rob-unirateapi, @rogervokma-stack, @rohitmulani63-ops, @roli-lpci, @shaurya703, @shtefcs, @troioi-vn, @wangentong50-cmyk, @waterWang, @xoxys, @yashsaxena, @zerafachris
 
 ### 🔒 Security
 
@@ -32,6 +32,7 @@
 
 ### 🐛 Bug Fixes
 
+- Show the correct success message after adding or editing an agent [[#7847](https://github.com/woodpecker-ci/woodpecker/pull/7847)]
 - Fix cli exec ignoring --repo and the previous deploy flags [[#7838](https://github.com/woodpecker-ci/woodpecker/pull/7838)]
 - Don't HTML-escape values in cli template output [[#7835](https://github.com/woodpecker-ci/woodpecker/pull/7835)]
 - Fix cli registry ls and show failing on the removed Email field [[#7834](https://github.com/woodpecker-ci/woodpecker/pull/7834)]
@@ -55,6 +56,7 @@
 
 ### 📚 Documentation
 
+- Document how multi-line values are substituted [[#7853](https://github.com/woodpecker-ci/woodpecker/pull/7853)]
 - Update dependency @vue/compiler-sfc to v3.5.49 [[#7854](https://github.com/woodpecker-ci/woodpecker/pull/7854)]
 - Update docs npm deps non-major [[#7849](https://github.com/woodpecker-ci/woodpecker/pull/7849)]
 - docs: explain cold starts for Hetzner autoscaling [[#7825](https://github.com/woodpecker-ci/woodpecker/pull/7825)]
