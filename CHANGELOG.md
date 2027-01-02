@@ -89,6 +89,7 @@
 
 ### 📦️ Dependency
 
+- Update pre-commit hook hadolint/hadolint to v2.20.0 [[#7851](https://github.com/woodpecker-ci/woodpecker/pull/7851)]
 - Update docker.io/lycheeverse/lychee Docker tag to v0.25.0 [[#7848](https://github.com/woodpecker-ci/woodpecker/pull/7848)]
 - Update module gitlab.com/gitlab-org/api/client-go/v3 to v3.81.1 [[#7842](https://github.com/woodpecker-ci/woodpecker/pull/7842)]
 - Update golang-packages [[#7831](https://github.com/woodpecker-ci/woodpecker/pull/7831)]
