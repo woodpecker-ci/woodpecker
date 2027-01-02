@@ -67,14 +67,14 @@ func TestMetadataFromContext(t *testing.T) {
 
 		flags := []cli.Flag{
 			&cli.StringFlag{Name: "metadata-file"},
-			&cli.StringFlag{Name: "repo-name"},
+			&cli.StringFlag{Name: "repo"},
 			&cli.Int64Flag{Name: "repo-id"},
 			&cli.Int64Flag{Name: "pipeline-number"},
 		}
 
 		runCommand(flags, func(c *cli.Command) {
 			_ = c.Set("metadata-file", tempFileName)
-			_ = c.Set("repo-name", "aUser/override-repo")
+			_ = c.Set("repo", "aUser/override-repo")
 			_ = c.Set("repo-id", "42")
 			_ = c.Set("pipeline-number", "10")
 
@@ -108,7 +108,7 @@ func TestMetadataFromContext(t *testing.T) {
 
 	t.Run("DefaultValues", func(t *testing.T) {
 		flags := []cli.Flag{
-			&cli.StringFlag{Name: "repo-name", Value: "test/default-repo"},
+			&cli.StringFlag{Name: "repo", Value: "test/default-repo"},
 			&cli.Int64Flag{Name: "pipeline-number", Value: 1},
 		}
 
@@ -121,6 +121,56 @@ func TestMetadataFromContext(t *testing.T) {
 				assert.Equal(t, int64(1), m.Curr.Number)
 			}
 		})
+	})
+
+	// use the real flags of the command, so a name mismatch can not go unnoticed
+	t.Run("ExecFlags", func(t *testing.T) {
+		c := &cli.Command{
+			Flags: flags,
+			Action: func(ctx context.Context, c *cli.Command) error {
+				m, err := metadataFromContext(ctx, c, nil)
+				require.NoError(t, err)
+				assert.Equal(t, "octocat", m.Repo.Owner)
+				assert.Equal(t, "hello-world", m.Repo.Name)
+				assert.Equal(t, "production", m.Prev.DeployTo)
+				assert.Equal(t, "migrate", m.Prev.DeployTask)
+				return nil
+			},
+		}
+		assert.NoError(t, c.Run(t.Context(), []string{
+			"woodpecker-cli",
+			"--repo", "octocat/hello-world",
+			"--prev-pipeline-deploy-to", "production",
+			"--prev-pipeline-deploy-task", "migrate",
+		}))
+	})
+
+	t.Run("ChangedFiles", func(t *testing.T) {
+		tests := []struct {
+			name  string
+			value string
+			want  []string
+		}{
+			{name: "not set", value: "", want: nil},
+			{name: "empty json list", value: "[]", want: []string{}},
+			{name: "json list", value: `["a.go","b.go"]`, want: []string{"a.go", "b.go"}},
+			{name: "comma separated", value: "a.go, b.go", want: []string{"a.go", "b.go"}},
+			{name: "trailing comma", value: "a.go,", want: []string{"a.go"}},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				flags := []cli.Flag{
+					&cli.StringFlag{Name: "pipeline-changed-files", Value: tt.value},
+				}
+
+				runCommand(flags, func(c *cli.Command) {
+					m, err := metadataFromContext(t.Context(), c, nil)
+					require.NoError(t, err)
+					assert.Equal(t, tt.want, m.Curr.Commit.ChangedFiles)
+				})
+			})
+		}
 	})
 
 	t.Run("MatrixAxis", func(t *testing.T) {

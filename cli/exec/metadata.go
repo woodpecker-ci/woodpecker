@@ -50,7 +50,7 @@ func metadataFromContext(_ context.Context, c *cli.Command, axis matrix.Axis) (*
 		platform = runtime.GOOS + "/" + runtime.GOARCH
 	}
 
-	metadataFileAndOverrideOrDefault(c, "repo-name", func(fullRepoName string) {
+	metadataFileAndOverrideOrDefault(c, "repo", func(fullRepoName string) {
 		if owner, name, found := strings.CutLast(fullRepoName, "/"); found {
 			m.Repo.Owner = owner
 			m.Repo.Name = name
@@ -66,7 +66,10 @@ func metadataFromContext(_ context.Context, c *cli.Command, axis matrix.Axis) (*
 			}
 		} else {
 			for file := range strings.SplitSeq(changedFilesRaw, ",") {
-				changedFiles = append(changedFiles, strings.TrimSpace(file))
+				// an unset flag or a trailing comma must not add an empty file name
+				if file = strings.TrimSpace(file); file != "" {
+					changedFiles = append(changedFiles, file)
+				}
 			}
 		}
 		m.Curr.Commit.ChangedFiles = changedFiles
@@ -127,6 +130,9 @@ func metadataFromContext(_ context.Context, c *cli.Command, axis matrix.Axis) (*
 	metadataFileAndOverrideOrDefault(c, "prev-pipeline-status", func(s string) { m.Prev.Status = s }, c.String)
 	metadataFileAndOverrideOrDefault(c, "prev-pipeline-event", func(s string) { m.Prev.Event = metadata.Event(s) }, c.String)
 	metadataFileAndOverrideOrDefault(c, "prev-pipeline-url", func(s string) { m.Prev.ForgeURL = s }, c.String)
+
+	metadataFileAndOverrideOrDefault(c, "prev-pipeline-deploy-to", func(s string) { m.Prev.DeployTo = s }, c.String)
+	metadataFileAndOverrideOrDefault(c, "prev-pipeline-deploy-task", func(s string) { m.Prev.DeployTask = s }, c.String)
 
 	// Previous Pipeline Commit
 	metadataFileAndOverrideOrDefault(c, "prev-commit-sha", func(s string) { m.Prev.Commit.Sha = s }, c.String)

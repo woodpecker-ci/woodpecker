@@ -16,8 +16,8 @@ package registry
 
 import (
 	"context"
-	"html/template"
 	"os"
+	"text/template"
 
 	"github.com/urfave/cli/v3"
 
@@ -65,5 +65,4 @@ func registryList(ctx context.Context, c *cli.Command) error {
 // Template for registry list information.
 var tmplRegistryList = "\x1b[33m{{ .Address }} \x1b[0m" + `
 Username: {{ .Username }}
-Email: {{ .Email }}
 `
