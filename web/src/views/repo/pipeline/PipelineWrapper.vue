@@ -3,7 +3,7 @@
     v-if="pipeline && repo"
     enable-tabs
     :go-back="goBack"
-    :fluid-content="route.name === 'repo-pipeline'"
+    :fluid-content="route.name === 'repo-pipeline' || route.name === 'repo-pipeline-graph'"
     full-width-header
   >
     <template #title>
@@ -100,6 +100,7 @@
     </template>
 
     <Tab icon="tray-full" :to="{ name: 'repo-pipeline' }" :title="$t('repo.pipeline.tasks')" />
+    <Tab icon="graph" :to="{ name: 'repo-pipeline-graph' }" :title="$t('repo.pipeline.graph')" />
     <Tab
       v-if="errorsTabCount > 0"
       :to="{ name: 'repo-pipeline-errors' }"

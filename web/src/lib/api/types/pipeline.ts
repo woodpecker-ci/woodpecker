@@ -149,6 +149,7 @@ export interface PipelineStep {
   finished?: number;
   error?: string;
   type?: StepType;
+  depends_on?: string[];
 }
 
 export interface PipelineLog {
