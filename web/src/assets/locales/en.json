@@ -229,6 +229,10 @@
     },
     "pipeline": {
       "tasks": "Tasks",
+      "graph": "Graph",
+      "zoom_in": "Zoom in",
+      "zoom_out": "Zoom out",
+      "zoom_fit": "Fit to view",
       "config": "Config",
       "files": "Changed files",
       "no_pipelines": "No pipelines have been started yet.",

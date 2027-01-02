@@ -62,6 +62,10 @@
   <SvgIcon v-else-if="name === 'play-outline'" :path="mdiPlayOutline" size="1.3rem" />
   <SvgIcon v-else-if="name === 'dots'" :path="mdiDotsVertical" size="1.3rem" />
   <SvgIcon v-else-if="name === 'tray-full'" :path="mdiTrayFull" size="1.3rem" />
+  <SvgIcon v-else-if="name === 'graph'" :path="mdiSitemapOutline" size="1.3rem" />
+  <SvgIcon v-else-if="name === 'zoom-in'" :path="mdiMagnifyPlusOutline" size="1.3rem" />
+  <SvgIcon v-else-if="name === 'zoom-out'" :path="mdiMagnifyMinusOutline" size="1.3rem" />
+  <SvgIcon v-else-if="name === 'fit-to-page'" :path="mdiFitToPageOutline" size="1.3rem" />
   <SvgIcon v-else-if="name === 'file-cog-outline'" :path="mdiFileCogOutline" size="1.3rem" />
   <SvgIcon v-else-if="name === 'file-edit-outline'" :path="mdiFileEditOutline" size="1.3rem" />
   <SvgIcon v-else-if="name === 'folder'" :path="mdiFolderOutline" size="1.3rem" />
@@ -170,6 +174,10 @@ import {
   mdiRadioboxIndeterminateVariant,
   mdiRefresh,
   mdiShieldKeyOutline,
+  mdiFitToPageOutline,
+  mdiMagnifyMinusOutline,
+  mdiMagnifyPlusOutline,
+  mdiSitemapOutline,
   mdiSourceBranch,
   mdiSourceCommit,
   mdiSourceMerge,
@@ -245,6 +253,10 @@ export type IconNames =
   | 'visibility-internal'
   | 'dots'
   | 'tray-full'
+  | 'graph'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'fit-to-page'
   | 'file-cog-outline'
   | 'file-edit-outline'
   | 'bug-outline'
