@@ -236,6 +236,7 @@ func TestGitLab(t *testing.T) {
 				assert.Equal(t, "anbraten", hookRepo.Owner)
 				assert.Equal(t, "woodpecker", hookRepo.Name)
 				assert.Equal(t, "Update client.go 🎉", pipeline.Title)
+				assert.Equal(t, "main", pipeline.Branch)
 				assert.Len(t, pipeline.ChangedFiles, 0) // see L217
 				assert.Equal(t, model.EventPull, pipeline.Event)
 				assert.Empty(t, pipeline.EventReason)
