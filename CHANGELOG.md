@@ -55,6 +55,7 @@
 
 ### 📚 Documentation
 
+- Update docs npm deps non-major [[#7849](https://github.com/woodpecker-ci/woodpecker/pull/7849)]
 - docs: explain cold starts for Hetzner autoscaling [[#7825](https://github.com/woodpecker-ci/woodpecker/pull/7825)]
 - docs: add the Automatio plugin to the index [[#7832](https://github.com/woodpecker-ci/woodpecker/pull/7832)]
 - docs: add the SupaBird plugin [[#7822](https://github.com/woodpecker-ci/woodpecker/pull/7822)]
