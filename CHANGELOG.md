@@ -32,6 +32,7 @@
 
 ### 🐛 Bug Fixes
 
+- Keep a cron disabled when updating it without --enabled [[#7845](https://github.com/woodpecker-ci/woodpecker/pull/7845)]
 - Show the correct success message after adding or editing an agent [[#7847](https://github.com/woodpecker-ci/woodpecker/pull/7847)]
 - Fix cli exec ignoring --repo and the previous deploy flags [[#7838](https://github.com/woodpecker-ci/woodpecker/pull/7838)]
 - Don't HTML-escape values in cli template output [[#7835](https://github.com/woodpecker-ci/woodpecker/pull/7835)]
