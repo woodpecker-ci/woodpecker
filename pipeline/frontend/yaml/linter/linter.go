@@ -20,6 +20,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/distribution/reference"
+	"github.com/drone/envsubst"
 	"go.uber.org/multierr"
 
 	pipeline_errors "go.woodpecker-ci.org/woodpecker/v3/pipeline/errors"
@@ -41,6 +43,7 @@ type Linter struct {
 	privilegedPlugins   *[]string
 	trustedClonePlugins *[]string
 
+	variablesSubstituted bool
 	workflowDependencies bool
 }
 
@@ -268,11 +271,32 @@ func (l *Linter) lintDependsOn(config *WorkflowConfig, c *types.Container, area 
 	return linterErr
 }
 
+// The local backend accepts executable paths. The agent OS can differ from the linter's.
+var localStepPath = regexp.MustCompile(`^(?:[A-Za-z]:|\.{1,2})?[/\\]`)
+
 func (l *Linter) lintImage(config *WorkflowConfig, c *types.Container, area string) error {
 	if len(c.Image) == 0 {
 		return newLinterError("Invalid or missing image", config.File, fmt.Sprintf("%s.%s", area, c.Name), false)
 	}
-	return nil
+	if area == "steps" && localStepPath.MatchString(c.Image) {
+		return nil
+	}
+	if _, err := reference.ParseAnyReference(c.Image); err == nil {
+		return nil
+	}
+	if !l.variablesSubstituted {
+		// CLI lint runs before substitution. Defer expressions recognized by
+		// the workflow parser, but still warn about literal or escaped dollars.
+		var hasVariables bool
+		_, err := envsubst.Eval(c.Image, func(string) string {
+			hasVariables = true
+			return ""
+		})
+		if err == nil && hasVariables {
+			return nil
+		}
+	}
+	return newLinterError("Invalid container image reference", config.File, fmt.Sprintf("%s.%s.image", area, c.Name), true)
 }
 
 func (l *Linter) lintPrivilegedPlugins(config *WorkflowConfig, c *types.Container, area string) error {

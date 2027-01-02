@@ -16,8 +16,10 @@ package lint
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -25,6 +27,72 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v3"
 )
+
+func TestLintImageReferences(t *testing.T) {
+	for _, tt := range []struct {
+		image   string
+		invalid bool
+	}{
+		{image: "alpine - echo Hello - echo world", invalid: true},
+		{image: "/usr/bin/tree"},
+		{image: `C:\Program Files\Plugins\build.exe`},
+		{image: "./build"},
+		{image: "$${IMAGE}", invalid: true},
+		{image: "${IMAGE}"},
+		{image: "${REGISTRY}/app:${TAG}"},
+		{image: "alpine:${TAG:-latest}"},
+	} {
+		for _, strict := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/strict=%t", tt.image, strict), func(t *testing.T) {
+				repoRoot := t.TempDir()
+				writeFile(t, filepath.Join(repoRoot, ".woodpecker.yaml"),
+					fmt.Sprintf("when: {event: push}\nsteps:\n  build:\n    image: %q\n", tt.image))
+				out := runLintCommand(t, repoRoot, func(c *cli.Command) {
+					require.NoError(t, c.Set("strict", strconv.FormatBool(strict)))
+					err := lint(t.Context(), c)
+					if tt.invalid && strict {
+						require.EqualError(t, err, ".woodpecker.yaml has errors")
+						return
+					}
+					require.NoError(t, err)
+				})
+				switch {
+				case tt.invalid && strict:
+					assert.Equal(t, "🔥 .woodpecker.yaml has 1 errors:\n└── ❌ steps.build.image  Invalid container image reference\n", out)
+				case tt.invalid:
+					assert.Equal(t, "⚠️  .woodpecker.yaml has 1 warnings:\n└── ⚠️  steps.build.image  Invalid container image reference\n", out)
+				default:
+					assert.Equal(t, "✅ .woodpecker.yaml is valid\n", out)
+				}
+			})
+		}
+	}
+}
+
+func TestLintDirImageReference(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "build.yaml"), "when: {event: push}\nsteps: {build: {image: 'alpine - echo Hello'}}\n")
+	writeFile(t, filepath.Join(dir, "test.yml"), "when: {event: push}\ndepends_on: [build]\nsteps: {test: {image: alpine}}\n")
+
+	for _, strict := range []bool{false, true} {
+		t.Run(fmt.Sprintf("strict=%t", strict), func(t *testing.T) {
+			out := runLintCommand(t, dir, func(c *cli.Command) {
+				require.NoError(t, c.Set("strict", strconv.FormatBool(strict)))
+				err := lint(t.Context(), c)
+				if strict {
+					require.EqualError(t, err, "ERRORS: build.yaml has errors")
+					return
+				}
+				require.NoError(t, err)
+			})
+			want := "⚠️  build.yaml has 1 warnings:\n└── ⚠️  steps.build.image  Invalid container image reference\n"
+			if strict {
+				want = "🔥 build.yaml has 1 errors:\n└── ❌ steps.build.image  Invalid container image reference\n"
+			}
+			assert.Equal(t, want+"✅ test.yml is valid\n", out)
+		})
+	}
+}
 
 func TestLintPrefersWoodpeckerDirectory(t *testing.T) {
 	repoRoot := t.TempDir()
