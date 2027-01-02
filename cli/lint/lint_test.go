@@ -119,6 +119,29 @@ steps:
 	})
 }
 
+func TestLintWarnsAboutLiteralMatrixLabel(t *testing.T) {
+	repoRoot := t.TempDir()
+
+	writeFile(t, filepath.Join(repoRoot, ".woodpecker.yaml"), `matrix:
+  PLATFORM: [linux/amd64, linux/arm64]
+labels:
+  platform: $PLATFORM
+when:
+  event: push
+steps:
+  test:
+    image: alpine
+    commands:
+      - echo $PLATFORM
+`)
+
+	out := runLintCommand(t, repoRoot, func(c *cli.Command) {
+		require.NoError(t, lint(t.Context(), c))
+	})
+	assert.Contains(t, out, "labels.platform")
+	assert.Contains(t, out, "labels.platform uses literal $PLATFORM; use ${PLATFORM} to expand the matrix variable")
+}
+
 func TestLintReportsSubstitutionErrors(t *testing.T) {
 	repoRoot := t.TempDir()
 

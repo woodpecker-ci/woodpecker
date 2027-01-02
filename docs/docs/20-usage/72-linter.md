@@ -62,3 +62,27 @@ steps:
     when:
       - event: tag
 ```
+
+### Matrix variables in labels
+
+Use compile-time substitution, `${PLATFORM}`, when referring to a defined matrix variable in an agent-selection label. A bare `$PLATFORM` is a literal label value and the workflow may remain pending if no agent advertises it.
+
+For example, this triggers a warning:
+
+```yaml
+matrix:
+  PLATFORM: [linux/amd64, linux/arm64]
+labels:
+  platform: $PLATFORM
+```
+
+Use braces to select an agent for each platform instead:
+
+```yaml
+matrix:
+  PLATFORM: [linux/amd64, linux/arm64]
+labels:
+  platform: ${PLATFORM}
+```
+
+The warning does not change label values or apply to shell commands.
