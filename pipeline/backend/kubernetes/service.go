@@ -20,7 +20,6 @@ import (
 	"github.com/rs/zerolog/log"
 	kube_core_v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	kube_meta_v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/backend/types"
 )
@@ -72,7 +71,7 @@ func startHeadlessService(ctx context.Context, engine *kube, namespace, taskUUID
 	}
 
 	log.Trace().Str("name", svc.Name).Interface("selector", svc.Spec.Selector).Msg("creating headless service")
-	return engine.client.CoreV1().Services(namespace).Create(ctx, svc, kube_meta_v1.CreateOptions{})
+	return createWithQuotaRetry(ctx, engine.client.CoreV1().Services(namespace).Create, svc)
 }
 
 func (e *kube) stopHeadlessService(ctx context.Context, engine *kube, namespace, taskUUID string) error {
