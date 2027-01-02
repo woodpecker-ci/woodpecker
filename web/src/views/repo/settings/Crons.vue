@@ -52,7 +52,7 @@
             icon="edit"
             class="h-8 w-8"
             :title="$t('repo.settings.crons.edit')"
-            @click="selectedCron = cron"
+            @click="selectedCron = deepClone(cron)"
           />
           <IconButton
             icon="trash"
@@ -170,6 +170,7 @@ import useNotifications from '~/compositions/useNotifications';
 import { usePagination } from '~/compositions/usePaginate';
 import { useWPTitle } from '~/compositions/useWPTitle';
 import type { Cron } from '~/lib/api/types';
+import { deepClone } from '~/lib/utils';
 import router from '~/router';
 
 const apiClient = useApiClient();
