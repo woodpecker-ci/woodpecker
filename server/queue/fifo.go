@@ -104,6 +104,7 @@ func (q *fifo) PushAtOnce(_ context.Context, tasks []*model.Task) error {
 func (q *fifo) Poll(c context.Context, agentID int64, filter func(*model.Task) (bool, int)) (*model.Task, error) {
 	q.Lock()
 	ctx, stop := context.WithCancelCause(c)
+	defer stop(nil)
 
 	w := &worker{
 		agentID: agentID,
@@ -118,8 +119,18 @@ func (q *fifo) Poll(c context.Context, agentID int64, filter func(*model.Task) (
 		select {
 		case <-ctx.Done():
 			q.Lock()
+			defer q.Unlock()
 			delete(q.workers, w)
-			q.Unlock()
+			// The queue may have assigned a task before we got the lock.
+			// Nobody will run it, so queue it again.
+			select {
+			case t := <-w.channel:
+				if taskState, ok := q.running[t.ID]; ok {
+					log.Info().Str("task_id", t.ID).Msg("queue: resubmitting task of a canceled poll")
+					q.resubmit(taskState)
+				}
+			default:
+			}
 			return nil, ctx.Err()
 		case t := <-w.channel:
 			return t, nil
@@ -417,12 +428,18 @@ func (q *fifo) resubmitExpiredPipelines() {
 	for taskID, taskState := range q.running {
 		if time.Now().After(taskState.deadline) {
 			log.Info().Str("task_id", taskID).Msg("queue: resubmitting expired task")
-			taskState.error = ErrTaskExpired
-			q.pending.PushFront(taskState.item)
-			delete(q.running, taskID)
-			close(taskState.done)
+			q.resubmit(taskState)
 		}
 	}
+}
+
+// resubmit moves a running task back to the front of the pending tasks.
+// expects the q to be currently owned e.g. locked by caller!
+func (q *fifo) resubmit(taskState *entry) {
+	taskState.error = ErrTaskExpired
+	q.pending.PushFront(taskState.item)
+	delete(q.running, taskState.item.ID)
+	close(taskState.done)
 }
 
 func (q *fifo) depsInQueue(task *model.Task, queuedIDs map[string]struct{}) bool {
