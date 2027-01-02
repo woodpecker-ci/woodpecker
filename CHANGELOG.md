@@ -90,6 +90,7 @@
 
 ### 📦️ Dependency
 
+- Update web npm deps non-major [[#7855](https://github.com/woodpecker-ci/woodpecker/pull/7855)]
 - Update module github.com/rs/zerolog to v1.36.0 [[#7850](https://github.com/woodpecker-ci/woodpecker/pull/7850)]
 - Update pre-commit hook hadolint/hadolint to v2.20.0 [[#7851](https://github.com/woodpecker-ci/woodpecker/pull/7851)]
 - Update docker.io/lycheeverse/lychee Docker tag to v0.25.0 [[#7848](https://github.com/woodpecker-ci/woodpecker/pull/7848)]
